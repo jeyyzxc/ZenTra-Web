@@ -118,6 +118,7 @@ export function BookingForm({
                   'Christening',
                   'Christmas party',
                   'Gender reveal',
+                  'Venue Only',
                   'Corporate event',
                   'Other',
                 ].map((v) => (

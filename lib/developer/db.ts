@@ -5,15 +5,21 @@ import { DeveloperError, hash } from './security';
 
 const globalDb = globalThis as unknown as { developerPool?: pg.Pool };
 // Separate from Prisma's development query logger: credentials and knowledge are never logged.
-export const developerDb =
-  globalDb.developerPool ??
-  new pg.Pool({
+function createDeveloperPool() {
+  const pool = new pg.Pool({
     connectionString: process.env.DATABASE_URL,
     max: 3,
     connectionTimeoutMillis: 5000,
-    idleTimeoutMillis: 10000,
+    idleTimeoutMillis: 30000,
     statement_timeout: 8000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    allowExitOnIdle: process.env.NODE_ENV === 'test',
   });
+  pool.on('error', () => console.error('[developer] Database connection pool is unavailable.'));
+  return pool;
+}
+export const developerDb = globalDb.developerPool ?? createDeveloperPool();
 if (process.env.NODE_ENV !== 'production') globalDb.developerPool = developerDb;
 
 export async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {

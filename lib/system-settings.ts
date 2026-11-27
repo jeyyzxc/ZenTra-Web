@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbConnectionRetry } from '@/lib/prisma';
 import {
   DATE_FORMAT_OPTIONS,
   DEFAULT_PUBLIC_SYSTEM_SETTINGS,
@@ -118,12 +118,14 @@ function normalizePublicSettings(input: unknown): PublicSystemSettings {
 }
 
 export async function getPublicSystemSettings() {
-  const rows = await prisma.$queryRaw<SettingsRow[]>`
-    SELECT "settings"
-    FROM "system_settings"
-    WHERE "id" = ${SETTINGS_ROW_ID}
-    LIMIT 1
-  `;
+  const rows = await withDbConnectionRetry(
+    () => prisma.$queryRaw<SettingsRow[]>`
+      SELECT "settings"
+      FROM "system_settings"
+      WHERE "id" = ${SETTINGS_ROW_ID}
+      LIMIT 1
+    `,
+  );
 
   return normalizePublicSettings(rows[0]?.settings ?? DEFAULT_PUBLIC_SYSTEM_SETTINGS);
 }

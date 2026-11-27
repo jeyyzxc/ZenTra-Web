@@ -1,164 +1,271 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, MessageSquareQuote, Star } from 'lucide-react';
+import { useReducedMotion } from '@/components/shared/useReducedMotion';
 import type { PublicTestimony } from '@/lib/testimony-types';
+import styles from './TestimonialSection.module.css';
+
+const AUTO_ROTATE_INTERVAL_MS = 4000;
 
 function Stars({ value }: { value: number }) {
   return (
-    <span className="inline-flex gap-1" aria-label={`${value} out of 5 stars`}>
+    <span className={styles.stars} aria-label={`${value} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
-          className={`h-5 w-5 ${star <= value ? 'fill-[var(--palette-gold-hover)] text-accent-ink' : 'text-neutral-300'}`}
+          aria-hidden="true"
+          className={star <= value ? styles.starFilled : styles.starEmpty}
         />
       ))}
     </span>
   );
 }
 
+function formatEventDate(value: string): string {
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return new Intl.DateTimeFormat('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  }).format(parsed);
+}
+
 export default function TestimonialSection() {
+  const headingId = useId();
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+
   const [testimonies, setTestimonies] = useState<PublicTestimony[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [isVisible, setIsVisible] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [cycleKey, setCycleKey] = useState(0);
+  const [isInView, setIsInView] = useState(true);
+  const [isTabVisible, setIsTabVisible] = useState(true);
 
+  // Fetch featured testimonies and client visibility settings in parallel so
+  // first-visit loading has no sequential waterfall delay.
   useEffect(() => {
     let active = true;
-    void fetch('/api/client/settings', { cache: 'no-store' })
-      .then((response) => response.json())
-      .then(
-        (payload: {
+    const controller = new AbortController();
+
+    const loadTestimonies = fetch('/api/client/testimonies/featured?limit=6', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) return { testimonies: [] as PublicTestimony[] };
+        return (await response.json()) as { testimonies?: PublicTestimony[] };
+      })
+      .then((payload) => {
+        if (!active) return;
+        const items = payload.testimonies ?? [];
+        setTestimonies(items);
+        setActiveIndex(0);
+        setCycleKey((current) => current + 1);
+      })
+      .catch(() => {
+        if (!active) return;
+        setTestimonies([]);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    const loadSettings = fetch('/api/client/settings', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) return null;
+        return (await response.json()) as {
           settings?: {
             client?: {
               maintenanceMode?: boolean;
               publicTestimoniesVisible?: boolean;
             };
           };
-        }) => {
-          const clientSettings = payload.settings?.client;
-          const visible =
-            !clientSettings?.maintenanceMode && clientSettings?.publicTestimoniesVisible !== false;
-          if (active) setIsVisible(visible);
-          return visible
-            ? fetch('/api/client/testimonies/featured?limit=6', { cache: 'no-store' })
-            : null;
-        },
-      )
-      .then((response) => response?.json() ?? { testimonies: [] })
-      .then((payload: { testimonies?: PublicTestimony[] }) => {
-        if (active) setTestimonies(payload.testimonies ?? []);
+        };
+      })
+      .then((payload) => {
+        if (!active || !payload?.settings?.client) return;
+        const clientSettings = payload.settings.client;
+        const visible =
+          !clientSettings.maintenanceMode && clientSettings.publicTestimoniesVisible !== false;
+        setIsVisible(visible);
       })
       .catch(() => {
-        if (active) setTestimonies([]);
+        // Keep section visible on transient settings lookup failures.
       });
+
+    void Promise.allSettled([loadTestimonies, loadSettings]);
+
     return () => {
       active = false;
+      controller.abort();
     };
   }, []);
 
-  const move = useCallback(
+  // Pause background timer when the browser tab is hidden so the 4-second rhythm stays exact.
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      const visible = document.visibilityState === 'visible';
+      setIsTabVisible(visible);
+      if (visible) {
+        setCycleKey((current) => current + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, []);
+
+  // Start the exact 4-second countdown as soon as the container is visible in the viewport.
+  useEffect(() => {
+    const node = sectionRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        const visibleNow = entry.isIntersecting;
+        setIsInView(visibleNow);
+        if (visibleNow) {
+          setCycleKey((current) => current + 1);
+        }
+      },
+      { threshold: 0.05 },
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isVisible]);
+
+  const count = testimonies.length;
+  const safeIndex = count > 0 ? activeIndex % count : 0;
+
+  const step = useCallback(
     (direction: 1 | -1) => {
-      setActiveIndex((current) => {
-        if (!testimonies.length) return 0;
-        return (current + direction + testimonies.length) % testimonies.length;
-      });
+      if (count < 2) return;
+      setActiveIndex((current) => (current + direction + count) % count);
+      setCycleKey((current) => current + 1);
     },
-    [testimonies.length],
+    [count],
   );
 
-  useEffect(() => {
-    if (isPaused || testimonies.length < 2) return;
-    const interval = window.setInterval(() => move(1), 5000);
-    return () => window.clearInterval(interval);
-  }, [isPaused, move, testimonies.length]);
+  const isAutoPlaying = count >= 2 && isInView && isTabVisible && !prefersReducedMotion;
 
-  const testimony = testimonies[activeIndex];
+  // Deterministic 4-second single-shot timer reset cleanly on every slide change or manual jump.
+  useEffect(() => {
+    if (!isAutoPlaying) return;
+    const timerId = window.setTimeout(() => {
+      setActiveIndex((current) => (current + 1) % count);
+      setCycleKey((current) => current + 1);
+    }, AUTO_ROTATE_INTERVAL_MS);
+
+    return () => window.clearTimeout(timerId);
+  }, [count, cycleKey, isAutoPlaying, safeIndex]);
+
+  const handleControlKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (count < 2) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      step(-1);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      step(1);
+    }
+  };
 
   if (!isVisible) {
     return null;
   }
 
+  const testimony = testimonies[safeIndex];
+
   return (
-    <section className="w-full px-4 py-12 md:px-12">
-      <div
-        className="relative mx-auto flex max-w-5xl flex-col items-center overflow-hidden rounded-[3rem] border border-[var(--palette-gold)]/30 bg-gradient-to-br from-[var(--palette-gold-soft)]/95 via-white/95 to-white/95 px-7 py-12 text-center shadow-[0_18px_60px_color-mix(in_srgb,var(--palette-night)_6%,transparent)] backdrop-blur-sm md:px-20 md:py-16"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-      >
-        <p className="text-xs font-bold uppercase tracking-[0.25em] text-accent-ink">
-          Celebrated at Zion
-        </p>
-        <h2 className="mt-3 font-script text-5xl text-ink drop-shadow-sm md:text-7xl">
+    <section
+      ref={sectionRef}
+      aria-labelledby={headingId}
+      aria-roledescription="carousel"
+      className={styles.section}
+    >
+      <div className={styles.card}>
+        <p className={styles.eyebrow}>Celebrated at Zion</p>
+        <h2 id={headingId} className={styles.heading}>
           Testimonies
         </h2>
 
-        {testimony ? (
-          <>
-            <button
-              type="button"
-              onClick={() => move(-1)}
-              className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/70 text-muted shadow-sm transition hover:bg-surface hover:text-accent-ink md:left-8"
-              aria-label="Previous testimony"
-            >
-              <ChevronLeft className="h-7 w-7" />
-            </button>
-            <button
-              type="button"
-              onClick={() => move(1)}
-              className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-surface/70 text-muted shadow-sm transition hover:bg-surface hover:text-accent-ink md:right-8"
-              aria-label="Next testimony"
-            >
-              <ChevronRight className="h-7 w-7" />
-            </button>
-
-            <div
-              key={testimony.id}
-              className="mt-8 max-w-3xl animate-[fadeInUp_500ms_ease-out] px-8 md:px-12"
-            >
-              <Stars value={testimony.overallRating} />
-              {testimony.comment.trim() && (
+        <div className={styles.stage} aria-live={isAutoPlaying ? 'off' : 'polite'}>
+          {testimony ? (
+            <>
+              {count > 1 && (
                 <>
-                  <MessageSquareQuote className="mx-auto mt-5 h-9 w-9 text-accent-ink/60" />
-                  <p className="mt-4 line-clamp-4 font-serif text-lg leading-8 text-muted md:text-xl">
-                    “{testimony.comment}”
-                  </p>
+                  <button
+                    type="button"
+                    onClick={() => step(-1)}
+                    onKeyDown={handleControlKeyDown}
+                    className={`${styles.navButton} ${styles.navPrev}`}
+                    aria-label="Previous testimony"
+                  >
+                    <ChevronLeft className="h-6 w-6" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => step(1)}
+                    onKeyDown={handleControlKeyDown}
+                    className={`${styles.navButton} ${styles.navNext}`}
+                    aria-label="Next testimony"
+                  >
+                    <ChevronRight className="h-6 w-6" aria-hidden="true" />
+                  </button>
                 </>
               )}
-              <p className="mt-7 font-sahitya text-xl font-bold text-ink">{testimony.clientName}</p>
-              <p className="mt-1 text-xs font-bold uppercase tracking-[0.16em] text-muted">
-                {testimony.eventType}
-              </p>
-              <p className="mt-1.5 text-xs font-semibold text-neutral-400">
-                {new Intl.DateTimeFormat('en-US', {
-                  month: 'long',
-                  day: 'numeric',
-                  year: 'numeric',
-                }).format(new Date(testimony.eventDate))}
+
+              <article
+                key={`${testimony.id}-${safeIndex}`}
+                className={styles.slide}
+                aria-roledescription="slide"
+                aria-label={`Testimony ${safeIndex + 1} of ${count}`}
+              >
+                <Stars value={testimony.overallRating} />
+                {testimony.comment.trim() && (
+                  <>
+                    <MessageSquareQuote className={styles.quoteIcon} aria-hidden="true" />
+                    <blockquote className={styles.quote}>“{testimony.comment.trim()}”</blockquote>
+                  </>
+                )}
+                <p className={styles.author}>{testimony.clientName}</p>
+                <p className={styles.eventType}>{testimony.eventType}</p>
+                {formatEventDate(testimony.eventDate) && (
+                  <p className={styles.eventDate}>{formatEventDate(testimony.eventDate)}</p>
+                )}
+              </article>
+            </>
+          ) : isLoading ? (
+            <div className={styles.loadingWrap} aria-label="Loading client testimonies">
+              <div className={`${styles.skeletonLine} w-36`} />
+              <div className={`${styles.skeletonLine} w-full`} />
+              <div className={`${styles.skeletonLine} w-3/4`} />
+              <div className={`${styles.skeletonLine} w-32`} />
+            </div>
+          ) : (
+            <div className={styles.emptyState}>
+              <MessageSquareQuote className={styles.quoteIcon} aria-hidden="true" />
+              <p className={styles.emptyCopy}>
+                Your story belongs here. Share your unforgettable Zion experience.
               </p>
             </div>
-          </>
-        ) : (
-          <div className="mt-8 max-w-xl">
-            <MessageSquareQuote className="mx-auto h-10 w-10 text-accent-ink/70" />
-            <p className="mt-4 font-serif text-lg leading-7 text-muted">
-              Your story belongs here. Share your unforgettable Zion experience.
-            </p>
-          </div>
-        )}
+          )}
+        </div>
 
-        <Link
-          href="/testimonies"
-          className="group relative mt-8 inline-flex items-center justify-center overflow-hidden rounded-full border border-[var(--palette-night-subtle)] bg-transparent px-7 py-3 text-xs font-bold uppercase tracking-[0.16em] text-ink transition-all duration-500 hover:border-[var(--palette-client-button)] hover:shadow-[0_14px_30px_-12px_color-mix(in_srgb,var(--palette-client-button)_50%,transparent)]"
-        >
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 translate-y-full bg-[var(--palette-client-button)] transition-transform duration-500 ease-in-out group-hover:translate-y-0"
-          />
-          <span className="relative z-10 transition-colors duration-500 group-hover:text-ink">
-            Read all testimonies
-          </span>
+        <Link href="/testimonies" className={styles.cta}>
+          <span aria-hidden="true" className={styles.ctaFill} />
+          <span className={styles.ctaLabel}>Read all testimonies</span>
         </Link>
       </div>
     </section>

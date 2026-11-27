@@ -16,8 +16,16 @@ interface StepDescriptor {
 
 const BASE_STEPS: readonly StepDescriptor[] = [
   { step: 1, code: 'Step 1', milestoneTitle: 'Celebration' },
-  { step: 2, code: 'Step 2', milestoneTitle: 'Package & Guests' },
+  { step: 2, code: 'Step 2', milestoneTitle: 'Theme & Guests' },
   { step: 3, code: 'Step 3', milestoneTitle: 'Date & Budget' },
+  { step: 4, code: 'Step 4', milestoneTitle: 'Client Details' },
+  { step: 5, code: 'Step 5', milestoneTitle: 'Final Review' },
+] as const;
+
+const VENUE_ONLY_STEPS: readonly StepDescriptor[] = [
+  { step: 1, code: 'Step 1', milestoneTitle: 'Celebration' },
+  { step: 2, code: 'Step 2', milestoneTitle: 'Guest Scale' },
+  { step: 3, code: 'Step 3', milestoneTitle: 'Date & Fixed Rate' },
   { step: 4, code: 'Step 4', milestoneTitle: 'Client Details' },
   { step: 5, code: 'Step 5', milestoneTitle: 'Final Review' },
 ] as const;
@@ -29,6 +37,7 @@ const EVENT_EMOTE_SETS: Record<string, readonly [string, string, string, string,
   Christening: ['🕊️', '🌿', '🕯️', '💌', '🤍'],
   'Christmas Party': ['🎄', '❄️', '🎁', '💌', '🥂'],
   'Gender Reveal': ['🎀', '🌤️', '🧁', '💌', '🎊'],
+  'Venue Only': ['🏛️', '✨', '📅', '💌', '🥂'],
 };
 
 const DEFAULT_EMOTES: readonly [string, string, string, string, string] = [
@@ -67,6 +76,7 @@ export default function JourneyMountainMap({
   onSelectStep,
 }: JourneyMountainMapProps) {
   const activeEmotes = EVENT_EMOTE_SETS[selectedEventType] ?? DEFAULT_EMOTES;
+  const activeSteps = selectedEventType === 'Venue Only' ? VENUE_ONLY_STEPS : BASE_STEPS;
 
   // Completed steps remain solidly filled; ONLY the active segment from the previous step
   // surges forward toward the current ongoing step (e.g. Step 3 -> Step 4 = 50% -> 75%).
@@ -176,7 +186,7 @@ export default function JourneyMountainMap({
 
         {/* 5 Dynamic Event-Matched Step Nodes */}
         <ol className="relative z-10 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5 md:gap-0">
-          {BASE_STEPS.map((node, index) => {
+          {activeSteps.map((node, index) => {
             const emoji = activeEmotes[index];
             const isCompleted = phase !== 'journey' || node.step < currentStep;
             const isCurrent = phase === 'journey' && node.step === currentStep;

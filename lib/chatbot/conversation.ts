@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { extractFirstName } from './format-reply';
 import type { ChatReply, ConversationSummary } from './types';
 
 export const bookingFields = [
@@ -112,6 +113,17 @@ export const conversationSchema = z.object({
     complaint: z.boolean(),
     offTopicCount: z.number().int().nonnegative(),
     reason: z.string().max(80),
+    inquiryMode: z.boolean().default(false),
+    inquiryFinalized: z.boolean().default(false),
+    inquiryStep: z.enum(['profile', 'event', 'package', 'guests', 'date']).nullable().default(null),
+    revisitingSteps: z.boolean().default(false),
+    siteVisitStatus: z
+      .enum(['prompted', 'awaiting_timing', 'awaiting_date', 'scheduled', 'declined'])
+      .nullable()
+      .default(null),
+    siteVisitPreference: z.enum(['same_day', 'other_day']).nullable().default(null),
+    siteVisitDate: z.string().max(10).default(''),
+    outageNoticeShown: z.boolean().default(false),
   }),
   escalationReference: z.string().max(100),
   expiresAt: z.iso.datetime(),
@@ -159,7 +171,20 @@ export function createConversation(id: string, now = new Date()): ReceptionistCo
     lastKnowledgeQuestion: '',
     kbItemsUsed: [],
     statementsShared: [],
-    flags: { needsHuman: false, complaint: false, offTopicCount: 0, reason: '' },
+    flags: {
+      needsHuman: false,
+      complaint: false,
+      offTopicCount: 0,
+      reason: '',
+      inquiryMode: false,
+      inquiryFinalized: false,
+      inquiryStep: null,
+      revisitingSteps: false,
+      siteVisitStatus: null,
+      siteVisitPreference: null,
+      siteVisitDate: '',
+      outageNoticeShown: false,
+    },
     escalationReference: '',
     expiresAt: new Date(now.getTime() + CONVERSATION_LIFETIME_SECONDS * 1000).toISOString(),
   };
@@ -186,8 +211,32 @@ export function operationalSnapshot(state: ReceptionistConversation, now = new D
   };
 }
 
+export function formatConciergeTicketNumber(conversationId: string): string {
+  const clean = conversationId.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  const code = (clean.slice(0, 4) || '0001').padEnd(4, '0');
+  const suffix = (clean.slice(-2) || 'ZN').padEnd(2, '0');
+  return `ZION-TKT-${code}${suffix}`;
+}
+
+export function hasInquiryDetails(state: ReceptionistConversation): boolean {
+  return Boolean(
+    state.client.name ||
+    state.client.email ||
+    state.client.phone ||
+    state.booking.eventType ||
+    state.booking.packageName ||
+    state.booking.dates.length > 0 ||
+    state.booking.guests ||
+    state.booking.venue,
+  );
+}
+
 export function conversationSummary(state: ReceptionistConversation): ConversationSummary {
   const snapshot = operationalSnapshot(state);
+  const ticketNumber =
+    state.escalationReference ||
+    state.booking.bookingReference ||
+    (hasInquiryDetails(state) ? formatConciergeTicketNumber(state.id) : undefined);
   return {
     stage: state.stage,
     revision: state.revision,
@@ -196,8 +245,12 @@ export function conversationSummary(state: ReceptionistConversation): Conversati
     statusObservedAt: snapshot.observedAt ?? undefined,
     statusExpiresAt: snapshot.expiresAt ?? undefined,
     name: state.client.name || undefined,
+    firstName: extractFirstName(state.client.name) || undefined,
     eventType: state.booking.eventType || undefined,
     contact: state.client.email || state.client.phone || undefined,
+    email: state.client.email || undefined,
+    phone: state.client.phone || undefined,
+    ticketNumber,
     packageName: state.booking.packageName || undefined,
     bookingReference: state.booking.bookingReference || undefined,
     date: state.booking.dates.join(', ') || undefined,
@@ -205,6 +258,12 @@ export function conversationSummary(state: ReceptionistConversation): Conversati
     guests: state.booking.guests ?? undefined,
     timePreference: state.booking.timePreference || undefined,
     awaiting: state.awaiting ?? undefined,
+    inquiryMode: state.flags.inquiryMode || undefined,
+    inquiryFinalized: state.flags.inquiryFinalized || undefined,
+    inquiryStep: state.flags.inquiryStep ?? undefined,
+    siteVisitStatus: state.flags.siteVisitStatus ?? undefined,
+    siteVisitDate: state.flags.siteVisitDate || undefined,
+    siteVisitPreference: state.flags.siteVisitPreference ?? undefined,
     expiresAt: state.expiresAt,
   };
 }

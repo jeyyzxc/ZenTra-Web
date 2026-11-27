@@ -2,7 +2,7 @@ import 'server-only';
 
 import { EventCategoryStatus, PackageStatus, Prisma } from '@prisma/client';
 import { errorMetadata } from '@/lib/audit';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbConnectionRetry } from '@/lib/prisma';
 import { optimizedPublicMediaPath } from '@/lib/public-media';
 export class ServicesPackagesError extends Error {
   status: number;
@@ -120,46 +120,53 @@ function publicPackagePayload(packageRecord: PublicPackageRecord) {
   };
 }
 export async function getPublicEventCategories() {
-  const categories = await prisma.eventCategory.findMany({
-    where: {
-      status: EventCategoryStatus.ACTIVE,
-      clientVisible: true,
-    },
-    orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
-    include: {
-      packages: {
-        where: {
-          status: PackageStatus.ACTIVE,
-          clientVisible: true,
-        },
-        select: {
-          id: true,
-          status: true,
-          clientVisible: true,
+  const categories = await withDbConnectionRetry(() =>
+    prisma.eventCategory.findMany({
+      where: {
+        status: EventCategoryStatus.ACTIVE,
+        clientVisible: true,
+      },
+      orderBy: [{ displayOrder: 'asc' }, { name: 'asc' }],
+      include: {
+        packages: {
+          where: {
+            status: PackageStatus.ACTIVE,
+            clientVisible: true,
+          },
+          select: {
+            id: true,
+            status: true,
+            clientVisible: true,
+          },
         },
       },
-    },
-  });
+    }),
+  );
   return categories.map(categoryPayload);
 }
 export async function getPublicPackagesForCategory(slug: string) {
-  const category = await prisma.eventCategory.findUnique({
-    where: { slug },
-    include: {
-      packages: {
-        where: {
-          status: PackageStatus.ACTIVE,
-          clientVisible: true,
-        },
-        orderBy: [{ updatedAt: 'desc' }, { packageName: 'asc' }],
-        include: {
-          eventCategory: true,
-          inclusions: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
-          versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+  const normalizedSlug = slug === 'weddings' ? 'wedding-reception' : slug;
+  const category = await withDbConnectionRetry(() =>
+    prisma.eventCategory.findFirst({
+      where: {
+        slug: { in: normalizedSlug === slug ? [slug] : [normalizedSlug, slug] },
+      },
+      include: {
+        packages: {
+          where: {
+            status: PackageStatus.ACTIVE,
+            clientVisible: true,
+          },
+          orderBy: [{ price: 'asc' }, { packageName: 'asc' }],
+          include: {
+            eventCategory: true,
+            inclusions: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
+            versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+          },
         },
       },
-    },
-  });
+    }),
+  );
   if (!category || category.status !== EventCategoryStatus.ACTIVE || !category.clientVisible) {
     throw new ServicesPackagesError('Event category not found.', 404);
   }
@@ -175,23 +182,25 @@ export async function getPublicPackagesForCategory(slug: string) {
   };
 }
 export async function getPublicPackageBySlug(slug: string) {
-  const packageRecord = await prisma.package.findFirst({
-    where: {
-      slug,
-      status: PackageStatus.ACTIVE,
-      clientVisible: true,
-      eventCategory: {
-        status: EventCategoryStatus.ACTIVE,
+  const packageRecord = await withDbConnectionRetry(() =>
+    prisma.package.findFirst({
+      where: {
+        slug,
+        status: PackageStatus.ACTIVE,
         clientVisible: true,
+        eventCategory: {
+          status: EventCategoryStatus.ACTIVE,
+          clientVisible: true,
+        },
       },
-    },
-    orderBy: [{ updatedAt: 'desc' }],
-    include: {
-      eventCategory: true,
-      inclusions: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
-      versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
-    },
-  });
+      orderBy: [{ updatedAt: 'desc' }],
+      include: {
+        eventCategory: true,
+        inclusions: { orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }] },
+        versions: { orderBy: { versionNumber: 'desc' }, take: 1 },
+      },
+    }),
+  );
   if (!packageRecord) {
     throw new ServicesPackagesError('Package not found.', 404);
   }

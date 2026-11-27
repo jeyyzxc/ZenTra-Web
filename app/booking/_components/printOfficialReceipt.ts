@@ -1,5 +1,9 @@
 import type { DownpaymentDetails } from './BookingPostReviewFlow';
-import { formatPhp, type RecommendedPackage } from './packageRecommendations';
+import {
+  formatPhp,
+  VENUE_ONLY_CART_ELECTRICITY_FEE,
+  type RecommendedPackage,
+} from './packageRecommendations';
 
 import { BRAND } from '@/config/brand';
 
@@ -7,6 +11,8 @@ export interface PrintableReceiptData {
   bookingRef: string;
   issuedAtLabel: string;
   eventType: string;
+  eventTheme?: string;
+  isVenueOnly?: boolean;
   packageTier: string;
   guestCount: number;
   eventDateLabel: string;
@@ -55,9 +61,15 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
 
   const rowsHtml = [
     `<tr>
-      <td class="item-name">${escapeHtml(rec?.pkg.name ?? data.packageTier)}</td>
+      <td class="item-name">${escapeHtml(
+        data.isVenueOnly
+          ? 'Venue Only — Selah Hall & The Garden'
+          : (rec?.pkg.name ?? data.packageTier),
+      )}</td>
       <td class="item-detail">${escapeHtml(
-        rec ? `${rec.pkg.style} · Base ${rec.pkg.paxIncluded} pax` : 'Selected package style',
+        rec
+          ? `${data.isVenueOnly ? (rec.pkg.isPeakRate ? 'Peak Season Fixed Rate' : 'Non-Peak Fixed Rate') : rec.pkg.style} · Base ${rec.pkg.paxIncluded} pax`
+          : 'Selected package style',
       )}</td>
       <td class="item-amount">${rec ? escapeHtml(formatPhp(rec.pkg.price)) : '—'}</td>
     </tr>`,
@@ -68,11 +80,18 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
           <td class="item-amount">${escapeHtml(formatPhp(excessTotal))}</td>
         </tr>`
       : '',
+    rec && rec.venueCartCount > 0
+      ? `<tr>
+          <td class="item-name">Outside Food / Mobile Cart Electricity</td>
+          <td class="item-detail">${rec.venueCartCount} cart(s) × ${escapeHtml(formatPhp(VENUE_ONLY_CART_ELECTRICITY_FEE))}</td>
+          <td class="item-amount">${escapeHtml(formatPhp(rec.venueCartFee))}</td>
+        </tr>`
+      : '',
     data.addOns.length > 0
       ? `<tr>
-          <td class="item-name">Curated Add-Ons</td>
+          <td class="item-name">${data.isVenueOnly ? 'Venue Only Options' : 'Curated Add-Ons'}</td>
           <td class="item-detail">${escapeHtml(data.addOns.join(', '))}</td>
-          <td class="item-amount muted">Included / Quoted</td>
+          <td class="item-amount muted">${data.isVenueOnly ? 'Noted / Standard Terms' : 'Included / Quoted'}</td>
         </tr>`
       : '',
   ]
@@ -82,7 +101,7 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
   const totalsHtml = rec
     ? `<div class="totals-box">
         <div class="total-row">
-          <span>Estimated Package Total</span>
+          <span>${data.isVenueOnly ? 'Fixed Venue Only Total' : 'Estimated Package Total'}</span>
           <strong>${escapeHtml(formatPhp(rec.estimatedTotal))}</strong>
         </div>
         <div class="total-row highlight">
@@ -90,7 +109,7 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
           <strong>- ${escapeHtml(formatPhp(rec.downpaymentAmount))}</strong>
         </div>
         <div class="total-row balance">
-          <span>Remaining Balance</span>
+          <span>${data.isVenueOnly ? 'Balance (Due 30 Days Prior)' : 'Remaining Balance'}</span>
           <strong>${escapeHtml(formatPhp(rec.remainingBalance))}</strong>
         </div>
       </div>`
@@ -418,10 +437,11 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
 
           <div class="info-card">
             <div class="section-label">Event Reservation</div>
-            <div class="kv-row"><span>Celebration</span><strong>${escapeHtml(data.eventType)}</strong></div>
+            <div class="kv-row"><span>${data.isVenueOnly ? 'Reservation Type' : 'Celebration'}</span><strong>${escapeHtml(data.eventType)}</strong></div>
+            ${!data.isVenueOnly && data.eventTheme ? `<div class="kv-row"><span>Event Theme</span><strong>${escapeHtml(data.eventTheme)}</strong></div>` : ''}
             <div class="kv-row"><span>Secured Date</span><strong>${escapeHtml(data.eventDateLabel)}</strong></div>
             <div class="kv-row"><span>Guests</span><strong>${data.guestCount} pax (Full Day)</strong></div>
-            <div class="kv-row"><span>Budget Range</span><strong>${escapeHtml(data.budgetRange)}</strong></div>
+            <div class="kv-row"><span>${data.isVenueOnly ? 'Fixed Rate Tier' : 'Budget Range'}</span><strong>${escapeHtml(data.budgetRange)}</strong></div>
           </div>
         </section>
 

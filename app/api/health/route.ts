@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { triggerPendingInquiryFlushIfDue } from '@/services/chatbot/pending-inquiry-queue';
 import { readOrchestrationSettings } from '@/services/orchestration/developer-settings';
 
 export const dynamic = 'force-dynamic';
@@ -45,6 +46,9 @@ export async function GET() {
     : [];
   const inquiryNotificationsReady = !notificationsEnabled || configurationIssues.length === 0;
   const ready = !databaseError && database && inquiryNotificationsReady;
+  if (database) {
+    triggerPendingInquiryFlushIfDue();
+  }
 
   return Response.json(
     {

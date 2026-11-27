@@ -8,9 +8,11 @@ import GalleryRibbon from '@/components/client/GalleryRibbon';
 import SpacesSection from '@/components/client/SpacesSection';
 import TestimonialSection from '@/components/client/TestimonialSection';
 import { eventPackagePages, type EventPackageMediaKey } from '@/config/event-package-pages';
+import { getOfficialCategoryBySlug } from '@/config/official-packages';
+import { getPublicPackagesForCategory } from '@/lib/services-packages';
 import { getClientFeatureAvailability } from '@/lib/system-settings';
 import { optimizedPublicMediaPath } from '@/lib/public-media';
-import PackageFlipbook from './PackageFlipbook';
+import PackageFlipbook, { type LivePublishedPackageOverride } from './PackageFlipbook';
 import PackageHeroSection from './PackageHeroSection';
 import FadeIn from '@/components/shared/FadeIn';
 
@@ -56,6 +58,31 @@ export default async function PackageLayout({ eventType }: PackageLayoutProps) {
   const page = eventPackagePages[eventType];
   const heroVideoSrc = 'heroVideoSrc' in page ? page.heroVideoSrc : undefined;
   const packageAvailability = await getClientFeatureAvailability('packages');
+  const categoryMeta = getOfficialCategoryBySlug(page.eventCategorySlug);
+  let livePackages: LivePublishedPackageOverride[] = [];
+  if (packageAvailability.enabled) {
+    try {
+      const liveCategory = await getPublicPackagesForCategory(page.eventCategorySlug);
+      livePackages = liveCategory.packages.map((pkg) => ({
+        slug: pkg.slug,
+        packageName: pkg.packageName,
+        description: pkg.description,
+        price: pkg.price,
+        paxIncluded: pkg.paxIncluded,
+        excessPaxFee: pkg.excessPaxFee,
+        checkInTime: pkg.checkInTime,
+        checkOutTime: pkg.checkOutTime,
+        packageImageUrl: pkg.packageImageUrl,
+        inclusions: pkg.inclusions.map((inc) => ({
+          inclusionName: inc.inclusionName,
+          description: inc.description,
+        })),
+      }));
+    } catch {
+      // Fallback smoothly to canonical official packages catalog when DB category is unavailable.
+      livePackages = [];
+    }
+  }
 
   return (
     <main
@@ -181,7 +208,7 @@ export default async function PackageLayout({ eventType }: PackageLayoutProps) {
                       {page.packageText}
                     </p>
                     <Link
-                      href="/booking"
+                      href={`/booking?eventType=${encodeURIComponent(categoryMeta?.bookingEventType ?? 'Wedding')}`}
                       className="group pointer-events-auto relative mt-2 inline-flex min-h-12 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-transparent px-9 py-3.5 transition-all duration-500 ease-out hover:shadow-[0_14px_30px_-12px_color-mix(in_srgb,var(--palette-client-button)_50%,transparent)]"
                     >
                       <span
@@ -198,7 +225,11 @@ export default async function PackageLayout({ eventType }: PackageLayoutProps) {
                     id="packages-booklet"
                     className="relative z-20 flex w-full scroll-mt-28 justify-center lg:col-span-6 lg:justify-center"
                   >
-                    <PackageFlipbook eventType={eventType} />
+                    <PackageFlipbook
+                      eventType={eventType}
+                      bookingEventType={categoryMeta?.bookingEventType ?? 'Wedding'}
+                      livePackages={livePackages}
+                    />
                   </div>
                 </div>
               </div>

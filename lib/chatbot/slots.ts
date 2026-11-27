@@ -106,13 +106,15 @@ export function captureSlots(
   const phone = phoneText.match(/(?:\+63|\b09)\d[\d -]{7,15}\d\b/)?.[0].replace(/[ -]/g, '');
   if (phone && /^(?:\+639\d{9}|09\d{9})$/.test(phone)) state.client.phone = phone;
   const event = text.match(
-    /\b(weddings?|kasal|birthdays?|debuts?|christenings?|gender reveal|christmas(?: party)?|corporate(?: event)?)\b/i,
+    /\b(weddings?|kasal|birthdays?|debuts?|christenings?|gender reveal|christmas(?: party)?|corporate(?: event)?|venue only|venue rental)\b/i,
   )?.[1];
   if (event)
     state.booking.eventType =
       event.toLowerCase() === 'kasal'
         ? 'wedding'
-        : event.toLowerCase().replace(/^(wedding|birthday|debut|christening)s$/, '$1');
+        : /venue/i.test(event)
+          ? 'venue only'
+          : event.toLowerCase().replace(/^(wedding|birthday|debut|christening)s$/, '$1');
   const guests =
     text.match(/\b(\d{1,6})\s*(?:guests?|pax|people|persons?|attendees?)\b/i)?.[1] ??
     (state.awaiting === 'guests' && /^\d{1,6}$/.test(text.trim()) ? text.trim() : undefined);

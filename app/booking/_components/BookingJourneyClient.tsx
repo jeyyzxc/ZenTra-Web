@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   AlertTriangle,
@@ -11,6 +12,8 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  ChevronDown,
+  Lock,
   Mail,
   Minus,
   PartyPopper,
@@ -32,11 +35,17 @@ import {
 } from './BookingPostReviewFlow';
 import JourneyMountainMap from './JourneyMountainMap';
 import OfficialBookingReceipt from './OfficialBookingReceipt';
-import { formatPhp, getRecommendedPackages } from './packageRecommendations';
+import {
+  buildVenueOnlyQuote,
+  formatPhp,
+  getRecommendedPackages,
+  VENUE_ONLY_CART_ELECTRICITY_FEE,
+} from './packageRecommendations';
 
 import ZionDatePicker, { type ZionDateStatus } from '@/components/client/ZionDatePicker';
 import ZionSelectPopover from '@/components/client/ZionSelectPopover';
 import { BRAND } from '@/config/brand';
+import { findOfficialPackageByName, isPeakSeasonMonth } from '@/config/official-packages';
 
 type JourneyPhase = 'journey' | 'loading' | 'suggestions' | 'downpayment' | 'summary';
 type StepNumber = 1 | 2 | 3 | 4 | 5;
@@ -68,10 +77,10 @@ const JOURNEY_STEPS: readonly JourneyStepMeta[] = [
   {
     step: 2,
     code: 'Step 2',
-    title: 'Package & Guest Scale',
-    shortTitle: 'Package & Guests',
+    title: 'Theme & Guest Scale',
+    shortTitle: 'Theme & Guests',
     subtitle:
-      'Select your preferred package style and estimated headcount—one exclusive event per day.',
+      'Choose your preferred event theme and estimated headcount—one exclusive event per day.',
   },
   {
     step: 3,
@@ -146,40 +155,65 @@ const EVENT_TYPES = [
     imageSrc: '/images/events/gender-reveals/gender-reveal.webp',
     imageAlt: 'Curated gender reveal celebration at Zion Events Place',
   },
-] as const;
-
-const PACKAGE_STYLES = [
   {
-    id: 'Zion Classic',
-    label: 'Zion Classic',
-    summary: 'Essential venue experience, full catering, and dedicated coordination.',
-    imageSrc: '/images/about/about-story-2.webp',
-    imageAlt: 'Classic indoor hall reception setup at Zion Events Place',
-  },
-  {
-    id: 'Zion Signature',
-    label: 'Zion Signature',
-    summary: 'Elevated styling, enhanced audio-visuals, and curated celebration perks.',
-    imageSrc: '/images/events/weddings/minimalist-luxury-ceremony-backdrop.webp',
-    imageAlt: 'Signature curated ceremony and reception backdrop at Zion Events Place',
-  },
-  {
-    id: 'Zion Grand',
-    label: 'Zion Grand',
-    summary: 'Comprehensive all-in luxury production for flagship milestones.',
-    imageSrc: '/images/events/weddings/gorgeous-wedding-decor.webp',
-    imageAlt: 'Grand floral and chandelier event production at Zion Events Place',
-  },
-  {
-    id: 'Custom Proposal',
-    label: 'Custom Proposal',
-    summary: 'Bespoke inclusions crafted directly with a Zion Events coordinator.',
+    id: 'Venue Only',
+    label: 'Venue Only',
+    emoji: '🏛️',
+    tagline: 'Exclusive hall & garden space for your custom setup',
     imageSrc: '/images/venue/venue-view.webp',
-    imageAlt: 'Scenic overlooking event venue for custom celebrations at Zion Events Place',
+    imageAlt: 'Exclusive Venue Only rental of Selah Hall and The Garden at Zion Events Place',
   },
 ] as const;
 
-const GUEST_PRESETS = [30, 50, 80, 100, 150] as const;
+interface EventThemeChoice {
+  readonly id: string;
+  readonly label: string;
+  readonly microTagline: string;
+  readonly description: string;
+  readonly imageSrc: string;
+  readonly imageAlt: string;
+}
+
+const EVENT_THEMES: readonly EventThemeChoice[] = [
+  {
+    id: 'Modern',
+    label: 'Modern',
+    microTagline: 'Sleek lines, minimalist edge',
+    description:
+      'Crisp architectural lines, balanced ambient lighting, and minimalist styling crafted for a sleek contemporary celebration.',
+    imageSrc: '/images/events/weddings/minimalist-luxury-ceremony-backdrop.webp',
+    imageAlt: 'Modern minimalist celebration backdrop at Zion Events Place',
+  },
+  {
+    id: 'Classic',
+    label: 'Classic',
+    microTagline: 'Timeless polish, refined grace',
+    description:
+      'Graceful symmetry, soft neutral drapery, and refined floral centerpieces that lend enduring elegance to formal gatherings.',
+    imageSrc: '/images/about/about-story-2.webp',
+    imageAlt: 'Classic formal reception hall setup at Zion Events Place',
+  },
+  {
+    id: 'Enchanted',
+    label: 'Enchanted',
+    microTagline: 'Warm glow, whimsical florals',
+    description:
+      'Cascading fairy lights, lush garden greenery, and warm candlelit accents that transform the space into a romantic retreat.',
+    imageSrc: '/images/events/weddings/wedding8.webp',
+    imageAlt: 'Enchanted evening celebration beneath warm fairy lights at Zion Events Place',
+  },
+  {
+    id: 'Glamorous',
+    label: 'Glamorous',
+    microTagline: 'Bold luxury, radiant grandeur',
+    description:
+      'Dramatic evening spotlights, shimmering metallic accents, and opulent centerpiece styling tailored for a show-stopping affair.',
+    imageSrc: '/images/events/weddings/gorgeous-wedding-decor.webp',
+    imageAlt: 'Glamorous luxury floral and spotlight reception decor at Zion Events Place',
+  },
+] as const;
+
+const GUEST_PRESETS = [30, 50, 70, 100, 120, 150] as const;
 
 interface BudgetRangeOption {
   readonly id: string;
@@ -187,31 +221,26 @@ interface BudgetRangeOption {
   readonly detail: string;
 }
 
-const DEFAULT_BUDGET_RANGES: readonly BudgetRangeOption[] = [
+const WEDDING_BUDGET_RANGES: readonly BudgetRangeOption[] = [
   {
-    id: 'Under ₱150,000',
-    label: 'Under ₱150,000',
-    detail: 'Intimate celebrations & essential venue setups',
+    id: '₱170,000 – ₱220,000',
+    label: '₱170,000 – ₱220,000',
+    detail: 'Intimate Wedding (₱170k Mon–Thu) & Zion Classic (₱175k–₱199k)',
   },
   {
-    id: '₱150,000 – ₱250,000',
-    label: '₱150,000 – ₱250,000',
-    detail: 'Classic full-service gatherings & catering',
+    id: '₱220,000 – ₱320,000',
+    label: '₱220,000 – ₱320,000',
+    detail: 'Zion Premium with Selah Hall, LED Wall & Photo/Video (₱275k–₱299k)',
   },
   {
-    id: '₱250,000 – ₱400,000',
-    label: '₱250,000 – ₱400,000',
-    detail: 'Elevated styling & signature inclusions',
+    id: '₱320,000 – ₱420,000',
+    label: '₱320,000 – ₱420,000',
+    detail: 'Zion Ultimate all-in with Glam Team, Prenup & Fireworks (₱360k–₱385k)',
   },
   {
-    id: '₱400,000 – ₱600,000',
-    label: '₱400,000 – ₱600,000',
-    detail: 'Grand production & premium amenities',
-  },
-  {
-    id: '₱600,000+',
-    label: '₱600,000+',
-    detail: 'Flagship luxury & bespoke all-in experience',
+    id: '₱420,000+',
+    label: '₱420,000+',
+    detail: 'Zion Ultimate with 120+ guests or bespoke upgrades',
   },
   {
     id: 'Flexible / Open to Proposal',
@@ -220,26 +249,21 @@ const DEFAULT_BUDGET_RANGES: readonly BudgetRangeOption[] = [
   },
 ] as const;
 
-const INTIMATE_MILESTONE_BUDGET_RANGES: readonly BudgetRangeOption[] = [
+const DEBUT_BUDGET_RANGES: readonly BudgetRangeOption[] = [
   {
-    id: '₱80,000 – ₱100,000',
-    label: '₱80,000 – ₱100,000',
-    detail: 'Intimate celebration & essential setup',
+    id: '₱165,000 – ₱210,000',
+    label: '₱165,000 – ₱210,000',
+    detail: 'Zion Essential Debut (₱165k for 50 pax · ₱189k for 100 pax)',
   },
   {
-    id: '₱100,000 – ₱125,000',
-    label: '₱100,000 – ₱125,000',
-    detail: 'Classic gathering with curated styling',
+    id: '₱210,000 – ₱300,000',
+    label: '₱210,000 – ₱300,000',
+    detail: 'Zion Premium Hassle-Free (₱250k for 50 pax · ₱289k for 100 pax)',
   },
   {
-    id: '₱125,000 – ₱150,000',
-    label: '₱125,000 – ₱150,000',
-    detail: 'Elevated styling & full-course catering',
-  },
-  {
-    id: '₱150,000 – ₱180,000',
-    label: '₱150,000 – ₱180,000',
-    detail: 'Grand bespoke setup & premium perks',
+    id: '₱300,000+',
+    label: '₱300,000+',
+    detail: 'Premium Debut with 120+ guests & bespoke styling',
   },
   {
     id: 'Flexible / Open to Proposal',
@@ -250,24 +274,88 @@ const INTIMATE_MILESTONE_BUDGET_RANGES: readonly BudgetRangeOption[] = [
 
 const BIRTHDAY_BUDGET_RANGES: readonly BudgetRangeOption[] = [
   {
-    id: '₱100,000 – ₱130,000',
-    label: '₱100,000 – ₱130,000',
-    detail: 'Intimate birthday celebration & essentials',
+    id: '₱155,000 – ₱190,000',
+    label: '₱155,000 – ₱190,000',
+    detail: 'Zion Essential — The Elegant Celebration (₱155k–₱179k)',
   },
   {
-    id: '₱130,000 – ₱160,000',
-    label: '₱130,000 – ₱160,000',
-    detail: 'Classic full-service birthday gathering',
+    id: '₱190,000 – ₱280,000',
+    label: '₱190,000 – ₱280,000',
+    detail: 'Zion Prestige — The Ultimate Milestone (₱240k–₱269k)',
   },
   {
-    id: '₱160,000 – ₱190,000',
-    label: '₱160,000 – ₱190,000',
-    detail: 'Elevated styling & signature inclusions',
+    id: '₱280,000+',
+    label: '₱280,000+',
+    detail: 'Milestone Gala with 120+ guests & luxury upgrades',
   },
   {
-    id: '₱190,000 – ₱220,000',
-    label: '₱190,000 – ₱220,000',
-    detail: 'Grand milestone production & premium perks',
+    id: 'Flexible / Open to Proposal',
+    label: 'Flexible / Open to Proposal',
+    detail: 'Tailored around your celebration priorities',
+  },
+] as const;
+
+const GENDER_REVEAL_BUDGET_RANGES: readonly BudgetRangeOption[] = [
+  {
+    id: '₱58,000 – ₱95,000',
+    label: '₱58,000 – ₱95,000',
+    detail: 'Classic (30–70 pax) or Premium Gender Reveal (30 pax)',
+  },
+  {
+    id: '₱95,000 – ₱135,000',
+    label: '₱95,000 – ₱135,000',
+    detail: 'Classic (70–120 pax) or Premium Gender Reveal (50–70 pax)',
+  },
+  {
+    id: '₱135,000 – ₱185,000',
+    label: '₱135,000 – ₱185,000',
+    detail: 'Premium (100–120 pax) or Zion Essential Selah Hall',
+  },
+  {
+    id: 'Flexible / Open to Proposal',
+    label: 'Flexible / Open to Proposal',
+    detail: 'Tailored around your celebration priorities',
+  },
+] as const;
+
+const CHRISTENING_BUDGET_RANGES: readonly BudgetRangeOption[] = [
+  {
+    id: '₱68,000 – ₱95,000',
+    label: '₱68,000 – ₱95,000',
+    detail: 'Christening Package (50 pax ₱68k · 70 pax ₱86k · 100 pax ₱95k)',
+  },
+  {
+    id: '₱95,000 – ₱140,000',
+    label: '₱95,000 – ₱140,000',
+    detail: 'Christening Package for 100–150 guests (₱95k–₱140k)',
+  },
+  {
+    id: '₱140,000 – ₱185,000',
+    label: '₱140,000 – ₱185,000',
+    detail: 'Zion Essential — The Elegant Celebration (Selah Hall + LED Wall)',
+  },
+  {
+    id: 'Flexible / Open to Proposal',
+    label: 'Flexible / Open to Proposal',
+    detail: 'Tailored around your celebration priorities',
+  },
+] as const;
+
+const CHRISTMAS_BUDGET_RANGES: readonly BudgetRangeOption[] = [
+  {
+    id: '₱120,000 – ₱155,000',
+    label: '₱120,000 – ₱155,000',
+    detail: 'Starry Night All-Inclusive 100 pax (₱135k; +₱900/excess)',
+  },
+  {
+    id: '₱155,000 – ₱210,000',
+    label: '₱155,000 – ₱210,000',
+    detail: 'Starry Night for 125–180 pax (+₱900/excess head)',
+  },
+  {
+    id: '₱210,000 – ₱280,000',
+    label: '₱210,000 – ₱280,000',
+    detail: 'Zion Prestige Corporate Gala & Appreciation Night (₱240k–₱269k)',
   },
   {
     id: 'Flexible / Open to Proposal',
@@ -277,13 +365,12 @@ const BIRTHDAY_BUDGET_RANGES: readonly BudgetRangeOption[] = [
 ] as const;
 
 function getBudgetRangesForEvent(eventType: string): readonly BudgetRangeOption[] {
-  if (eventType === 'Christening' || eventType === 'Gender Reveal') {
-    return INTIMATE_MILESTONE_BUDGET_RANGES;
-  }
-  if (eventType === 'Birthday') {
-    return BIRTHDAY_BUDGET_RANGES;
-  }
-  return DEFAULT_BUDGET_RANGES;
+  if (eventType === 'Debut') return DEBUT_BUDGET_RANGES;
+  if (eventType === 'Birthday') return BIRTHDAY_BUDGET_RANGES;
+  if (eventType === 'Gender Reveal') return GENDER_REVEAL_BUDGET_RANGES;
+  if (eventType === 'Christening') return CHRISTENING_BUDGET_RANGES;
+  if (eventType === 'Christmas Party') return CHRISTMAS_BUDGET_RANGES;
+  return WEDDING_BUDGET_RANGES;
 }
 
 const CURATED_ADDONS = [
@@ -293,6 +380,24 @@ const CURATED_ADDONS = [
   'Event Styling & Florals',
   'Acoustic / Live Entertainment',
   'Poolside Cocktail Hour',
+] as const;
+
+const VENUE_ONLY_CART_ADDON = 'Outside Food / Mobile Cart Electricity (₱1,500/cart)';
+
+const VENUE_ONLY_CURATED_ADDONS = [
+  VENUE_ONLY_CART_ADDON,
+  'Outside Accredited Catering Setup (Waived Corkage)',
+  'Outside Lights & Sounds Setup (Waived Corkage)',
+  'Extended Air-Conditioning Hours (Ingress / Egress)',
+  'Skyline Garden Cocktail Standing Tables Setup',
+  'Extra Wooden Tables & Tiffany Chairs (100+ pax)',
+] as const;
+
+const VENUE_ONLY_PDF_INCLUSIONS = [
+  'Exclusive rental of Selah Hall & The Garden (4 hrs ingress no AC · 4 hrs AC program · 2 hrs egress no AC)',
+  'Spacious Skyline Garden cocktail area with standing tables + rectangular wooden tables & cushioned Tiffany chairs for 100 pax',
+  'Complimentary Suite Room & Swimming Pool access (8:00 AM–10:00 PM), 45-car parking with attendant & back-up generator',
+  'Housekeeping & security personnel + waived corkage for outside catering and lights & sounds',
 ] as const;
 
 const COUNTRY_CODES = [
@@ -306,18 +411,26 @@ const COUNTRY_CODES = [
 ] as const;
 
 const LOADING_MESSAGES = [
-  'Matching packages to your event & budget…',
-  'Ranking best-match & best-value options…',
+  'Evaluating your selected theme, guest count & budget…',
+  'Ranking best-match & best-value official Zion packages…',
   'Preparing your tailored Zion recommendations…',
+] as const;
+
+const VENUE_ONLY_LOADING_MESSAGES = [
+  'Confirming your exclusive date availability…',
+  'Applying Zion’s fixed Venue Only seasonal rate…',
+  'Preparing your 50% Venue Only reservation downpayment…',
 ] as const;
 
 interface JourneyFormState {
   eventType: string;
+  eventTheme: string;
   packageTier: string;
   guestCount: number;
   eventDate: string;
   budgetRange: string;
   addOns: string[];
+  venueCartCount: number;
   fullName: string;
   email: string;
   countryCode: string;
@@ -337,11 +450,13 @@ const INITIAL_TOUCHED_STEP4: Record<Step4Field, boolean> = {
 
 const INITIAL_FORM_STATE: JourneyFormState = {
   eventType: '',
+  eventTheme: '',
   packageTier: '',
   guestCount: 80,
   eventDate: '',
   budgetRange: '',
   addOns: [],
+  venueCartCount: 0,
   fullName: '',
   email: '',
   countryCode: '+63',
@@ -582,11 +697,51 @@ function resolveScheduleStatus(iso: string): ZionDateStatus {
   return 'available';
 }
 
+function normalizeBookingEventParam(raw: string | null): string {
+  if (!raw) return '';
+  const v = raw.trim().toLowerCase();
+  if (v.includes('venue only') || v.includes('venue rental')) return 'Venue Only';
+  if (v.includes('wedding') || v.includes('kasal')) return 'Wedding';
+  if (v.includes('debut') || v.includes('18th')) return 'Debut';
+  if (v.includes('birthday')) return 'Birthday';
+  if (v.includes('christening') || v.includes('baptism')) return 'Christening';
+  if (v.includes('christmas') || v.includes('corporate') || v.includes('holiday'))
+    return 'Christmas Party';
+  if (v.includes('gender')) return 'Gender Reveal';
+  return '';
+}
+
+function buildInitialBookingFormState(
+  searchParams: ReturnType<typeof useSearchParams>,
+): JourneyFormState {
+  const mappedEvent = normalizeBookingEventParam(searchParams.get('eventType'));
+  const rawPackage = searchParams.get('packageTier');
+  const matchedPkg = rawPackage ? findOfficialPackageByName(rawPackage, mappedEvent) : undefined;
+  const mappedPackage = matchedPkg?.shortName ?? '';
+  const parsedGuests = Number(searchParams.get('guestCount'));
+  const guestCount =
+    Number.isFinite(parsedGuests) && parsedGuests >= 10 && parsedGuests <= 500
+      ? parsedGuests
+      : INITIAL_FORM_STATE.guestCount;
+
+  return {
+    ...INITIAL_FORM_STATE,
+    eventType: mappedEvent,
+    packageTier: mappedPackage || (mappedEvent === 'Venue Only' ? 'Venue Only' : ''),
+    guestCount,
+  };
+}
+
 export default function BookingJourneyClient() {
+  const searchParams = useSearchParams();
   const [phase, setPhase] = useState<JourneyPhase>('journey');
   const [currentStep, setCurrentStep] = useState<StepNumber>(1);
-  const [highestUnlocked, setHighestUnlocked] = useState<StepNumber>(1);
-  const [form, setForm] = useState<JourneyFormState>(INITIAL_FORM_STATE);
+  const [form, setForm] = useState<JourneyFormState>(() =>
+    buildInitialBookingFormState(searchParams),
+  );
+  const [highestUnlocked, setHighestUnlocked] = useState<StepNumber>(() =>
+    normalizeBookingEventParam(searchParams.get('eventType')) ? 2 : 1,
+  );
   const [touchedStep4, setTouchedStep4] =
     useState<Record<Step4Field, boolean>>(INITIAL_TOUCHED_STEP4);
   const [editingReviewStep, setEditingReviewStep] = useState<1 | 2 | 3 | 4 | null>(null);
@@ -613,38 +768,128 @@ export default function BookingJourneyClient() {
     () => getBudgetRangesForEvent(form.eventType),
     [form.eventType],
   );
+  const isVenueOnlySelected = form.eventType === 'Venue Only';
+  const isVenueOnlyPeakDate = useMemo(
+    () => isVenueOnlySelected && isPeakSeasonMonth(form.eventDate, [2, 6, 12]),
+    [isVenueOnlySelected, form.eventDate],
+  );
+  const venueOnlyQuote = useMemo(
+    () => buildVenueOnlyQuote(form.guestCount, form.eventDate, form.venueCartCount),
+    [form.guestCount, form.eventDate, form.venueCartCount],
+  );
+  const venueOnlyRateLabel = useMemo(() => {
+    if (!form.eventDate) {
+      return 'Fixed ₱99,000 Non-Peak · ₱115,000 Peak (Feb, Jun, Dec)';
+    }
+    return isVenueOnlyPeakDate
+      ? 'Peak Season Fixed Rate — ₱115,000 (Feb, Jun, Dec)'
+      : 'Non-Peak Fixed Rate — ₱99,000';
+  }, [form.eventDate, isVenueOnlyPeakDate]);
+  const isIntimateWeekendConflict = useMemo(() => {
+    if (form.packageTier !== 'Intimate Wedding' || !/^\d{4}-\d{2}-\d{2}$/.test(form.eventDate)) {
+      return false;
+    }
+    const [y, m, d] = form.eventDate.split('-').map(Number);
+    const weekday = new Date(y, m - 1, d).getDay();
+    return weekday === 0 || weekday === 5 || weekday === 6;
+  }, [form.packageTier, form.eventDate]);
   const recommendations = useMemo(
     () =>
       getRecommendedPackages({
         eventType: form.eventType,
+        eventTheme: form.eventTheme,
         packageTier: form.packageTier,
         guestCount: form.guestCount,
         budgetRange: form.budgetRange,
         addOns: form.addOns,
+        eventDate: form.eventDate,
+        venueCartCount: form.venueCartCount,
       }),
-    [form.eventType, form.packageTier, form.guestCount, form.budgetRange, form.addOns],
+    [
+      form.eventType,
+      form.eventTheme,
+      form.packageTier,
+      form.guestCount,
+      form.budgetRange,
+      form.addOns,
+      form.eventDate,
+      form.venueCartCount,
+    ],
   );
-  const selectedRecommendation = useMemo(
-    () =>
+  const selectedRecommendation = useMemo(() => {
+    if (isVenueOnlySelected) {
+      return venueOnlyQuote;
+    }
+    return (
       recommendations.find((item) => item.pkg.id === selectedPackageId) ??
       recommendations[0] ??
-      null,
-    [recommendations, selectedPackageId],
-  );
+      null
+    );
+  }, [isVenueOnlySelected, venueOnlyQuote, recommendations, selectedPackageId]);
 
   const handleSelectEventType = (eventId: string) => {
+    const switchingToVenueOnly = eventId === 'Venue Only';
     const allowedBudgets = getBudgetRangesForEvent(eventId);
-    setForm((prev) => ({
-      ...prev,
-      eventType: eventId,
-      budgetRange: allowedBudgets.some((item) => item.id === prev.budgetRange)
-        ? prev.budgetRange
-        : '',
-    }));
+    const allowedAddOns: readonly string[] = switchingToVenueOnly
+      ? VENUE_ONLY_CURATED_ADDONS
+      : CURATED_ADDONS;
+
+    setForm((prev) => {
+      const nextAddOns = prev.addOns.filter((item) => allowedAddOns.includes(item));
+      return {
+        ...prev,
+        eventType: eventId,
+        eventTheme: switchingToVenueOnly ? '' : prev.eventTheme,
+        packageTier: switchingToVenueOnly
+          ? 'Venue Only'
+          : prev.packageTier === 'Venue Only'
+            ? ''
+            : prev.packageTier,
+        budgetRange: switchingToVenueOnly
+          ? ''
+          : allowedBudgets.some((item) => item.id === prev.budgetRange)
+            ? prev.budgetRange
+            : '',
+        addOns: nextAddOns,
+        venueCartCount:
+          switchingToVenueOnly && nextAddOns.includes(VENUE_ONLY_CART_ADDON)
+            ? Math.max(1, prev.venueCartCount)
+            : 0,
+      };
+    });
     setStepError('');
   };
 
-  const currentMeta = JOURNEY_STEPS[currentStep - 1];
+  const currentMeta = useMemo(() => {
+    const base = JOURNEY_STEPS[currentStep - 1];
+    if (!isVenueOnlySelected) return base;
+    if (currentStep === 2) {
+      return {
+        ...base,
+        title: 'Guest Scale & Venue Capacity',
+        shortTitle: 'Guest Scale',
+        subtitle:
+          'Set your expected headcount for Selah Hall & The Garden—the fixed rate covers up to 100 pax (+₱100/head excess).',
+      };
+    }
+    if (currentStep === 3) {
+      return {
+        ...base,
+        title: 'Date, Fixed Rate & Venue Add-Ons',
+        shortTitle: 'Date & Fixed Rate',
+        subtitle:
+          'Pick your exclusive date to apply Zion’s fixed Non-Peak (₱99,000) or Peak Season (₱115,000) rate and optional venue add-ons.',
+      };
+    }
+    if (currentStep === 5) {
+      return {
+        ...base,
+        subtitle:
+          'Verify your Venue Only details before proceeding directly to your 50% date-lock downpayment.',
+      };
+    }
+    return base;
+  }, [currentStep, isVenueOnlySelected]);
 
   const progressPercent = useMemo(() => {
     if (phase !== 'journey') return 100;
@@ -659,16 +904,17 @@ export default function BookingJourneyClient() {
     const stepOneTimer = window.setTimeout(() => setLoadingStepIndex(1), 550);
     const stepTwoTimer = window.setTimeout(() => setLoadingStepIndex(2), 1100);
     const finishTimer = window.setTimeout(() => {
-      setSelectedPackageId((prev) =>
-        recommendations.some((item) => item.pkg.id === prev)
-          ? prev
-          : (recommendations[0]?.pkg.id ?? ''),
-      );
       setDownpayment((prev) => ({
         ...prev,
         senderName: prev.senderName.trim() ? prev.senderName : form.fullName.trim(),
       }));
-      setPhase('suggestions');
+      if (isVenueOnlySelected) {
+        setSelectedPackageId(venueOnlyQuote.pkg.id);
+        setPhase('downpayment');
+      } else {
+        setSelectedPackageId(recommendations[0]?.pkg.id ?? '');
+        setPhase('suggestions');
+      }
     }, 1650);
 
     return () => {
@@ -676,7 +922,7 @@ export default function BookingJourneyClient() {
       window.clearTimeout(stepTwoTimer);
       window.clearTimeout(finishTimer);
     };
-  }, [phase, recommendations, form.fullName]);
+  }, [phase, isVenueOnlySelected, venueOnlyQuote.pkg.id, recommendations, form.fullName]);
 
   const scrollToTopOfJourney = () => {
     stageTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -697,7 +943,9 @@ export default function BookingJourneyClient() {
       return 'Please choose what you are celebrating to proceed to Step 2.';
     }
     if (step === 2) {
-      if (!form.packageTier) return 'Please select a package style to continue.';
+      if (!isVenueOnlySelected && !form.eventTheme) {
+        return 'Please select an event theme to continue.';
+      }
       if (!Number.isFinite(form.guestCount) || form.guestCount < 1) {
         return 'Please enter a valid estimated guest count.';
       }
@@ -708,7 +956,9 @@ export default function BookingJourneyClient() {
       if (status === 'booked' || status === 'unavailable') {
         return 'That date is no longer open. Please choose an available date.';
       }
-      if (!form.budgetRange) return 'Please select a budget range to proceed to Step 4.';
+      if (!isVenueOnlySelected && !form.budgetRange) {
+        return 'Please select a budget range to proceed to Step 4.';
+      }
     }
     if (step === 4) {
       if (step4FieldErrors.fullName) return step4FieldErrors.fullName;
@@ -814,11 +1064,29 @@ export default function BookingJourneyClient() {
   };
 
   const toggleAddOn = (addon: string) => {
+    setForm((prev) => {
+      const exists = prev.addOns.includes(addon);
+      const nextAddOns = exists
+        ? prev.addOns.filter((item) => item !== addon)
+        : [...prev.addOns, addon];
+      const nextCartCount =
+        addon === VENUE_ONLY_CART_ADDON
+          ? exists
+            ? 0
+            : Math.max(1, prev.venueCartCount)
+          : prev.venueCartCount;
+      return {
+        ...prev,
+        addOns: nextAddOns,
+        venueCartCount: nextCartCount,
+      };
+    });
+  };
+
+  const adjustVenueCartCount = (delta: number) => {
     setForm((prev) => ({
       ...prev,
-      addOns: prev.addOns.includes(addon)
-        ? prev.addOns.filter((item) => item !== addon)
-        : [...prev.addOns, addon],
+      venueCartCount: Math.max(1, Math.min(10, (prev.venueCartCount || 1) + delta)),
     }));
   };
 
@@ -853,14 +1121,19 @@ export default function BookingJourneyClient() {
     const summaryLines = [
       `Booking Reference: ${bookingRef}`,
       `Event Type: ${form.eventType}`,
-      `Package Style Preference: ${form.packageTier}`,
+      !isVenueOnlySelected && form.eventTheme ? `Event Theme: ${form.eventTheme}` : null,
       selectedRecommendation
-        ? `Selected Package: ${selectedRecommendation.pkg.name} (${formatPhp(selectedRecommendation.estimatedTotal)})`
+        ? isVenueOnlySelected
+          ? `Fixed Venue Rate: ${venueOnlyRateLabel} (Total: ${formatPhp(selectedRecommendation.estimatedTotal)})`
+          : `Selected Package: ${selectedRecommendation.pkg.name} (${formatPhp(selectedRecommendation.estimatedTotal)})`
         : null,
       `Estimated Guests: ${form.guestCount} pax`,
       `Event Date: ${formatReadableDate(form.eventDate)}`,
-      `Budget Range: ${form.budgetRange}`,
-      `Curated Add-ons: ${form.addOns.length > 0 ? form.addOns.join(', ') : 'None selected'}`,
+      !isVenueOnlySelected ? `Budget Range: ${form.budgetRange}` : null,
+      isVenueOnlySelected && form.venueCartCount > 0
+        ? `Outside Food / Mobile Cart Electricity: ${form.venueCartCount} cart(s) (${formatPhp(form.venueCartCount * VENUE_ONLY_CART_ELECTRICITY_FEE)})`
+        : null,
+      `${isVenueOnlySelected ? 'Venue Only Options' : 'Curated Add-ons'}: ${form.addOns.length > 0 ? form.addOns.join(', ') : 'None selected'}`,
       selectedRecommendation
         ? `Downpayment (${selectedRecommendation.pkg.downpaymentPercent}%): ${formatPhp(selectedRecommendation.downpaymentAmount)} via ${downpayment.method}`
         : null,
@@ -1045,61 +1318,68 @@ export default function BookingJourneyClient() {
               </div>
             ) : null}
 
-            {/* STEP 2: Package Style & Modern Guest Count */}
+            {/* STEP 2: Event Theme (hidden for Venue Only) & Modern Guest Count */}
             {currentStep === 2 ? (
               <div className="space-y-8">
-                <div>
-                  <h3 className="mb-3.5 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
-                    Select Package Style
-                  </h3>
-                  <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    {PACKAGE_STYLES.map((tier) => {
-                      const selected = form.packageTier === tier.id;
-                      return (
-                        <button
-                          key={tier.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setForm((prev) => ({ ...prev, packageTier: tier.id }));
-                            setStepError('');
-                          }}
-                          className={`group overflow-hidden rounded-[1.5rem] border text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] focus-visible:ring-offset-2 ${
-                            selected
-                              ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 shadow-md ring-2 ring-[var(--palette-booklet-cover)]/50'
-                              : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)]/90 hover:-translate-y-0.5 hover:border-[var(--palette-booklet-cover)] hover:shadow-md'
-                          }`}
-                        >
-                          <div className="relative aspect-[16/9] w-full overflow-hidden bg-[var(--palette-cream)]">
-                            <Image
-                              src={tier.imageSrc}
-                              alt={tier.imageAlt}
-                              fill
-                              sizes="(max-width: 639px) 100vw, 440px"
-                              className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
-                            />
-                            <div
-                              aria-hidden="true"
-                              className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/35 via-transparent to-transparent"
-                            />
-                            {selected ? (
-                              <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-sm">
-                                <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
-                                Selected
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="p-5">
-                            <p className="font-serif text-xl font-medium text-ink">{tier.label}</p>
-                            <p className="mt-1 font-sans text-xs leading-relaxed text-ink/75 sm:text-sm">
-                              {tier.summary}
-                            </p>
-                          </div>
-                        </button>
-                      );
-                    })}
+                {!isVenueOnlySelected ? (
+                  <div>
+                    <h3 className="mb-3.5 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                      Select Event Theme
+                    </h3>
+                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                      {EVENT_THEMES.map((theme) => {
+                        const selected = form.eventTheme === theme.id;
+                        return (
+                          <button
+                            key={theme.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => {
+                              setForm((prev) => ({ ...prev, eventTheme: theme.id }));
+                              setStepError('');
+                            }}
+                            className={`group flex flex-col overflow-hidden rounded-[1.5rem] border text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] focus-visible:ring-offset-2 ${
+                              selected
+                                ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 shadow-md ring-2 ring-[var(--palette-booklet-cover)]/50'
+                                : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)]/90 hover:-translate-y-0.5 hover:border-[var(--palette-booklet-cover)] hover:shadow-md'
+                            }`}
+                          >
+                            <div className="relative aspect-[16/9] w-full overflow-hidden bg-[var(--palette-cream)]">
+                              <Image
+                                src={theme.imageSrc}
+                                alt={theme.imageAlt}
+                                fill
+                                sizes="(max-width: 639px) 100vw, 440px"
+                                className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]"
+                              />
+                              <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent"
+                              />
+                              {selected ? (
+                                <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-sm">
+                                  <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
+                                  Selected
+                                </span>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-1 flex-col p-5">
+                              <p className="font-serif text-xl font-medium text-ink">
+                                {theme.label}
+                              </p>
+                              <p className="mt-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+                                {theme.microTagline}
+                              </p>
+                              <p className="mt-2 font-sans text-xs leading-relaxed text-ink/75 sm:text-sm">
+                                {theme.description}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                ) : null}
 
                 {/* Rebuilt Modern, Interactive, Luxury Guest Count Card */}
                 <div className="overflow-hidden rounded-[1.75rem] border border-[var(--palette-gold)]/25 bg-gradient-to-br from-[var(--palette-white)] via-[var(--palette-paper)] to-[var(--palette-cream)]/60 p-6 shadow-sm sm:p-7">
@@ -1117,7 +1397,9 @@ export default function BookingJourneyClient() {
                         </label>
                       </div>
                       <p className="mt-2 font-sans text-xs text-ink/70 sm:text-sm">
-                        Adjust with the controls, type your exact count, or select a quick preset.
+                        {isVenueOnlySelected
+                          ? 'Fixed Venue Only rate includes wooden tables & cushioned Tiffany chairs for up to 100 guests (+₱100/head in excess).'
+                          : 'Adjust with the controls, type your exact count, or select a quick preset.'}
                       </p>
                     </div>
 
@@ -1320,73 +1602,305 @@ export default function BookingJourneyClient() {
                       unavailable.
                     </p>
                   )}
+
+                  {isIntimateWeekendConflict ? (
+                    <div
+                      role="status"
+                      className="mt-3 flex items-start gap-2.5 rounded-2xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 p-3.5 font-sans text-xs leading-relaxed text-ink sm:text-sm"
+                    >
+                      <AlertTriangle
+                        className="mt-0.5 h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        <strong>Weekday Schedule Notice:</strong> The Intimate Wedding package
+                        (₱170,000 for 30 pax) is available{' '}
+                        <strong>Mondays to Thursdays only</strong>. Choose a Monday–Thursday date or
+                        explore Zion Classic, Zion Premium, or Zion Ultimate for weekend
+                        celebrations.
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
 
-                <div>
-                  <h3 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
-                    Select Budget Range
-                  </h3>
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {activeBudgetRanges.map((budget) => {
-                      const selected = form.budgetRange === budget.id;
-                      return (
-                        <button
-                          key={budget.id}
-                          type="button"
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setForm((prev) => ({ ...prev, budgetRange: budget.id }));
-                            setStepError('');
-                          }}
-                          className={`rounded-2xl border p-4 text-left transition-all ${
-                            selected
-                              ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 shadow-sm ring-1 ring-[var(--palette-booklet-cover)]/50'
-                              : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)]/85 hover:border-[var(--palette-booklet-cover)]'
+                {isVenueOnlySelected ? (
+                  <>
+                    {/* Dedicated Fixed Official Venue Only Pricing Card (₱99k Non-Peak / ₱115k Peak) */}
+                    <div className="space-y-4 rounded-[1.5rem] border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/45 p-5 sm:p-6">
+                      <div>
+                        <h3 className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                          Fixed Venue Only Official Rate
+                        </h3>
+                        <p className="mt-1 font-sans text-xs text-ink/75 sm:text-sm">
+                          Pricing is fixed by season (up to 100 pax, +₱100/head in excess).
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div
+                          className={`rounded-2xl border p-4 transition-all ${
+                            form.eventDate && !isVenueOnlyPeakDate
+                              ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-white)] shadow-sm ring-1 ring-[var(--palette-booklet-cover)]/50'
+                              : 'border-[var(--palette-gold)]/20 bg-[var(--palette-white)]/80'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-serif text-lg font-medium text-ink">
-                              {budget.label}
+                            <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                              Non-Peak Months
                             </span>
-                            {selected ? (
-                              <Check className="h-4 w-4 shrink-0 text-ink" strokeWidth={2.5} />
+                            {form.eventDate && !isVenueOnlyPeakDate ? (
+                              <span className="rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold text-ink">
+                                Applied
+                              </span>
                             ) : null}
                           </div>
-                          <p className="mt-1 font-sans text-xs leading-relaxed text-ink/70">
-                            {budget.detail}
+                          <p className="mt-1.5 font-serif text-2xl font-semibold text-ink">
+                            ₱99,000
                           </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <p className="mt-1 font-sans text-xs text-ink/70">
+                            Jan, Mar–May, Jul–Nov · Up to 100 pax
+                          </p>
+                        </div>
 
-                <div>
-                  <h3 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
-                    Optional Curated Add-Ons
-                  </h3>
-                  <div className="flex flex-wrap gap-2.5">
-                    {CURATED_ADDONS.map((addon) => {
-                      const active = form.addOns.includes(addon);
-                      return (
-                        <button
-                          key={addon}
-                          type="button"
-                          aria-pressed={active}
-                          onClick={() => toggleAddOn(addon)}
-                          className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 font-sans text-xs font-semibold transition-all ${
-                            active
-                              ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink shadow-xs'
-                              : 'border-[var(--palette-gold)]/30 bg-[var(--palette-white)] text-ink/80 hover:bg-[var(--palette-cream)]/60'
+                        <div
+                          className={`rounded-2xl border p-4 transition-all ${
+                            form.eventDate && isVenueOnlyPeakDate
+                              ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-white)] shadow-sm ring-1 ring-[var(--palette-booklet-cover)]/50'
+                              : 'border-[var(--palette-gold)]/20 bg-[var(--palette-white)]/80'
                           }`}
                         >
-                          {active ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : null}
-                          <span>{addon}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                              Peak Season Months
+                            </span>
+                            {form.eventDate && isVenueOnlyPeakDate ? (
+                              <span className="rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold text-ink">
+                                Applied
+                              </span>
+                            ) : null}
+                          </div>
+                          <p className="mt-1.5 font-serif text-2xl font-semibold text-ink">
+                            ₱115,000
+                          </p>
+                          <p className="mt-1 font-sans text-xs text-ink/70">
+                            February, June &amp; December · Up to 100 pax
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Transparent Live Venue Only Breakdown */}
+                      <dl className="space-y-1.5 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)]/90 p-4 font-sans text-xs sm:text-sm">
+                        <div className="flex justify-between gap-3">
+                          <dt className="text-ink/70">
+                            {form.eventDate
+                              ? isVenueOnlyPeakDate
+                                ? 'Fixed Peak Season Base (100 pax)'
+                                : 'Fixed Non-Peak Base (100 pax)'
+                              : 'Standard Non-Peak Base (100 pax)'}
+                          </dt>
+                          <dd className="font-semibold text-ink">
+                            {formatPhp(venueOnlyQuote.pkg.price)}
+                          </dd>
+                        </div>
+                        {venueOnlyQuote.excessGuests > 0 ? (
+                          <div className="flex justify-between gap-3">
+                            <dt className="text-ink/70">
+                              Excess Guests ({venueOnlyQuote.excessGuests} pax × ₱100)
+                            </dt>
+                            <dd className="font-semibold text-ink">
+                              {formatPhp(venueOnlyQuote.excessGuests * 100)}
+                            </dd>
+                          </div>
+                        ) : null}
+                        {venueOnlyQuote.venueCartCount > 0 ? (
+                          <div className="flex justify-between gap-3">
+                            <dt className="text-ink/70">
+                              Outside Food / Mobile Cart Electricity (
+                              {venueOnlyQuote.venueCartCount} ×{' '}
+                              {formatPhp(VENUE_ONLY_CART_ELECTRICITY_FEE)})
+                            </dt>
+                            <dd className="font-semibold text-ink">
+                              {formatPhp(venueOnlyQuote.venueCartFee)}
+                            </dd>
+                          </div>
+                        ) : null}
+                        <div className="flex justify-between gap-3 border-t border-[var(--palette-gold)]/15 pt-2">
+                          <dt className="font-semibold text-ink">Fixed Total</dt>
+                          <dd className="font-serif text-base font-bold text-ink">
+                            {formatPhp(venueOnlyQuote.estimatedTotal)}
+                          </dd>
+                        </div>
+                        <div className="flex justify-between gap-3 text-xs text-[var(--palette-gold-ink)]">
+                          <dt className="font-semibold">50% Downpayment to Reserve Date</dt>
+                          <dd className="font-bold">
+                            {formatPhp(venueOnlyQuote.downpaymentAmount)}
+                          </dd>
+                        </div>
+                        <p className="pt-1 font-sans text-xs text-ink/65">
+                          Full payment due 30 days prior to the event · Credit card payments
+                          accepted.
+                        </p>
+                      </dl>
+
+                      <details className="group/venue rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)]/85">
+                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 font-sans text-xs font-semibold text-ink hover:text-[var(--palette-gold-ink)]">
+                          <span>View Official Venue Only Inclusions</span>
+                          <ChevronDown
+                            className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)] transition-transform duration-200 group-open/venue:rotate-180"
+                            aria-hidden="true"
+                          />
+                        </summary>
+                        <ul className="space-y-1.5 border-t border-[var(--palette-gold)]/15 px-4 py-3 font-sans text-xs leading-relaxed text-ink/80">
+                          {VENUE_ONLY_PDF_INCLUSIONS.map((item) => (
+                            <li key={item} className="flex items-start gap-2">
+                              <Check
+                                className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
+                                strokeWidth={2.5}
+                                aria-hidden="true"
+                              />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    </div>
+
+                    {/* PDF-Curated Venue Only Add-Ons & Exclusions */}
+                    <div>
+                      <h3 className="mb-1.5 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                        Optional Venue Only Add-Ons &amp; Setup Notes
+                      </h3>
+                      <p className="mb-3 font-sans text-xs text-ink/70">
+                        Select any outside carts or custom venue setups you plan to bring in.
+                      </p>
+                      <div className="flex flex-wrap gap-2.5">
+                        {VENUE_ONLY_CURATED_ADDONS.map((addon) => {
+                          const active = form.addOns.includes(addon);
+                          return (
+                            <button
+                              key={addon}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleAddOn(addon)}
+                              className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 font-sans text-xs font-semibold transition-all ${
+                                active
+                                  ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink shadow-xs'
+                                  : 'border-[var(--palette-gold)]/30 bg-[var(--palette-white)] text-ink/80 hover:bg-[var(--palette-cream)]/60'
+                              }`}
+                            >
+                              {active ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : null}
+                              <span>{addon}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {form.addOns.includes(VENUE_ONLY_CART_ADDON) ? (
+                        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--palette-booklet-cover)]/65 bg-[var(--palette-cream)]/55 px-4 py-3">
+                          <div>
+                            <p className="font-sans text-xs font-bold text-ink">
+                              Number of Outside Food / Mobile Carts
+                            </p>
+                            <p className="font-sans text-xs text-ink/70">
+                              Electricity fee: ₱1,500 per cart (added to your fixed total)
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              aria-label="Decrease food cart count"
+                              disabled={form.venueCartCount <= 1}
+                              onClick={() => adjustVenueCartCount(-1)}
+                              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] text-ink hover:bg-[var(--palette-cream)] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Minus className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <span className="min-w-16 text-center font-sans text-sm font-bold text-ink">
+                              {form.venueCartCount} {form.venueCartCount === 1 ? 'cart' : 'carts'}
+                            </span>
+                            <button
+                              type="button"
+                              aria-label="Increase food cart count"
+                              disabled={form.venueCartCount >= 10}
+                              onClick={() => adjustVenueCartCount(1)}
+                              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink hover:bg-[var(--palette-client-button-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Plus className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <h3 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                        Select Budget Range
+                      </h3>
+                      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+                        {activeBudgetRanges.map((budget) => {
+                          const selected = form.budgetRange === budget.id;
+                          return (
+                            <button
+                              key={budget.id}
+                              type="button"
+                              aria-pressed={selected}
+                              onClick={() => {
+                                setForm((prev) => ({ ...prev, budgetRange: budget.id }));
+                                setStepError('');
+                              }}
+                              className={`rounded-2xl border p-4 text-left transition-all ${
+                                selected
+                                  ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 shadow-sm ring-1 ring-[var(--palette-booklet-cover)]/50'
+                                  : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)]/85 hover:border-[var(--palette-booklet-cover)]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-serif text-lg font-medium text-ink">
+                                  {budget.label}
+                                </span>
+                                {selected ? (
+                                  <Check className="h-4 w-4 shrink-0 text-ink" strokeWidth={2.5} />
+                                ) : null}
+                              </div>
+                              <p className="mt-1 font-sans text-xs leading-relaxed text-ink/70">
+                                {budget.detail}
+                              </p>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                        Optional Curated Add-Ons
+                      </h3>
+                      <div className="flex flex-wrap gap-2.5">
+                        {CURATED_ADDONS.map((addon) => {
+                          const active = form.addOns.includes(addon);
+                          return (
+                            <button
+                              key={addon}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => toggleAddOn(addon)}
+                              className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 font-sans text-xs font-semibold transition-all ${
+                                active
+                                  ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink shadow-xs'
+                                  : 'border-[var(--palette-gold)]/30 bg-[var(--palette-white)] text-ink/80 hover:bg-[var(--palette-cream)]/60'
+                              }`}
+                            >
+                              {active ? <Check className="h-3.5 w-3.5" strokeWidth={2.5} /> : null}
+                              <span>{addon}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             ) : null}
 
@@ -1773,7 +2287,7 @@ export default function BookingJourneyClient() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
-                        Step 2 · Package &amp; Guests
+                        {isVenueOnlySelected ? 'Step 2 · Guest Scale' : 'Step 2 · Theme & Guests'}
                       </span>
                       <button
                         type="button"
@@ -1800,40 +2314,42 @@ export default function BookingJourneyClient() {
 
                     {editingReviewStep === 2 ? (
                       <div className="mt-4 space-y-4">
-                        <div>
-                          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
-                            Package Style
-                          </p>
-                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                            {PACKAGE_STYLES.map((tier) => {
-                              const selected = form.packageTier === tier.id;
-                              return (
-                                <button
-                                  key={tier.id}
-                                  type="button"
-                                  aria-pressed={selected}
-                                  onClick={() => {
-                                    setForm((prev) => ({ ...prev, packageTier: tier.id }));
-                                    setStepError('');
-                                  }}
-                                  className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left font-sans text-xs font-semibold transition-all ${
-                                    selected
-                                      ? 'border-[var(--palette-gold)] bg-[var(--palette-cream)] text-ink shadow-xs'
-                                      : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] text-ink/80 hover:border-[var(--palette-gold)]/60'
-                                  }`}
-                                >
-                                  <span>{tier.label}</span>
-                                  {selected ? (
-                                    <Check
-                                      className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]"
-                                      aria-hidden="true"
-                                    />
-                                  ) : null}
-                                </button>
-                              );
-                            })}
+                        {!isVenueOnlySelected ? (
+                          <div>
+                            <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
+                              Event Theme
+                            </p>
+                            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                              {EVENT_THEMES.map((theme) => {
+                                const selected = form.eventTheme === theme.id;
+                                return (
+                                  <button
+                                    key={theme.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                      setForm((prev) => ({ ...prev, eventTheme: theme.id }));
+                                      setStepError('');
+                                    }}
+                                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left font-sans text-xs font-semibold transition-all ${
+                                      selected
+                                        ? 'border-[var(--palette-gold)] bg-[var(--palette-cream)] text-ink shadow-xs'
+                                        : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] text-ink/80 hover:border-[var(--palette-gold)]/60'
+                                    }`}
+                                  >
+                                    <span>{theme.label}</span>
+                                    {selected ? (
+                                      <Check
+                                        className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
+                        ) : null}
 
                         <div className="rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/35 p-3.5">
                           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1913,9 +2429,18 @@ export default function BookingJourneyClient() {
                           </div>
                         </div>
                       </div>
+                    ) : isVenueOnlySelected ? (
+                      <>
+                        <p className="mt-2 font-serif text-lg text-ink">{form.guestCount} guests</p>
+                        <p className="mt-0.5 font-sans text-xs text-ink/75">
+                          {venueOnlyQuote.excessGuests > 0
+                            ? `100 pax base + ${venueOnlyQuote.excessGuests} excess (+${formatPhp(venueOnlyQuote.excessGuests * 100)})`
+                            : 'Covered by base Venue Only capacity (up to 100 pax)'}
+                        </p>
+                      </>
                     ) : (
                       <>
-                        <p className="mt-2 font-serif text-lg text-ink">{form.packageTier}</p>
+                        <p className="mt-2 font-serif text-lg text-ink">{form.eventTheme}</p>
                         <p className="mt-0.5 font-sans text-xs text-ink/75">
                           {form.guestCount} guests · Exclusive full-day booking
                         </p>
@@ -1933,7 +2458,9 @@ export default function BookingJourneyClient() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
-                        Step 3 · Date &amp; Budget
+                        {isVenueOnlySelected
+                          ? 'Step 3 · Date & Fixed Rate'
+                          : 'Step 3 · Date & Budget'}
                       </span>
                       <button
                         type="button"
@@ -1991,66 +2518,114 @@ export default function BookingJourneyClient() {
                           ) : null}
                         </div>
 
-                        <div>
-                          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
-                            Budget Range
-                          </p>
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            {activeBudgetRanges.map((budget) => {
-                              const selected = form.budgetRange === budget.id;
-                              return (
-                                <button
-                                  key={budget.id}
-                                  type="button"
-                                  aria-pressed={selected}
-                                  onClick={() => {
-                                    setForm((prev) => ({ ...prev, budgetRange: budget.id }));
-                                    setStepError('');
-                                  }}
-                                  className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left font-sans text-xs font-semibold transition-all ${
-                                    selected
-                                      ? 'border-[var(--palette-gold)] bg-[var(--palette-cream)] text-ink shadow-xs'
-                                      : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] text-ink/80 hover:border-[var(--palette-gold)]/60'
-                                  }`}
-                                >
-                                  <span>{budget.label}</span>
-                                  {selected ? (
-                                    <Check
-                                      className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
-                                      aria-hidden="true"
-                                    />
-                                  ) : null}
-                                </button>
-                              );
-                            })}
+                        {isVenueOnlySelected ? (
+                          <div className="rounded-xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/45 px-3.5 py-3 font-sans text-xs text-ink">
+                            <p className="font-bold text-[var(--palette-gold-ink)]">
+                              Fixed Venue Only Rate Applied
+                            </p>
+                            <p className="mt-0.5 font-semibold">
+                              {venueOnlyRateLabel} · Fixed Total:{' '}
+                              {formatPhp(venueOnlyQuote.estimatedTotal)} (50% Down:{' '}
+                              {formatPhp(venueOnlyQuote.downpaymentAmount)})
+                            </p>
                           </div>
-                        </div>
+                        ) : (
+                          <div>
+                            <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
+                              Budget Range
+                            </p>
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                              {activeBudgetRanges.map((budget) => {
+                                const selected = form.budgetRange === budget.id;
+                                return (
+                                  <button
+                                    key={budget.id}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    onClick={() => {
+                                      setForm((prev) => ({ ...prev, budgetRange: budget.id }));
+                                      setStepError('');
+                                    }}
+                                    className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left font-sans text-xs font-semibold transition-all ${
+                                      selected
+                                        ? 'border-[var(--palette-gold)] bg-[var(--palette-cream)] text-ink shadow-xs'
+                                        : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] text-ink/80 hover:border-[var(--palette-gold)]/60'
+                                    }`}
+                                  >
+                                    <span>{budget.label}</span>
+                                    {selected ? (
+                                      <Check
+                                        className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
 
                         <div>
                           <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
-                            Curated Add-Ons
+                            {isVenueOnlySelected ? 'Venue Only Add-Ons' : 'Curated Add-Ons'}
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            {CURATED_ADDONS.map((addon) => {
-                              const active = form.addOns.includes(addon);
-                              return (
-                                <button
-                                  key={addon}
-                                  type="button"
-                                  aria-pressed={active}
-                                  onClick={() => toggleAddOn(addon)}
-                                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-all ${
-                                    active
-                                      ? 'border-[var(--palette-gold)] bg-[var(--palette-gold)] text-[var(--palette-white)]'
-                                      : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] text-ink/80 hover:border-[var(--palette-gold)]'
-                                  }`}
-                                >
-                                  {active ? <Check className="h-3 w-3" strokeWidth={2.5} /> : null}
-                                  <span>{addon}</span>
-                                </button>
-                              );
-                            })}
+                            {(isVenueOnlySelected ? VENUE_ONLY_CURATED_ADDONS : CURATED_ADDONS).map(
+                              (addon) => {
+                                const active = form.addOns.includes(addon);
+                                return (
+                                  <button
+                                    key={addon}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => toggleAddOn(addon)}
+                                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-sans text-xs font-medium transition-all ${
+                                      active
+                                        ? 'border-[var(--palette-gold)] bg-[var(--palette-gold)] text-[var(--palette-white)]'
+                                        : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] text-ink/80 hover:border-[var(--palette-gold)]'
+                                    }`}
+                                  >
+                                    {active ? (
+                                      <Check className="h-3 w-3" strokeWidth={2.5} />
+                                    ) : null}
+                                    <span>{addon}</span>
+                                  </button>
+                                );
+                              },
+                            )}
                           </div>
+
+                          {isVenueOnlySelected && form.addOns.includes(VENUE_ONLY_CART_ADDON) ? (
+                            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/45 px-3 py-2 font-sans text-xs">
+                              <span className="font-semibold text-ink">
+                                Outside Food / Mobile Carts (₱1,500/cart)
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  aria-label="Decrease food cart count"
+                                  disabled={form.venueCartCount <= 1}
+                                  onClick={() => adjustVenueCartCount(-1)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] text-ink disabled:opacity-40"
+                                >
+                                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                                <span className="min-w-12 text-center font-bold text-ink">
+                                  {form.venueCartCount}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="Increase food cart count"
+                                  disabled={form.venueCartCount >= 10}
+                                  onClick={() => adjustVenueCartCount(1)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink disabled:opacity-40"
+                                >
+                                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
                       </div>
                     ) : (
@@ -2059,7 +2634,9 @@ export default function BookingJourneyClient() {
                           {formatReadableDate(form.eventDate)}
                         </p>
                         <p className="mt-0.5 font-sans text-xs text-ink/75">
-                          {form.budgetRange}
+                          {isVenueOnlySelected
+                            ? `${isVenueOnlyPeakDate ? 'Peak ₱115,000' : 'Non-Peak ₱99,000'} · Total ${formatPhp(venueOnlyQuote.estimatedTotal)}`
+                            : form.budgetRange}
                           {form.addOns.length > 0 ? ` · ${form.addOns.length} add-on(s)` : ''}
                         </p>
                       </>
@@ -2325,9 +2902,19 @@ export default function BookingJourneyClient() {
                 onClick={handleNextStep}
                 className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md"
               >
-                <span>{currentStep === 5 ? 'View Suggested Packages' : 'Next'}</span>
+                <span>
+                  {currentStep === 5
+                    ? isVenueOnlySelected
+                      ? 'Proceed to Downpayment'
+                      : 'View Suggested Packages'
+                    : 'Next'}
+                </span>
                 {currentStep === 5 ? (
-                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  isVenueOnlySelected ? (
+                    <Lock className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" aria-hidden="true" />
+                  )
                 ) : (
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 )}
@@ -2345,7 +2932,9 @@ export default function BookingJourneyClient() {
                 <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
                   Live Overview
                 </p>
-                <h3 className="mt-0.5 font-serif text-xl text-ink">Your Celebration</h3>
+                <h3 className="mt-0.5 font-serif text-xl text-ink">
+                  {isVenueOnlySelected ? 'Venue Only Rental' : 'Your Celebration'}
+                </h3>
               </div>
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]">
                 <Sparkles className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
@@ -2359,25 +2948,27 @@ export default function BookingJourneyClient() {
                     className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
                     aria-hidden="true"
                   />
-                  <span>Occasion</span>
+                  <span>{isVenueOnlySelected ? 'Reservation' : 'Occasion'}</span>
                 </dt>
                 <dd className="text-right font-medium text-ink">
                   {form.eventType || 'Not selected yet'}
                 </dd>
               </div>
 
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink/65">
-                  <Award
-                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                    aria-hidden="true"
-                  />
-                  <span>Package</span>
-                </dt>
-                <dd className="text-right font-medium text-ink">
-                  {form.packageTier || 'Not selected yet'}
-                </dd>
-              </div>
+              {!isVenueOnlySelected ? (
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="flex items-center gap-2 text-ink/65">
+                    <Award
+                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>Theme</span>
+                  </dt>
+                  <dd className="text-right font-medium text-ink">
+                    {form.eventTheme || 'Not selected yet'}
+                  </dd>
+                </div>
+              ) : null}
 
               <div className="flex items-start justify-between gap-3">
                 <dt className="flex items-center gap-2 text-ink/65">
@@ -2403,23 +2994,55 @@ export default function BookingJourneyClient() {
                 </dd>
               </div>
 
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink/65">
-                  <Wallet
-                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                    aria-hidden="true"
-                  />
-                  <span>Budget</span>
-                </dt>
-                <dd className="text-right font-medium text-ink">
-                  {form.budgetRange || 'Not selected yet'}
-                </dd>
-              </div>
+              {isVenueOnlySelected ? (
+                <>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="flex items-center gap-2 text-ink/65">
+                      <Wallet
+                        className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                        aria-hidden="true"
+                      />
+                      <span>Fixed Total</span>
+                    </dt>
+                    <dd className="text-right font-semibold text-ink">
+                      {form.eventDate
+                        ? `${formatPhp(venueOnlyQuote.estimatedTotal)} (${isVenueOnlyPeakDate ? 'Peak' : 'Non-Peak'})`
+                        : '₱99,000 / ₱115,000'}
+                    </dd>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <dt className="flex items-center gap-2 text-ink/65">
+                      <Lock
+                        className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                        aria-hidden="true"
+                      />
+                      <span>50% Down</span>
+                    </dt>
+                    <dd className="text-right font-semibold text-[var(--palette-gold-ink)]">
+                      {formatPhp(venueOnlyQuote.downpaymentAmount)}
+                    </dd>
+                  </div>
+                </>
+              ) : (
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="flex items-center gap-2 text-ink/65">
+                    <Wallet
+                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>Budget</span>
+                  </dt>
+                  <dd className="text-right font-medium text-ink">
+                    {form.budgetRange || 'Not selected yet'}
+                  </dd>
+                </div>
+              )}
             </dl>
 
             <div className="mt-6 rounded-2xl bg-[var(--palette-cream)]/55 p-4 font-sans text-xs leading-relaxed text-ink/75">
-              Complete all 5 steps to generate your official Zion booking summary and send it
-              directly to our events coordinators.
+              {isVenueOnlySelected
+                ? 'Fixed official Venue Only rate (₱99k Non-Peak / ₱115k Peak). Complete all 5 steps to proceed directly to your 50% date-lock downpayment.'
+                : 'Complete all 5 steps to receive tailored package recommendations and generate your official Zion booking summary.'}
             </div>
           </aside>
         </div>
@@ -2449,16 +3072,25 @@ export default function BookingJourneyClient() {
           </div>
 
           <h2 className="mt-8 font-serif text-2xl text-ink sm:text-3xl">
-            Curating Your Best-Match Packages
+            {isVenueOnlySelected
+              ? 'Preparing Your Venue Only Reservation'
+              : 'Curating Your Best-Match Packages'}
           </h2>
-          <p className="mt-2 font-sans text-sm text-ink/70">{LOADING_MESSAGES[loadingStepIndex]}</p>
+          <p className="mt-2 font-sans text-sm text-ink/70">
+            {
+              (isVenueOnlySelected ? VENUE_ONLY_LOADING_MESSAGES : LOADING_MESSAGES)[
+                loadingStepIndex
+              ]
+            }
+          </p>
         </section>
       ) : null}
 
-      {/* PHASE 2B: Relevant Package Suggestions Ranked by Relevancy */}
-      {phase === 'suggestions' ? (
+      {/* PHASE 2B: Relevant Package Suggestions Ranked by Relevancy (Excluded for Venue Only) */}
+      {phase === 'suggestions' && !isVenueOnlySelected ? (
         <PackageSuggestionsView
           eventType={form.eventType}
+          eventTheme={form.eventTheme}
           guestCount={form.guestCount}
           eventDateLabel={formatReadableDate(form.eventDate)}
           budgetRange={form.budgetRange}
@@ -2481,13 +3113,20 @@ export default function BookingJourneyClient() {
       {phase === 'downpayment' && selectedRecommendation ? (
         <DownpaymentView
           eventType={form.eventType}
+          eventTheme={form.eventTheme}
+          isVenueOnly={isVenueOnlySelected}
           guestCount={form.guestCount}
           eventDateLabel={formatReadableDate(form.eventDate)}
           selectedRecommendation={selectedRecommendation}
           downpayment={downpayment}
           onChangeDownpayment={setDownpayment}
           onBackToSuggestions={() => {
-            setPhase('suggestions');
+            if (isVenueOnlySelected) {
+              setPhase('journey');
+              setCurrentStep(5);
+            } else {
+              setPhase('suggestions');
+            }
             scrollToTopOfJourney();
           }}
           onSubmitDownpayment={() => {
@@ -2503,10 +3142,12 @@ export default function BookingJourneyClient() {
         <OfficialBookingReceipt
           bookingRef={bookingRef}
           eventType={form.eventType}
+          eventTheme={form.eventTheme}
+          isVenueOnly={isVenueOnlySelected}
           packageTier={form.packageTier}
           guestCount={form.guestCount}
           eventDateLabel={formatReadableDate(form.eventDate)}
-          budgetRange={form.budgetRange}
+          budgetRange={isVenueOnlySelected ? venueOnlyRateLabel : form.budgetRange}
           addOns={form.addOns}
           fullName={form.fullName}
           email={form.email}

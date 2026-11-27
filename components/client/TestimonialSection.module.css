@@ -1,0 +1,290 @@
+.section {
+  width: 100%;
+  padding: var(--space-12) var(--space-4);
+}
+
+@media (min-width: 768px) {
+  .section {
+    padding: var(--space-12) var(--space-12);
+  }
+}
+
+.card {
+  position: relative;
+  margin-inline: auto;
+  display: flex;
+  max-width: 64rem;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 2.5rem;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 34%, transparent);
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--palette-gold-soft) 92%, var(--palette-white)) 0%,
+    color-mix(in srgb, var(--palette-paper) 94%, var(--palette-white)) 45%,
+    var(--palette-white) 100%
+  );
+  padding: 2.5rem 1.5rem 2.25rem;
+  text-align: center;
+  box-shadow: 0 18px 54px color-mix(in srgb, var(--palette-night) 7%, transparent);
+  backdrop-filter: blur(6px);
+}
+
+@media (min-width: 768px) {
+  .card {
+    border-radius: 3rem;
+    padding: 3.5rem 4.75rem 3rem;
+  }
+}
+
+.eyebrow {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--text-accent);
+}
+
+.heading {
+  margin-top: 0.75rem;
+  font-family: var(--font-zion-serif);
+  font-size: var(--type-section-title);
+  font-weight: var(--weight-medium);
+  line-height: var(--line-heading);
+  letter-spacing: normal;
+  text-wrap: balance;
+  color: var(--text-primary);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--palette-night) 6%, transparent);
+}
+
+.stage {
+  position: relative;
+  margin-top: 1.75rem;
+  display: flex;
+  width: 100%;
+  min-height: 16.5rem;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 768px) {
+  .stage {
+    min-height: 17.5rem;
+  }
+}
+
+.navButton {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: inline-flex;
+  height: 2.75rem;
+  width: 2.75rem;
+  transform: translateY(-50%);
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 28%, transparent);
+  background: color-mix(in srgb, var(--surface-card) 86%, var(--palette-white));
+  color: var(--text-muted);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--palette-night) 6%, transparent);
+  transition:
+    background-color var(--motion-normal) var(--motion-ease),
+    border-color var(--motion-normal) var(--motion-ease),
+    color var(--motion-normal) var(--motion-ease),
+    transform var(--motion-normal) var(--motion-ease);
+  cursor: pointer;
+}
+
+.navButton:hover {
+  border-color: var(--palette-gold);
+  background: var(--surface-card);
+  color: var(--text-accent);
+  transform: translateY(-50%) scale(1.04);
+}
+
+.navPrev {
+  left: 0;
+}
+
+.navNext {
+  right: 0;
+}
+
+.slide {
+  display: flex;
+  width: 100%;
+  max-width: 42rem;
+  flex-direction: column;
+  align-items: center;
+  padding-inline: 3.1rem;
+  animation: testimonialSlideEnter 420ms var(--motion-ease) both;
+}
+
+@media (min-width: 768px) {
+  .slide {
+    padding-inline: 3.75rem;
+  }
+}
+
+@keyframes testimonialSlideEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.starFilled {
+  height: 1.25rem;
+  width: 1.25rem;
+  fill: var(--palette-gold-hover);
+  color: var(--text-accent);
+}
+
+.starEmpty {
+  height: 1.25rem;
+  width: 1.25rem;
+  color: color-mix(in srgb, var(--palette-border) 38%, transparent);
+}
+
+.quoteIcon {
+  margin-top: 1.15rem;
+  height: 2rem;
+  width: 2rem;
+  color: color-mix(in srgb, var(--text-accent) 68%, transparent);
+}
+
+.quote {
+  margin-top: 0.9rem;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-family: var(--font-zion-serif);
+  font-size: var(--type-lead);
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+@media (min-width: 768px) {
+  .quote {
+    font-size: 1.25rem;
+  }
+}
+
+.author {
+  margin-top: 1.35rem;
+  font-family: var(--font-zion-sahitya);
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.eventType {
+  margin-top: 0.25rem;
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-accent);
+}
+
+.eventDate {
+  margin-top: 0.35rem;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.cta {
+  position: relative;
+  margin-top: 1.75rem;
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 1px solid var(--palette-night-subtle);
+  background: transparent;
+  padding: 0.75rem 1.75rem;
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  text-decoration: none;
+  transition:
+    border-color var(--motion-slow) var(--motion-ease),
+    box-shadow var(--motion-slow) var(--motion-ease);
+}
+
+.cta:hover {
+  border-color: var(--palette-client-button);
+  box-shadow: 0 14px 30px -12px color-mix(in srgb, var(--palette-client-button) 50%, transparent);
+}
+
+.ctaFill {
+  position: absolute;
+  inset: 0;
+  transform: translateY(100%);
+  background: var(--palette-client-button);
+  transition: transform 420ms var(--motion-ease);
+}
+
+.cta:hover .ctaFill {
+  transform: translateY(0);
+}
+
+.ctaLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.loadingWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  max-width: 30rem;
+}
+
+.skeletonLine {
+  height: 0.9rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--palette-gold) 18%, transparent);
+}
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 34rem;
+}
+
+.emptyCopy {
+  margin-top: 1rem;
+  font-family: var(--font-zion-serif);
+  font-size: var(--type-lead);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide {
+    animation: none;
+  }
+}

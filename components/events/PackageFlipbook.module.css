@@ -1,20 +1,26 @@
 .bookFolio {
   position: relative;
   width: 100%;
-  max-width: 26rem;
-  aspect-ratio: 3 / 4;
-  min-height: 30rem;
-  border-radius: 0.4rem 1.1rem 1.1rem 0.4rem;
+  max-width: 28rem;
+  min-height: 36rem;
+  border-radius: 0.4rem 1.15rem 1.15rem 0.4rem;
 }
 
-/* Flat 2D right-hand bound page holding the interactive booklet (no 3D transform so iframe hit-testing is 100% native) */
+@media (min-width: 40rem) {
+  .bookFolio {
+    min-height: 38.5rem;
+  }
+}
+
+/* Bound right-hand book block holding the literal interactive package flipbook */
 .pageSurface {
   position: relative;
   z-index: 10;
   width: 100%;
   height: 100%;
-  padding: 0.4rem 0.4rem 0.4rem 0.55rem;
-  border-radius: 0.35rem 1.05rem 1.05rem 0.35rem;
+  min-height: inherit;
+  padding: 0.45rem 0.5rem 0.45rem 0.6rem;
+  border-radius: 0.35rem 1.1rem 1.1rem 0.35rem;
   background: linear-gradient(
     145deg,
     var(--palette-booklet-cover) 0%,
@@ -22,16 +28,18 @@
   );
   border: 1px solid color-mix(in srgb, var(--palette-gold-ink) 28%, transparent);
   box-shadow:
-    4px 0 0 -1px var(--palette-paper),
-    5px 0 0 -1px color-mix(in srgb, var(--palette-gold) 30%, transparent),
+    3px 0 0 -1px var(--palette-paper),
+    4px 0 0 -1px color-mix(in srgb, var(--palette-gold) 32%, transparent),
+    7px 0 0 -2px var(--palette-cream),
+    8px 0 0 -2px color-mix(in srgb, var(--palette-gold) 28%, transparent),
     0 26px 56px -24px color-mix(in srgb, var(--palette-ink) 40%, transparent);
 }
 
 .innerSpineShadow {
   position: absolute;
-  inset: 0.4rem auto 0.4rem 0.55rem;
-  z-index: 5;
-  width: 1.15rem;
+  inset: 0.45rem auto 0.45rem 0.6rem;
+  z-index: 6;
+  width: 1.25rem;
   pointer-events: none;
   background: linear-gradient(
     90deg,
@@ -40,9 +48,31 @@
   );
 }
 
+.pageStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: calc(36rem - 0.9rem);
+  overflow: hidden;
+  border-radius: 0.25rem 0.9rem 0.9rem 0.25rem;
+  background: linear-gradient(
+    180deg,
+    var(--palette-paper) 0%,
+    color-mix(in srgb, var(--palette-paper) 92%, var(--palette-cream) 8%) 100%
+  );
+  perspective: 1800px;
+}
+
+@media (min-width: 40rem) {
+  .pageStage {
+    min-height: calc(38.5rem - 0.9rem);
+  }
+}
+
 .underlayInner {
   display: flex;
-  height: 100%;
+  flex: 1;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -51,7 +81,583 @@
   text-align: center;
 }
 
-/* Isolated 3D stage for the hinged cover (never blocks the right-hand iframe once open) */
+/* Realistic 3D page-turn animations inside the booklet and fullscreen spread */
+.pageFlipNext {
+  transform-origin: left center;
+  animation: turnPageNext 460ms cubic-bezier(0.24, 0.72, 0.2, 1) both;
+}
+
+.pageFlipPrev {
+  transform-origin: left center;
+  animation: turnPagePrev 460ms cubic-bezier(0.24, 0.72, 0.2, 1) both;
+}
+
+@keyframes turnPageNext {
+  0% {
+    opacity: 0.45;
+    transform: rotateY(22deg) translateX(0.65rem);
+  }
+
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translateX(0);
+  }
+}
+
+@keyframes turnPagePrev {
+  0% {
+    opacity: 0.45;
+    transform: rotateY(-22deg) translateX(-0.65rem);
+  }
+
+  100% {
+    opacity: 1;
+    transform: rotateY(0deg) translateX(0);
+  }
+}
+
+/* Animated turning leaf sheen sweeping across the book spine on page change */
+.turningOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  transform-origin: left center;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--palette-ink) 18%, transparent) 0%,
+    color-mix(in srgb, var(--palette-paper) 88%, var(--palette-cream) 12%) 18%,
+    var(--palette-paper) 85%,
+    color-mix(in srgb, var(--palette-gold) 26%, transparent) 100%
+  );
+  box-shadow: 12px 0 28px -12px color-mix(in srgb, var(--palette-ink) 35%, transparent);
+}
+
+.turningOverlayNext {
+  animation: leafSwingForward 440ms cubic-bezier(0.32, 0.72, 0.16, 1) forwards;
+}
+
+.turningOverlayPrev {
+  animation: leafSwingBackward 440ms cubic-bezier(0.32, 0.72, 0.16, 1) forwards;
+}
+
+@keyframes leafSwingForward {
+  0% {
+    opacity: 0.92;
+    transform: rotateY(0deg);
+  }
+
+  55% {
+    opacity: 0.65;
+    transform: rotateY(-105deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotateY(-172deg);
+  }
+}
+
+@keyframes leafSwingBackward {
+  0% {
+    opacity: 0.92;
+    transform: rotateY(-168deg);
+  }
+
+  55% {
+    opacity: 0.65;
+    transform: rotateY(-70deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: rotateY(0deg);
+  }
+}
+
+/* Inline booklet header & footer chrome */
+.pageTopBar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--palette-gold) 24%, transparent);
+  background: color-mix(in srgb, var(--palette-cream) 52%, var(--palette-paper));
+  padding: 0.6rem 0.95rem 0.6rem 1.25rem;
+}
+
+.pageKicker {
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--palette-gold-ink);
+}
+
+.pageNumberBadge {
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--palette-muted);
+}
+
+.pageScrollArea {
+  position: relative;
+  z-index: 3;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.95rem 1rem 1rem 1.3rem;
+  max-height: 29.5rem;
+}
+
+@media (min-width: 40rem) {
+  .pageScrollArea {
+    max-height: 31.5rem;
+  }
+}
+
+.pageFooterBar {
+  position: relative;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--palette-gold) 24%, transparent);
+  background: color-mix(in srgb, var(--palette-cream) 48%, var(--palette-paper));
+  padding: 0.55rem 0.85rem 0.55rem 1.15rem;
+}
+
+.turnBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: var(--layout-touch-target);
+  min-width: var(--layout-touch-target);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 38%, transparent);
+  background: var(--palette-white);
+  color: var(--palette-ink);
+  padding: 0.35rem 0.85rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
+}
+
+.turnBtn:hover:not(:disabled) {
+  border-color: var(--palette-booklet-cover);
+  background: var(--palette-booklet-cover);
+}
+
+.turnBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+.turnBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Table of contents page inside the booklet */
+.tocHeading {
+  font-family: var(--font-zion-serif);
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--palette-ink);
+}
+
+.tocIntro {
+  margin-top: 0.4rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-small);
+  line-height: 1.5;
+  color: var(--palette-muted);
+}
+
+.tocList {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tocItemButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: var(--layout-touch-target);
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 28%, transparent);
+  background: var(--palette-white);
+  padding: 0.65rem 0.85rem;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.tocItemButton:hover {
+  border-color: var(--palette-booklet-cover);
+  background: color-mix(in srgb, var(--palette-cream) 65%, var(--palette-white));
+  transform: translateX(2px);
+}
+
+.tocItemButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tocIndex {
+  font-family: var(--font-zion-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--palette-gold-ink);
+  min-width: 1.6rem;
+}
+
+.tocTitle {
+  font-family: var(--font-zion-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--palette-ink);
+}
+
+.tocPrice {
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--palette-muted);
+}
+
+/* Package sheet typography & controls */
+.pkgMedia {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 0.85rem;
+  background: var(--palette-cream);
+}
+
+.pkgMediaScrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--palette-ink) 70%, transparent) 0%,
+    transparent 55%
+  );
+}
+
+.pkgBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  background: var(--palette-booklet-cover);
+  color: var(--palette-ink);
+  padding: 0.25rem 0.65rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.pkgPricePanel {
+  margin-top: 0.75rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 28%, transparent);
+  background: var(--palette-white);
+  padding: 0.8rem 0.9rem;
+}
+
+.pkgPriceRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.pkgPriceValue {
+  font-family: var(--font-zion-serif);
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--palette-ink);
+  line-height: 1.1;
+}
+
+.pkgPricePax {
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--palette-gold-ink);
+}
+
+.tierPills {
+  margin-top: 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.tierPill {
+  min-height: var(--layout-touch-target);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 35%, transparent);
+  background: var(--palette-paper);
+  color: var(--palette-ink);
+  padding: 0.35rem 0.75rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
+}
+
+.tierPill:hover {
+  border-color: var(--palette-gold-ink);
+  background: var(--palette-cream);
+}
+
+.tierPill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.tierPillActive {
+  border-color: var(--palette-booklet-cover);
+  background: var(--palette-booklet-cover);
+  color: var(--palette-ink);
+  font-weight: 700;
+}
+
+.metaRow {
+  margin-top: 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  color: var(--palette-muted);
+}
+
+.inheritNote {
+  margin-top: 0.65rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--palette-booklet-cover) 70%, transparent);
+  background: color-mix(in srgb, var(--palette-cream) 72%, var(--palette-white));
+  padding: 0.55rem 0.75rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--palette-ink);
+}
+
+.groupTitle {
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--palette-gold-ink);
+  margin-bottom: 0.3rem;
+}
+
+.groupList {
+  margin: 0;
+  padding-left: 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  line-height: 1.5;
+  color: var(--palette-ink);
+}
+
+.pageCtaRow {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.bookBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: var(--layout-touch-target);
+  flex: 1 1 9.5rem;
+  border-radius: 999px;
+  border: 2px solid var(--palette-client-button);
+  background: var(--palette-client-button);
+  color: var(--palette-ink);
+  padding: 0.5rem 1rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+
+.bookBtn:hover {
+  background: var(--palette-client-button-hover);
+  border-color: var(--palette-client-button-hover);
+}
+
+.bookBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Fullscreen Open Two-Page Book Spread Reader */
+.spreadBookShell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 74rem;
+  max-height: calc(100vh - 2rem);
+  overflow: hidden;
+  border-radius: 1.5rem;
+  border: 2px solid color-mix(in srgb, var(--palette-booklet-cover) 80%, var(--palette-gold));
+  background: var(--palette-paper);
+  box-shadow: 0 32px 80px -24px color-mix(in srgb, var(--palette-ink) 55%, transparent);
+}
+
+.spreadTopRibbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--palette-gold) 28%, transparent);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--palette-booklet-cover) 35%, var(--palette-paper)) 0%,
+    var(--palette-paper) 50%,
+    color-mix(in srgb, var(--palette-booklet-cover) 35%, var(--palette-paper)) 100%
+  );
+  padding: 0.85rem 1.25rem;
+}
+
+.spreadChapterTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.65rem 1.25rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--palette-gold) 20%, transparent);
+  background: color-mix(in srgb, var(--palette-cream) 45%, var(--palette-paper));
+}
+
+.chapterTab {
+  min-height: var(--layout-touch-target);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 32%, transparent);
+  background: var(--palette-white);
+  color: var(--palette-ink);
+  padding: 0.4rem 0.9rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
+}
+
+.chapterTab:hover {
+  border-color: var(--palette-booklet-cover);
+  background: var(--palette-cream);
+}
+
+.chapterTab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.chapterTabActive {
+  border-color: var(--palette-booklet-cover);
+  background: var(--palette-booklet-cover);
+  color: var(--palette-ink);
+  font-weight: 700;
+}
+
+.spreadViewport {
+  position: relative;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  perspective: 2400px;
+  background: var(--palette-paper);
+}
+
+.spreadGrid {
+  display: grid;
+  grid-template-columns: 1fr;
+  min-height: 100%;
+}
+
+@media (min-width: 64rem) {
+  .spreadGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.spreadLeftPage {
+  padding: 1.5rem;
+  background: linear-gradient(
+    90deg,
+    var(--palette-paper) 88%,
+    color-mix(in srgb, var(--palette-ink) 7%, var(--palette-paper)) 100%
+  );
+  border-bottom: 1px solid color-mix(in srgb, var(--palette-gold) 24%, transparent);
+}
+
+.spreadRightPage {
+  padding: 1.5rem;
+  background: linear-gradient(
+    270deg,
+    var(--palette-paper) 88%,
+    color-mix(in srgb, var(--palette-ink) 6%, var(--palette-paper)) 100%
+  );
+}
+
+@media (min-width: 64rem) {
+  .spreadLeftPage {
+    padding: 1.85rem 2rem;
+    border-bottom: 0;
+    border-right: 1px solid color-mix(in srgb, var(--palette-gold) 30%, transparent);
+  }
+
+  .spreadRightPage {
+    padding: 1.85rem 2rem;
+  }
+}
+
+/* Isolated 3D stage for the hinged hardcover */
 .coverStage {
   position: absolute;
   inset: 0;
@@ -60,7 +666,6 @@
   pointer-events: none;
 }
 
-/* Hinged 3D front cover leaf that stays open to the left */
 .coverLeaf {
   position: absolute;
   inset: 0;
@@ -75,18 +680,15 @@
     opacity 360ms ease;
 }
 
-/* Gentle tactile lift when hovering the closed cover */
 .bookFolio:not(.bookFolioOpen):hover .coverLeaf,
 .bookFolio:not(.bookFolioOpen):focus-within .coverLeaf {
   transform: rotateY(-10deg);
 }
 
-/* Open state: cover swings open in 3D and stays visible on the left, foreshadowing the text */
 .bookFolioOpen .coverLeaf {
   transform: rotateY(-165deg);
 }
 
-/* On smaller viewports without a left text column, tuck the swung cover cleanly out of the way */
 @media (max-width: 1023px) {
   .bookFolioOpen .coverLeaf {
     transform: rotateY(-172deg);
@@ -110,7 +712,6 @@
   overflow: hidden;
 }
 
-/* Only the currently visible face accepts pointer events so the right-hand iframe is never obscured */
 .coverFront {
   pointer-events: auto;
 }
@@ -133,7 +734,6 @@
   outline-offset: 6px;
 }
 
-/* Silky-smooth fine-dining matte gold hardcover */
 .coverFront {
   transform: translateZ(1px);
   background: linear-gradient(
@@ -151,7 +751,6 @@
   padding: 1.15rem 1.15rem 1.15rem 1.85rem;
 }
 
-/* Tactile left bookbinding spine hinge */
 .spineCrease {
   position: absolute;
   inset: 0 auto 0 0;
@@ -166,7 +765,6 @@
   border-right: 1px solid color-mix(in srgb, var(--palette-ink) 14%, transparent);
 }
 
-/* Debossed inner border & centered fine-dining layout */
 .innerFrame {
   position: relative;
   display: flex;
@@ -187,8 +785,8 @@
   background: color-mix(in srgb, var(--palette-paper) 94%, transparent);
   border: 1px solid color-mix(in srgb, var(--palette-ink) 16%, transparent);
   padding: 0.45rem 0.95rem;
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
   font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -204,7 +802,6 @@
   transform: translateX(2px);
 }
 
-/* Inside front cover endpaper — steady warm parchment color with zero hover flash */
 .coverBack {
   transform: rotateY(180deg) translateZ(1px);
   display: flex;
@@ -265,7 +862,11 @@
 @media (prefers-reduced-motion: reduce) {
   .bookFolio,
   .coverLeaf,
-  .flipHint {
+  .flipHint,
+  .tocItemButton,
+  .turnBtn,
+  .tierPill,
+  .chapterTab {
     transition: none;
   }
 
@@ -274,8 +875,16 @@
     transform: rotateY(0deg);
   }
 
+  .pageFlipNext,
+  .pageFlipPrev,
+  .turningOverlayNext,
+  .turningOverlayPrev,
   .modalBackdrop,
   .modalPanel {
     animation: none;
+  }
+
+  .turningOverlay {
+    display: none;
   }
 }

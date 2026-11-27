@@ -168,6 +168,15 @@ export async function readConnections(): Promise<ConnectionCheck[]> {
       detail: 'Delivery history below shows actual execution results.',
     },
     {
+      id: 'receptionist-webhook',
+      name: 'Virtual receptionist webhook',
+      scope: 'Zeni → n8n (with Backup Brain fallback)',
+      state: present('N8N_RECEPTIONIST_WEBHOOK_URL') ? 'configured' : 'missing',
+      detail: present('N8N_RECEPTIONIST_WEBHOOK_URL')
+        ? 'Connected to n8n Virtual Receptionist workflow with automatic Backup Brain fallback.'
+        : 'Running on built-in Backup Brain until N8N_RECEPTIONIST_WEBHOOK_URL is set.',
+    },
+    {
       id: 'knowledge',
       name: 'Assistant knowledge feed',
       scope: 'Developer → chatbot',

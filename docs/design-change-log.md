@@ -1,5 +1,247 @@
 # Design change log
 
+## 27 November 2026 — Zeni compact inquiry form with Back navigation, rebuilt chatbot buttons, interpretive/custom package comparison, post-inquiry site visit flow, full outage fallback + auto-send email queue, and rebuilt CID logo / first-name email summary
+
+User task: Rebuild Zeni's inquiry form (eliminating bulky Step 2/3 clutter and adding a compact Back button), rebuild package comparison to be interpretive and support custom package pairs without redundant forms, add natural-language return to Step 1 and fresh-form reset, deepen Zeni's consultative reasoning, rebuild all chatbot buttons with ample modern accessible sizing, add a post-inquiry site visit prompt (Yes/No → Same Day vs Another Day), implement a full-featured outage fallback brain with direct reassuring outage notice and automatic email sending on recovery, and rebuild the inquiry confirmation email with the embedded Zion logo and first-name-only greeting.
+
+Affected files & workflow:
+
+- `components/chatbot/ChatInquiryWidgets.tsx`, `components/chatbot/ChatCalendarWidget.tsx`, `components/chatbot/ChatMessage.tsx`, `components/chatbot/Chatbot.tsx`, `components/chatbot/Chatbot.module.css`: rebuilt Step 2 into a sleek 2-column icon+label pill grid (`.eventPillGrid` / `.eventPillBtn`), rebuilt Step 3 into compact 2-row package buttons (`.packageCompactList` / `.packageCompactBtn` with wrapping `.packageCompactTop` + full-width `.packageCompactMeta`, client-side compact price/meta fallbacks for legacy cached history, and `overflow-wrap: break-word` on buttons so flex titles can never collapse to 1 character per line), bumped `SESSION_HISTORY_KEY` to `v2` to clear stale pre-rebuild Step 3/comparison snapshots, removed the congested inline comparison wall, fixed Step 3 mid-inquiry routing in `services/chatbot/receptionist.ts` so unrelated/out-of-scope questions never re-attach `package_selector`, added compact `← Back` buttons (`.widgetBackBtn`) on Steps 2–5 and the site-visit date picker, added `select_site_visit_date` calendar mode with Monday maintenance closure blocking, added queued-email summary status (`.summaryStatusQueued`) and Optional Site Visit row, added `.degradedNoticeBanner` (`role="status"`), and rebuilt all chatbot buttons (`.widgetPrimaryBtn`, `.summaryPrimaryLink`, `.widgetSecondaryBtn`, `.widgetSecondaryBtnCompact`, `.widgetSecondaryLink`, `.widgetBackBtn`, `.guestChipBtn`, `.messageActionBtn`, `.messageActionPrimary`, `.suggestions button`, `.linkChipPrimary`, `.linkChipSecondary`, `.copyTicketBtn`, `.showcaseTabBtn`, `.tierPillBtn`, `.showcaseExpandBtn`, `.calendarNavBtn`, `.smileyButton`, `.send`, `.forget`) to meet WCAG 2.2 AA `44px` (`--layout-touch-target`) sizing with consistent `:focus-visible` rings, responsive 320px wrapping, and `prefers-reduced-motion` support using strictly `styles/tokens.css` variables.
+- `lib/chatbot/types.ts`, `lib/chatbot/conversation.ts`, `lib/chatbot/request.ts`, `lib/chatbot/format-reply.ts`, `lib/chatbot/intent.ts`, `lib/chatbot/visual-cards.ts`: added `previous_inquiry_step`, `restart_inquiry`, `site_visit_decision`, `site_visit_timing`, and `select_site_visit_date` actions; extended conversation flags (`inquiryStep`, `revisitingSteps`, `siteVisitStatus`, `siteVisitPreference`, `siteVisitDate`, `outageNoticeShown`); title-cased ALL-CAPS first names cleanly (`JEROME SANCHEZ REGOYA` → `Jerome`); routed internal Zion package comparisons to `'offerings'` instead of competitor `'comparison'`; suppressed redundant `package_showcase` widgets beneath internal package comparisons.
+- `lib/chatbot/package-comparison.ts`, `lib/chatbot/fallback-brain.ts`, `lib/chatbot/inquiry-flow.ts`, `services/chatbot/receptionist.ts`: implemented interpretive all-package and custom specific-package comparison engine grounded in `OFFICIAL_PACKAGES`; built Zeni's full-strength outage fallback brain (`buildFallbackConciergeReply`) with exact pax-tier savings math, budget/vibe matching, compound multi-topic FAQ synthesis, 3-step out-of-scope redirect, and direct reassuring outage notice; added natural-language Step 1 return, fresh clean form reset, explicit step jumps, and the post-inquiry Site Visit flow (Yes/No → Same Day vs Another Day with Monday closure and after-6PM checks).
+- `services/orchestration/receptionist-turn.adapter.ts`, `services/chatbot/pending-inquiry-queue.ts`, `app/api/client/chatbot/route.ts`, `app/api/health/route.ts`: added cached `sharp`-optimized `192×192` PNG base64 Zion logo loader (`loadZionEmailLogoBase64`), structured degraded circuit breaker (`20s`), expanded grounded KB payload (`8×900` chars) with `comparisonRequest` and `siteVisit` metadata, and persistent PostgreSQL `EmailLog` auto-retry queue with atomic claim (zero duplicate sends) and self-stopping 30s recovery watcher.
+- Live n8n workflow `Zion Concierge` (`ZSex36PYbSceaZIt`, published `activeVersionId: f81c9455-01b6-4a97-adb4-f7f2feda3aa1`) & `services/orchestration/workflows/receptionist-chatbot.v1.json`: replaced the failing `localhost:3001` HTTP logo fetch with `Prepare Zion Logo` (`n8n-nodes-base.code` v2 converting `logoBase64` into `$binary.zion_logo`), rebuilt `Send Formal Confirmation Email` with gold-framed inline `cid:zion_logo` medallion, first-name-only `Dear <strong>{firstName}</strong>,` greeting, and optional `Requested Site Visit` row, preserved node group `Complete Inquiry Storage & Email`, and upgraded `Zion Concierge Agent` and `Think` tool instructions for deeper consultative reasoning and non-redundant interpretive/custom comparisons.
+- `lib/chatbot/conversation.test.ts`, `lib/chatbot/visual-cards.test.ts`, `lib/chatbot/integration.test.ts`: added unit and PGlite end-to-end tests covering ALL-CAPS first names, interpretive & custom package comparisons, Back navigation, natural-language Step 1 return & fresh reset, post-inquiry Site Visit flow, degraded outage fallback brain, and queued email auto-recovery with zero duplicate sends.
+
+Verification actually executed:
+
+- `npm run format:check` (`prettier --check .`): passed.
+- `npm run check:design`: passed (49/49 palette/semantic contrast checks; zero new literal colors or design exceptions).
+- `npm run check:client-boundary`: passed across 876 files.
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run lint` (`eslint . --max-warnings=0`): passed (0 errors, 0 warnings).
+- `npm run test` + `visual-cards.test.ts`: passed all suites (`check-removed-features`, `test:chatbot` 63/63 across unit + PGlite integration after removing duplicate test block, `conversation.test.ts` 30/30, `test:admin` 15/15, `test:developer` 6/6, `visual-cards.test.ts` 6/6).
+- Local verification of `loadZionEmailLogoBase64()` + exact live n8n `Prepare Zion Logo` Code node + `Send Formal Confirmation Email` HTML template confirmed `7,040`-byte PNG binary generation (`$binary.zion_logo`), `src="cid:zion_logo"`, `Dear <strong>Jerome</strong>,` first-name-only greeting, preserved full name in summary table, and optional Site Visit row.
+- Live n8n `validate_node_config` (`valid: true`), `update_workflow` (`appliedOperations: 13`, `validationWarnings: []`), `get_workflow_details` connection/node-group check, and `publish_workflow` (`activeVersionId: f81c9455-01b6-4a97-adb4-f7f2feda3aa1`).
+
+Review limits:
+
+- `npm run check:hygiene` flagged pre-existing unrelated `.codex-spreadsheet-work*` files preserved untouched per workspace rules.
+- `npm run build` (`next build --webpack`) encountered the Windows sandbox's transient `EPERM: operation not permitted, mkdir` error in `.next/` across retries.
+- Live n8n `test_workflow` MCP tool rejected `pinData` keys for nodes inside the `Complete Inquiry Storage & Email` nodeGroup as unknown node names (n8n MCP tool drift; logic verified locally against the live exported workflow nodes without triggering real Sheets/SMTP side effects).
+- Live browser visual inspection (desktop, 320px mobile, 200% text scaling / 400% zoom, keyboard focus traversal, reduced motion, real SMTP inbox rendering) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) / Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`) cross-chat handoffs remain pending.
+
+## 26 November 2026 — System reliability fixes (Prisma/PostgreSQL connection resilience, local `127.0.0.1` chatbot origin parity, n8n timeout ceiling, and Zeni link/form fixes)
+
+User task: Diagnose and fix the active runtime issues occurring in the system.
+
+Affected files:
+
+- `lib/prisma.ts`, `lib/system-settings.ts`, `lib/services-packages.ts`, `services/chatbot/sources.ts`, `services/chatbot/state-store.ts`, `lib/developer/db.ts`: resolved the `prisma.$queryRaw()` `"Server has closed the connection."` errors logged during `/booking` loads by sharing a single lazy `pg.Pool` on `globalThis` (eliminating orphan `PrismaPg` pool creation on HMR), enabling TCP keepalive (`keepAlive: true`, `keepAliveInitialDelayMillis: 10_000`), adding `{ disposeExternalPool: true }` and `allowExitOnIdle: true` for clean pool shutdown, attaching missing `pool.on('error', ...)` protection to `developerDb` so dropped idle connections cannot emit uncaught process errors, and adding `withDbConnectionRetry` for automatic one-time retry on transient dropped sockets across idempotent public read queries (`getPublicSystemSettings`, `getPublicEventCategories`, `getPublicPackagesForCategory`, `getPublicPackageBySlug`, `publishedVisitorFaqs`, `visitorSources`, `findConversation`).
+- `lib/chatbot/request.ts`, `app/api/client/chatbot/route.ts`, `lib/chatbot/request.test.ts`: fixed HTTP `403` rejections when opening Zeni on `http://127.0.0.1:3001` (the exact address printed by `npm run dev`) caused by Next.js exposing `localhost:3001` in `request.url` while the browser sends `Origin: http://127.0.0.1:3001`; added strict `isSameChatOrigin` matching exact-port/protocol loopback aliases while preserving strict `403` rejection of cross-site, different-port, and non-loopback origins.
+- `services/orchestration/receptionist-turn.adapter.ts`: bounded the n8n receptionist webhook timeout cleanly (`5s–22s`, default `18s` instead of forcing `>= 45s`) so rate-limited upstream Gemini backup retries (`120–148s` in n8n) fall back promptly to Zeni's verified local reply well before the client's 50-second abort timeout.
+- `lib/chatbot/visual-cards.ts`, `lib/chatbot/visual-cards.test.ts`, `components/chatbot/ChatInquiryWidgets.tsx`: narrowed the Testimonies link matcher so booking-guide phrasing (`"Review the steps below"`) no longer attaches a spurious `"Read Client Testimonies"` link, and bounded individual Step 1 profile fields before JSON serialization instead of slicing the JSON string at 180 characters.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 contrast checks), `npm run check:client-boundary` (873 files), `npm run lint` (`eslint . --max-warnings=0`, 0 warnings), `npm run typecheck` (`tsc --noEmit`, 0 errors).
+- `node --conditions=react-server --import tsx --test lib/chatbot/visual-cards.test.ts app/booking/_components/packageRecommendations.test.ts` (14/14 passed), `npm run test:chatbot` (58/58 passed), `npm run test:admin` (15/15 passed), `npm run test:developer` (6/6 passed), plus transient DB retry simulation & live 4-way concurrent Postgres burst check.
+- Live Next.js dev server (`next dev --webpack --hostname 127.0.0.1`) verification confirming concurrent `/booking` + `/api/client/settings` + `/api/client/event-categories` return `200 OK` with zero `prisma:error` logs, `GET/POST /api/client/chatbot` succeed (`200 OK`) from both `http://127.0.0.1` and `http://localhost`, `"How do I book an event?"` returns `booking_guide` without false Testimonies link within the bounded timeout, and cross-site / wrong-port origins remain strictly rejected (`403`).
+
+Review limits:
+
+- `npm run build` compiled and passed TypeScript cleanly (`Compiled successfully`, `Finished TypeScript`) before hitting the Windows sandbox's transient `EPERM: mkdir` during static prerendering of `/_global-error`; manual browser visual verification and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) / Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`) handoffs remain pending.
+
+## 26 November 2026 — Zeni instant composer clear, rebuilt calendar & inquiry forms, automatic contextual links, and visual showcase cards
+
+User task: Fix Zeni's message input box staying filled after Send/Enter while Zeni replies; rebuild the Event Date Calendar and Step 1–5 Inquiry Form/Summary containers inside Zeni for a modern, clean, clear, interactive visual design; ensure replies are complete and automatically provide clickable Zion links whenever applicable (such as `Contact the Zion Team` on ocular visits); and present rich visual photo/form showcase containers inside Zeni when clients ask about packages, facilities, or booking/ocular visits instead of long text walls.
+
+Affected files:
+
+- `components/chatbot/Chatbot.tsx`: cleared `question` and closed the emoji picker immediately when `sendQuestion` submits (only restoring typed text if a non-action network/timeout error occurs), preventing messages from getting stuck in the composer while Zeni replies.
+- `components/chatbot/ChatCalendarWidget.tsx`, `components/chatbot/ChatInquiryWidgets.tsx`, `components/chatbot/Chatbot.module.css`, `lib/chatbot/inquiry-flow.ts`: rebuilt the interactive Event Date Calendar, Step 1–5 Inquiry Form widgets, and Official Inquiry Summary into elevated editorial cards with top gold accent hairlines, 5-segment step progress bars, icon-prefixed inputs, rounded pill selects and day tiles, structured 2-column legend strip, and Zion's rounded-pill golden primary CTAs using strictly `styles/tokens.css` variables.
+- `lib/chatbot/types.ts`, `lib/chatbot/visual-cards.ts`, `lib/chatbot/visual-cards.test.ts`, `lib/chatbot/concierge-enhancements.ts`, `services/chatbot/receptionist.ts`, `components/chatbot/ChatVisualWidgets.tsx`, `components/chatbot/ChatMessage.tsx`: added three interactive visual showcase widgets (`package_showcase`, `facility_showcase`, `booking_guide`) with real Zion photography, interactive package/space tabs, live pax/season tier pills, collapsible complete inclusions & terms, and one-click `Inquire` / `Book Now` / `Explore` CTAs; condensed verbose text walls when visual cards are shown; cleaned up `buildOcularVisitReply` with direct `Start Ocular / Inquiry Form` actions; and added `resolveContextualReplyLinks` so applicable Zion page links (`Contact the Zion Team`, `Book Now`, `Explore Facilities`, event package pages, `Read Client Testimonies`, `View Event Gallery`) render automatically beneath Zeni's messages.
+
+Verification actually executed:
+
+- `npx prettier --check` on all 12 modified/created chatbot files and `docs/design-change-log.md`: passed.
+- `npx eslint --max-warnings=0` on all 11 modified/created chatbot TS/TSX files: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 873 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new literal colors or design exceptions.
+- `node --import tsx --test lib/chatbot/visual-cards.test.ts` (5/5 passed), `npm run test:chatbot` unit suites (57/57 passed), and `node --conditions=react-server --import tsx --test lib/chatbot/integration.test.ts` (1/1 PGlite integration passed — 63/63 total chatbot tests passing).
+
+Review limits:
+
+- Chrome remote debugging (`DevToolsActivePort`) is unavailable in this environment; manual visual checks of the rebuilt Zeni calendar, Step 1–5 forms, visual showcase cards, 320px mobile layout, keyboard focus traversal, reduced motion, `npm run build`, and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) / Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`) review handoffs remain pending.
+
+## 26 November 2026 — Restored compact Recommended Packages cards with center-expanding detail modal & blurred background
+
+User task: Restore the compact Recommended Packages card design on `/booking`, remove client-facing internal `"Fixed PDF Rate"` / `"PDF"` wording on the Venue Only flow, and implement a smooth expand-to-center modal animation with a blurred background of the remaining packages (matching the Testimonies modal interaction pattern) when a client clicks `Expand Details` on any package card.
+
+Affected files:
+
+- `app/booking/_components/BookingPostReviewFlow.tsx`: restored the previous compact 4-column card layout (`h-32` banner, `p-3.5` body, compact pricing strip, top 3 inclusions, `Select Package` button) with a clean `Expand Details` button per card; implemented a `createPortal` + Framer Motion (`AnimatePresence` / `motion.div`) centered detail modal that animates smoothly from the clicked card's position to the center of the viewport while blurring the backdrop and softly receding the underlying package grid, showing complete pricing/excess/hours, venue access, match reasons, categorized inclusions grid, and policy notes with `Escape`/backdrop dismissal, scroll lock, focus restoration, and `useReducedMotion()` support.
+- `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/OfficialBookingReceipt.tsx`, `app/booking/_components/printOfficialReceipt.ts`: removed the `Fixed PDF Rate` pill badge and cleaned up internal `"PDF"` wording across Venue Only labels.
+
+Verification actually executed:
+
+- `npx prettier --check` on `BookingPostReviewFlow.tsx`, `BookingJourneyClient.tsx`, `OfficialBookingReceipt.tsx`, `printOfficialReceipt.ts`, and `docs/design-change-log.md`: passed.
+- `npx eslint --max-warnings=0` on `BookingPostReviewFlow.tsx`: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 870 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new literal colors or design exceptions.
+
+Review limits:
+
+- Chrome remote debugging (`DevToolsActivePort`) is unavailable in this environment; manual visual checks of the expand-to-center animation, backdrop blur, 320px mobile reflow, 200% text scaling / 400% zoom, keyboard focus restoration, `npm run build`, and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) handoff remain pending.
+
+## 26 November 2026 — Theme-accurate package recommendation engine, structured package card briefs, and dedicated Venue Only flow
+
+User task: Ensure the Book Now package recommendation engine evaluates the client's selected theme (`Modern`, `Classic`, `Enchanted`, `Glamorous`) alongside event type, guest count, date schedule rules, budget, and add-ons so the top recommendation is accurate; display structured brief information (inclusions, venue access, excess pax rate, hours, and expandable full inclusions & terms) on each recommended package card; and separate `Venue Only` into its own dedicated journey where Theme selection is hidden, pricing is fixed per the official PDF (`₱99,000` Non-Peak / `₱115,000` Peak for Feb, Jun & Dec, `+₱100/excess pax`, `50%` downpayment), add-ons are curated directly from the PDF (including the `₱1,500/cart` outside food/mobile cart electricity fee), and no package recommendation screen is shown after Step 5.
+
+Affected files:
+
+- `app/booking/_components/packageRecommendations.ts`, `app/booking/_components/packageRecommendations.test.ts`: added explicit PDF-grounded theme alignment profiles (`PACKAGE_THEME_FIT`), native add-on inclusion matching (`PACKAGE_INCLUDED_ADDONS`), strict Mon–Thu schedule gating for `Intimate Wedding`, separation of `Venue Only` from full-event package recommendations, `buildVenueOnlyQuote` with fixed `₱99k`/`₱115k` seasonal rates + excess pax + `₱1,500/cart` electricity fee + `50%` downpayment, enriched `CuratedPackage` metadata (`subtitle`, `venueAccessSummary`, `checkInTime`/`checkOutTime`, `inclusionGroups`, `policyNotes`, `basePackageName`), and 9 unit tests covering all event categories and Venue Only pricing rules.
+- `app/booking/_components/BookingPostReviewFlow.tsx`: added Selected Theme to the Event Brief strip in `PackageSuggestionsView`, adaptive responsive grid columns, match-reason badges, schedule conflict notices, excess-pax and hours summary, venue access summary, full 4-bullet key inclusions, and an accessible expandable `<details>` disclosure for complete categorized PDF inclusions & terms on every card; tailored `DownpaymentView` for `Venue Only` (`Edit Details` returns directly to Step 5 Review, fixed seasonal rate labels, outside cart electricity line item, and 30-day balance/credit card notice).
+- `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/JourneyMountainMap.tsx`: created a dedicated `Venue Only` flow that updates progress milestones (`Guest Scale`, `Date & Fixed Rate`), hides Theme selection in Step 2 and Step 5 inline edit, replaces Step 3 Budget Range with the Fixed Official Venue Only Rate (`₱99,000` Non-Peak / `₱115,000` Peak) breakdown and PDF-curated Venue Only add-ons (with inline cart counter for `₱1,500/cart` electricity), updates the Live Overview sidebar, routes directly from Step 5 to Downpayment (skipping `suggestions` completely), and passes `eventTheme` + `isVenueOnly` cleanly into recommendations, downpayment, receipt, and inquiry submission.
+- `app/booking/_components/OfficialBookingReceipt.tsx`, `app/booking/_components/printOfficialReceipt.ts`: added `eventTheme` display for standard events, fixed seasonal rate & `Outside Food / Mobile Cart Electricity` line items for Venue Only, and tailored Venue Only totals/balance labels on both the screen receipt and printable PDF receipt.
+
+Verification actually executed:
+
+- `node --import tsx --test app/booking/_components/packageRecommendations.test.ts`: passed (9/9 tests).
+- `npx prettier --check` on all 7 booking files and `docs/design-change-log.md`: passed.
+- `npx eslint --max-warnings=0` on all 7 booking files: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 869 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new literal colors or design exceptions.
+
+Review limits:
+
+- Chrome remote debugging (`DevToolsActivePort`) is unavailable in this environment; manual visual checks at desktop, 320px mobile, 200% text scaling / 400% zoom, keyboard focus traversal, `npm run build`, and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) handoff remain pending.
+
+## 26 November 2026 — Book Now Step 1 descriptions, Step 2 event themes, and removal of Zeni concierge pre-fill banner
+
+User task: Match the Step 1 descriptions of `Gender Reveal` and `Venue Only` to the concise, price-free tone of the other celebration choices; replace Step 2 package cards with the four curated event themes (`Modern`, `Classic`, `Enchanted`, `Glamorous`) using revised and enhanced descriptions; and completely remove the Zeni Virtual Concierge inquiry auto-prefill banner and automatic chatbot fetch feature on `/booking`.
+
+Affected files:
+
+- `app/booking/page.tsx`: wrapped `<BookingJourneyClient />` in `<Suspense fallback={null}>` to support `useSearchParams()` cleanly during static and dynamic rendering.
+- `app/booking/_components/BookingJourneyClient.tsx`: updated `Gender Reveal` (`Scenic sunset reveals with curated styling`) and `Venue Only` (`Exclusive hall & garden space for your custom setup`) taglines in Step 1; replaced Step 2 package selection with the 4 `EVENT_THEMES` (`Modern`, `Classic`, `Enchanted`, `Glamorous`) with micro-taglines and enhanced descriptions across Step 2, Step 5 Review/Inline Edit, Live Overview sidebar, and submission summary; removed `conciergeTicket`, the `Pre-filled from your Zeni Virtual Concierge Inquiry` banner, `[Zeni Virtual Concierge Ticket: ...]` note injection, and the automatic `/api/client/chatbot` fetch.
+- `app/booking/_components/JourneyMountainMap.tsx`: updated Step 2 milestone label to `Theme & Guests` and added `Venue Only` milestone icons.
+
+Verification actually executed:
+
+- `npx prettier --write` / `--check` on `app/booking/page.tsx`, `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/JourneyMountainMap.tsx`, and `docs/design-change-log.md`: passed.
+- `npx eslint --max-warnings=0` on `app/booking/page.tsx`, `app/booking/_components/BookingJourneyClient.tsx`, and `app/booking/_components/JourneyMountainMap.tsx`: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 869 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new literal colors or design exceptions.
+
+Review limits:
+
+- Chrome remote debugging (`DevToolsActivePort`) is unavailable in this environment; manual visual checks at desktop, 320px mobile, 200% text scaling / 400% zoom, keyboard focus, and `npm run build` remain for visual review and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) handoff.
+
+## 26 November 2026 — Literal interactive package flipbook inside event booklets & unified Facilities Venue Only card
+
+User task: Remove the external Heyzine iframe inside the event package booklet and remove all packages displayed outside/below the booklet so no packages are visible on any event package page until the visitor opens the booklet; rebuild the booklet itself into a literal interactive 3D page-turning flipbook containing the official PDF packages (and live DB overrides); and rebuild the Venue Only container inside `/facilities` to match the exact design, alternating layout, hover elevation, and image zoom animations of the three facility cards.
+
+Affected files:
+
+- `components/events/PackageFlipbook.tsx`, `components/events/PackageFlipbook.module.css`: removed the external Heyzine iframe completely and rebuilt the hardcover booklet into a literal interactive flipbook with stacked paper edges, 3D hardcover opening (`rotateY(-165deg)`), realistic 3D turning-leaf animations (`turnPageNext`/`turnPagePrev` + animated paper sheen overlay, with `prefers-reduced-motion` support), an interactive Table of Contents page, individual bound package pages with live pax-tier/season selector pills, clean direct categorized official inclusions (no duplicate highlight lists or redundant Ask Zeni buttons), a single focused `Book This Package` pre-fill CTA, and an expandable Full-Screen Two-Page Open Book Spread reader with chapter tabs and keyboard ArrowLeft/ArrowRight/Escape navigation. Package content stays completely unmounted when the cover is closed so zero packages appear until opened.
+- `components/events/PackageLayout.tsx`: removed the standalone below-booklet package showcase (`OfficialPackagesShowcase.tsx` and `OfficialPackagesShowcase.module.css` deleted) and passed `bookingEventType` and `livePackages` directly into `PackageFlipbook`.
+- `components/client/FacilitiesShowcase.tsx`: moved the Venue Only container directly into the main facilities showcase list as Venue `04`, matching the exact proportion, `<FadeIn>` entrance, `lg:grid-cols-12` alternating image/content layout, `rounded-[2rem]` translucent glass card, `hover:-translate-y-1` elevation, `duration-[1400ms] group-hover:scale-[1.055]` photo zoom, top-left floating pill badge, bottom editorial title/numeral overlay, gold hairline divider, 4-item feature pill grid, and single matching rounded CTA button of the three facility cards with zero redundant extra boxes or nested disclosures.
+
+Verification actually executed:
+
+- `npx prettier --check` on `PackageFlipbook.tsx`, `PackageFlipbook.module.css`, `PackageLayout.tsx`, `FacilitiesShowcase.tsx`, and `docs/design-change-log.md`: passed.
+- `npx eslint --max-warnings=0` on `PackageFlipbook.tsx`, `PackageLayout.tsx`, and `FacilitiesShowcase.tsx`: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 869 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new literal colors or design exceptions.
+
+Review limits:
+
+- Chrome remote debugging (`DevToolsActivePort`) is unavailable in this environment, so manual visual verification of the 3D flipbook opening/page-turn animations, 320px mobile reflow, 200% text scaling / 400% zoom, keyboard focus ring traversal, and `npm run build` remain for visual review and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) handoff.
+
+## 26 November 2026 — Official 13-page Zion Packages PDF integration across Client, Book Now, Admin & Zeni
+
+User task: Feed all contents of the official 13-page Zion Events Place Packages PDF across the entire Zion system — dedicated packages on every client event package page, the Book Now flow, Admin Panel Services & Packages database, Facilities Venue Only rental, Zeni Virtual Concierge chatbot, and the published n8n concierge workflow.
+
+Affected files & systems:
+
+- `config/official-packages.ts`: created the single canonical catalog for all 7 official event categories (`Weddings`, `Debuts`, `Birthdays & Milestones`, `Gender Reveal`, `Christmas Party`, `Christening`, `Venue Only`) and all 13 official PDF packages (`Zion Classic`, `Zion Premium`, `Zion Ultimate`, `Intimate Wedding`, `Zion Essential (Debut)`, `Zion Premium Hassle-Free (Debut)`, `Zion Essential — The Elegant Celebration`, `Zion Prestige — The Ultimate Milestone Celebration`, `Classic Gender Reveal`, `Premium Gender Reveal`, `Zion Christmas Package — "Starry Night"`, `Christening Package`, and `Venue Only`) with exact pax tiers, excess per-head rates, schedule restrictions (Mondays–Thursdays for Intimate Wedding), Peak Season months (Feb/Jun/Dec for Venue Only), exclusions, payment terms, effective dates, and categorized inclusions.
+- `components/events/OfficialPackagesShowcase.tsx`, `components/events/OfficialPackagesShowcase.module.css`, `components/events/PackageLayout.tsx`: added an interactive, token-compliant Official Event Packages showcase inside `#packages` on all 6 client event pages (`/events/weddings`, `/events/debuts`, `/events/birthdays`, `/events/christening`, `/events/gender-reveal`, `/events/christmas-party`) using strictly `styles/tokens.css` variables, >= 12px typography, >= 44px touch targets, accessible `<details>` complete inclusion disclosures, interactive pax-tier selectors, live published DB synchronization via `getPublicPackagesForCategory`, cross-applicable celebration packages, a dedicated Venue Only rental card, and pre-filled `Book This Package` links to `/booking`.
+- `components/client/FacilitiesShowcase.tsx`: added the official Venue Only rental section (`#venue-only`) showing Non-Peak (`₱99,000`) and Peak Season (`₱115,000` for Feb/Jun/Dec) rates, inclusions, payment terms, outside cart electricity exclusion, and direct Book Venue Only CTA.
+- `app/booking/_components/packageRecommendations.ts`, `app/booking/_components/BookingJourneyClient.tsx`: replaced legacy placeholder tiers (`Zion Signature`, `Zion Grand`) with dynamic event-dedicated official PDF packages, added `Venue Only` to Step 1, updated event-specific budget ranges, implemented exact pax-tier + excess-head + Venue Only Peak Season (`50%` down payment) quote calculations, and added Step 3 advisories for Intimate Wedding weekday scheduling and Venue Only peak months.
+- `scripts/seed-official-packages.ts`, `lib/services-packages.ts`, `components/admin/Forms.tsx`: seeded all 7 official `EventCategory` records and 13 official `Package` records (with full `PackageInclusion` items and matching `PackageVersion` snapshots) into PostgreSQL for Admin Services & Packages and public APIs, reconciled the legacy `weddings` slug cleanly into `wedding-reception`, archived the stale empty placeholder package, and added `Venue Only` to Admin's staff booking form.
+- `config/chatbot.ts`, `services/chatbot/sources.ts`, `lib/chatbot/inquiry-flow.ts`, `lib/chatbot/slots.ts`, `lib/chatbot/concierge-enhancements.ts`, `services/chatbot/receptionist.ts`, `lib/chatbot/conversation.test.ts`, `lib/chatbot/integration.test.ts`, `services/orchestration/workflows/receptionist-chatbot.v1.json`, and published n8n workflow `Zion Concierge` (`ZSex36PYbSceaZIt`): synchronized Zeni's backup sources, DB snapshot formatting (including `excessPaxFee`), Step 2/Step 3 interactive selectors & comparison panel, slot/edit matching, and live n8n agent system prompt with all 13 official PDF packages.
+
+Verification actually executed:
+
+- `npx tsx scripts/seed-official-packages.ts`: synced all 7 official `EventCategory` records and 13 official `Package` records (with inclusions & version snapshots) into PostgreSQL, reconciled legacy `weddings` slug -> `wedding-reception`, and archived the stale empty placeholder package.
+- Live `GET http://localhost:3001/api/client/event-categories`, `/api/client/event-categories/wedding-reception/packages`, and `/api/client/event-categories/weddings/packages`: verified 7 active categories and 13 active packages returned cleanly (4 Weddings: Intimate Wedding `170000`, Zion Classic `199000`, Zion Premium `299000`, Zion Ultimate `385000`; 2 Debuts; 2 Birthdays & Milestones; 2 Gender Reveal; 1 Christmas Party; 1 Christening; 1 Venue Only).
+- Published n8n workflow `Zion Concierge` (`ZSex36PYbSceaZIt`, active version `912e7760-7c39-47f3-8691-ccd02f1d155f`) and synced `services/orchestration/workflows/receptionist-chatbot.v1.json`: verified all 24 nodes, 20 connections, 1 node group, and official PDF pricing preserved.
+- `npx prettier --check` on all 20 modified/created files: passed.
+- `npx eslint --max-warnings=0` on all 17 modified/created TS/TSX files: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 871 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new design exceptions or literal colors.
+- `npm run test:chatbot`: 58/58 tests passed, 0 failed.
+- `npm run test:admin`: 15/15 tests passed, 0 failed.
+
+Review limits:
+
+- Live Chrome DevTools rendering checks could not attach because Chrome remote debugging (`DevToolsActivePort`) is unavailable on this machine; manual visual checks at desktop, 320px mobile, 200% text scaling / 400% zoom, keyboard focus, reduced motion, and `npm run build` (avoided while `next dev` runs on port `3001`) remain pending review alongside Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) and panel owner handoffs.
+
+## 26 November 2026 — Testimonies carousel rebuild and exact 4-second auto-rotation fix
+
+User task: Rebuild the public Testimonies carousel container and fix the first-visit slow/stalled automatic rotation so entries reliably rotate every 4 seconds.
+
+Affected files:
+
+- `components/client/TestimonialSection.tsx`, `components/client/TestimonialSection.module.css`: rebuilt the Testimonies container using existing `styles/tokens.css` variables (`--palette-gold-soft`, `--palette-paper`, `--palette-gold`, `--text-primary`, `--text-muted`, `--text-accent`, `--palette-client-button`). Eliminated the sequential `/api/client/settings` → `/api/client/testimonies/featured` waterfall by loading both endpoints in parallel; removed the whole-card `onMouseEnter` hover freeze that silently stalled first-visit rotation whenever the scrolled card passed beneath a stationary pointer; implemented a deterministic `4000ms` single-shot timer that starts cleanly on viewport entry (`IntersectionObserver`, threshold `0.05`), resets cleanly on manual Previous/Next selection and tab visibility return, and respects `prefers-reduced-motion: reduce` via the shared `useReducedMotion` hook. Per follow-up user instruction, removed the slide-dot/progress/pause controls row and restored the original Playfair Display serif typography (`--font-zion-serif`, `--type-section-title`, `--weight-medium`) on the "Testimonies" heading while preserving fixed-height stage stability, higher-contrast event dates (`--text-muted`), and arrow-key navigation on Previous/Next controls.
+
+Verification actually executed:
+
+- `npx prettier --check` on `TestimonialSection.tsx`, `TestimonialSection.module.css`, and `docs/design-change-log.md`: passed.
+- `npx eslint --max-warnings=0 components/client/TestimonialSection.tsx`: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 867 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new design exceptions or literal colors.
+
+Review limits:
+
+- Live Chrome DevTools verification could not connect because Chrome remote debugging (`DevToolsActivePort`) was unavailable during this pass; manual visual checks across desktop, 320px mobile, 200% text scaling / 400% zoom, keyboard focus, reduced-motion playback, and `npm run build` remain unverified. Cross-chat handoff to Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) is pending.
+
+## 26 November 2026 — Zeni Virtual Concierge full-year calendar, guided inquiry flow, clean prose formatting, and formal email automation
+
+User task: Rebuild Zeni's calendar replies into an actual full-year interactive calendar with all 5 date-status indicators (available, booked/ongoing event, holiday, available with concurrent inquiry, admin unavailable); expand launcher greeting bubbles to highlight event inquiries; enforce formal, clean, asterisk-free prose and eliminate repeated greetings; preserve ongoing conversations when clicking cross-page triggers such as Facilities' "Arrange a site visit"; enforce a strict 7-field completeness gate before saving inquiries to Google Sheets; render an interactive inquiry summary card with ticket number; add a formal logo-branded HTML confirmation email node (with Spam/Junk delivery notice) in n8n; and implement the 5-step guided inquiry flow (basic contact form -> first-name personalization -> event type buttons -> package buttons with comparison & Q&A -> guest count -> full-year calendar, with automatic date-first pre-fill).
+
+Affected files:
+
+- `lib/chatbot/types.ts`, `lib/chatbot/format-reply.ts`, `lib/chatbot/inquiry-flow.ts`, `lib/chatbot/request.ts`, `lib/chatbot/conversation.ts`: added structured `ChatReplyWidget` union (`inquiry_form`, `event_selector`, `package_selector`, `guest_selector`, `calendar`, `inquiry_summary`), prose sanitizer and semantic block parser (zero raw `*`/`**`, leading-greeting deduplication), strict 7-field `isInquiryComplete` gate, and guided-inquiry builders.
+- `components/chatbot/ChatCalendarWidget.tsx`, `components/chatbot/ChatInquiryWidgets.tsx`, `components/chatbot/ChatMessage.tsx`, `components/chatbot/Chatbot.module.css`: added full-year interactive calendar widget (month/year controls, 5 status indicators + legend), inline contact form with persistent labels and validation, clickable event/package/guest selectors, side-by-side package comparison panel, modern inquiry summary card with Ticket Number copy button and Book Now auto-fill link, and semantic prose/list rendering using strictly existing `styles/tokens.css` variables.
+- `config/chatbot-receptionist.ts`, `components/chatbot/ChatLauncher.tsx`: expanded rotating launcher greeting bubbles to invite both event inquiries and general questions.
+- `components/chatbot/OpenChatbotButton.tsx`, `components/chatbot/Chatbot.tsx`: changed cross-page open default to `reset = false` and persisted active conversation history across route changes in `sessionStorage` so clicking "Arrange a site visit" continues the active chat instead of wiping it.
+- `services/chatbot/receptionist.ts`, `services/orchestration/receptionist-turn.adapter.ts`, `services/orchestration/workflows/receptionist-chatbot.v1.json`: wired guided inquiry steps, live booked and concurrent inquiry date loading (opaque ISO dates only), deterministic 7-field n8n finalization (`finalizeInquiryViaN8n`), and synced the published `Zion Concierge` (`ZSex36PYbSceaZIt`) workflow export with Google Sheets upsert + embedded-logo formal HTML confirmation email via `SMTP account`.
+- `lib/chatbot/conversation.test.ts`, `lib/chatbot/integration.test.ts`: added unit and PGlite HTTP integration coverage for clean prose sanitization, strict 7-field completeness gating, date-first auto-fill, package comparison, and interactive widget serialization.
+
+Verification actually executed:
+
+- `npx prettier --check` on all modified/new files: passed.
+- `npx eslint --max-warnings=0` on all modified/new TS/TSX files: passed (0 errors, 0 warnings).
+- `npm run typecheck` (`tsc --noEmit`): passed (0 errors).
+- `npm run check:client-boundary`: passed across 866 files.
+- `npm run check:design`: passed all 49 palette/semantic contrast checks; zero new design exceptions.
+- `npm run test:chatbot`: 58/58 tests passed, 0 failed.
+- Live API check (`http://localhost:3001/api/client/chatbot` + published n8n `ZSex36PYbSceaZIt`): verified Turn 1 greeting (zero asterisks), Turn 2 visiting-hours/site-visit reply on the same session (no repeated greeting, zero asterisks), Turn 3 date-first calendar widget + concurrent-inquiry status + inquiry prompt, and Turns 4–8 guided flow (`inquiry_form` with pre-filled date -> `event_selector` using first name -> `package_selector` -> `compare_packages` -> `guest_selector`), followed by session cleanup without creating dummy Sheet rows or emails.
+
+Review limits:
+
+- `npm run build` was not run during this pass to avoid colliding with the active `next dev` server on `localhost:3001`.
+- Manual browser rendering checks at 320px mobile width, 200% text scaling / 400% zoom, keyboard/screen-reader walkthroughs, light/dark visual inspection, and live SMTP inbox delivery for a real client email remain to be visually verified by the user and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`, pending handoff since cross-chat messaging is unavailable from this session).
+
 ## 22 November 2026 — Zeni client chatbot design layout rebuild & greeting enhancements
 
 User task: Rebuild the client chatbot (Zeni) matching the user-provided design layout mockup, enhance the greeting bubble layout, prevent glitch/vanishing caused by background objects, elevate the chatbot in front of the client panel, and apply `#FFE1AF` to the conversation canvas.

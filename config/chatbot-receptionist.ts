@@ -20,10 +20,17 @@ export const chatbotReceptionist = {
     width: 160,
     height: 160,
   },
-  launcherGreetings: ['Hello!', 'Welcome to Zion Events Place.', 'How may I help you?'],
-  reducedMotionGreeting: 'Hello! How may I help you?',
+  launcherGreetings: [
+    'Hello! I am Zeni, your Virtual Concierge.',
+    'Want to inquire about an upcoming event?',
+    'Do you have questions about Zion Events Place?',
+    'Check available event dates with Zeni.',
+    'Planning a celebration? Inquire right here.',
+    'Need help comparing packages? Ask Zeni!',
+  ],
+  reducedMotionGreeting: 'Hello! Want to inquire or ask a question about Zion Events Place?',
   welcome: 'Good day, and welcome to Zion Events Place.',
-  introduction: 'I’m Zeni, your virtual receptionist. It would be my pleasure to assist you.',
+  introduction: 'I’m Zeni, your virtual concierge. It would be my pleasure to assist you.',
   invitation:
     'May I help you with information about our venue, packages, visiting hours, or policies?',
   appreciation:

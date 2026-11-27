@@ -88,9 +88,10 @@ export function answerVisitor(
       suggestions,
     };
 
-  const greeting = /^(hi|hello|hey|good (day|morning|afternoon|evening)|kumusta)[!.\s]*$/i.test(
-    question,
-  );
+  const greeting =
+    /^(?:hi+|hello+|helo|hey+|yo+|yow|hiya|howdy|sup|wassup|what'?s up|good (?:day|morning|afternoon|evening)|kumusta|kamusta)(?:[,\s]+(?:po|there|zeni|zion|everyone|guys))?[!.,?\s]*$/i.test(
+      question,
+    );
   if (greeting)
     return {
       kind: 'greeting',

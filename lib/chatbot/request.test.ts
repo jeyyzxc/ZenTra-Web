@@ -17,8 +17,21 @@ test('accepts a bounded same-origin question and optional previous question', as
   );
 });
 
-test('rejects cross-site, malformed, oversized, empty, and extra-field requests', async () => {
+test('accepts same-port loopback origin aliases while rejecting cross-port or cross-site requests', async () => {
+  const loopbackRequest = new Request('http://localhost:3001/api/client/chatbot', {
+    method: 'POST',
+    headers: {
+      Host: '127.0.0.1:3001',
+      Origin: 'http://127.0.0.1:3001',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ question: 'Hello Zeni' }),
+  });
+  assert.deepEqual(await readChatRequest(loopbackRequest), { question: 'Hello Zeni' });
+
   for (const [input, status] of [
+    [request({ question: 'Hi' }, { Origin: 'http://127.0.0.1:9999' }), 403],
+    [request({ question: 'Hi' }, { Origin: 'https://127.0.0.1:3001' }), 403],
     [request({ question: 'Hi' }, { Origin: 'https://elsewhere.test' }), 403],
     [request({ question: 'Hi' }, { 'Sec-Fetch-Site': 'cross-site' }), 403],
     [request('{}', { 'Content-Type': 'text/plain' }), 415],

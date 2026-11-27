@@ -1,7 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
-import { prisma } from '@/lib/prisma';
+import { prisma, withDbConnectionRetry } from '@/lib/prisma';
 import { faqPageEntries, publicFaqs } from '@/config/public-faqs';
 import {
   backupPackageSources,
@@ -13,23 +13,25 @@ import type { PublicFaq, ChatSource } from '@/lib/chatbot/types';
 import type { PublicSystemSettings } from '@/lib/system-settings-types';
 
 export async function publishedVisitorFaqs(): Promise<PublicFaq[]> {
-  const rows = await prisma.$queryRaw<PublicFaq[]>`
-    SELECT e.id, v.question, v.answer, v.tags
-    FROM support_faq_entries e
-    JOIN support_faq_versions v ON v.id=e.current_published_version_id AND v.faq_entry_id=e.id
-    LEFT JOIN support_categories c ON c.id=e.category_id
-    WHERE e.status NOT IN ('hidden','archived')
-      AND v.publication_status='PUBLISHED' AND v.client_visible=true
-      AND v.published_at<=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
-      AND (v.expires_at IS NULL OR v.expires_at>(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'))
-      AND v.question IS NOT NULL AND v.answer IS NOT NULL
-      AND (e.category_id IS NULL OR (c.status='active' AND c.client_visible=true))
-    ORDER BY e.id LIMIT 501
-  `;
+  const rows = await withDbConnectionRetry(
+    () => prisma.$queryRaw<PublicFaq[]>`
+      SELECT e.id, v.question, v.answer, v.tags
+      FROM support_faq_entries e
+      JOIN support_faq_versions v ON v.id=e.current_published_version_id AND v.faq_entry_id=e.id
+      LEFT JOIN support_categories c ON c.id=e.category_id
+      WHERE e.status NOT IN ('hidden','archived')
+        AND v.publication_status='PUBLISHED' AND v.client_visible=true
+        AND v.published_at<=(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+        AND (v.expires_at IS NULL OR v.expires_at>(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'))
+        AND v.question IS NOT NULL AND v.answer IS NOT NULL
+        AND (e.category_id IS NULL OR (c.status='active' AND c.client_visible=true))
+      ORDER BY e.id LIMIT 501
+    `,
+  );
   if (rows.length > 500) throw new Error('Public FAQ source limit exceeded.');
   // Once managed FAQs exist they replace the static fallback, so hiding managed
   // answers cannot accidentally republish an older fallback on the same subject.
-  const managed = await prisma.supportFaqEntry.count();
+  const managed = await withDbConnectionRetry(() => prisma.supportFaqEntry.count());
   return managed ? rows : publicFaqs;
 }
 
@@ -39,6 +41,7 @@ const packageSnapshot = z.object({
   price: z.number().finite().nonnegative(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   paxIncluded: z.number().int().nonnegative(),
+  excessPaxFee: z.number().finite().nonnegative().optional(),
   inclusions: z
     .array(
       z.object({
@@ -56,28 +59,32 @@ export async function visitorSources(settings: PublicSystemSettings): Promise<Ch
   const [faqs, packages, managedPackages, policy] = await Promise.all([
     settings.client.faqVisible ? publishedVisitorFaqs() : [],
     settings.client.packagesVisible
-      ? prisma.$queryRaw<
-          Array<{
-            id: string;
-            serviceId: string;
-            revision: number;
-            category: string;
-            categorySlug: string;
-            snapshot: unknown;
-          }>
-        >`
-      SELECT p.id, p.event_category_id AS "serviceId", p.current_version AS revision, c.name AS category, c.slug AS "categorySlug", v.snapshot_data AS snapshot
-      FROM packages p JOIN event_categories c ON c.id=p.event_category_id
-      JOIN package_versions v ON v.package_id=p.id AND v.version_number=p.current_version
-      WHERE p.status='active' AND p.client_visible=true AND c.status='active' AND c.client_visible=true
-      ORDER BY p.id LIMIT 501
-    `
+      ? withDbConnectionRetry(
+          () => prisma.$queryRaw<
+            Array<{
+              id: string;
+              serviceId: string;
+              revision: number;
+              category: string;
+              categorySlug: string;
+              snapshot: unknown;
+            }>
+          >`
+        SELECT p.id, p.event_category_id AS "serviceId", p.current_version AS revision, c.name AS category, c.slug AS "categorySlug", v.snapshot_data AS snapshot
+        FROM packages p JOIN event_categories c ON c.id=p.event_category_id
+        JOIN package_versions v ON v.package_id=p.id AND v.version_number=p.current_version
+        WHERE p.status='active' AND p.client_visible=true AND c.status='active' AND c.client_visible=true
+        ORDER BY p.id LIMIT 501
+      `,
+        )
       : [],
-    settings.client.packagesVisible ? prisma.package.count() : 0,
-    prisma.adminPolicy.findUnique({
-      where: { id: 'venue' },
-      select: { reviewed: true, paymentRule: true, version: true },
-    }),
+    settings.client.packagesVisible ? withDbConnectionRetry(() => prisma.package.count()) : 0,
+    withDbConnectionRetry(() =>
+      prisma.adminPolicy.findUnique({
+        where: { id: 'venue' },
+        select: { reviewed: true, paymentRule: true, version: true },
+      }),
+    ),
   ]);
   if (packages.length > 500) throw new Error('Public package source limit exceeded.');
   const seenFaqQuestions = new Set(faqs.map((faq) => faq.question.trim().toLowerCase()));
@@ -141,6 +148,13 @@ export async function visitorSources(settings: PublicSystemSettings): Promise<Ch
             `${item.inclusionName ?? item.name ?? ''}${item.isOptional ? ' (optional)' : ''}${item.description ? `: ${item.description}` : ''}`,
         )
         .filter(Boolean);
+      const excessFeeLine =
+        snapshot.excessPaxFee && snapshot.excessPaxFee > 0
+          ? `Excess guest rate: ${new Intl.NumberFormat('en-PH', {
+              style: 'currency',
+              currency: snapshot.currency,
+            }).format(snapshot.excessPaxFee)} per head`
+          : '';
       return {
         id: row.id,
         kind: 'package',
@@ -157,13 +171,14 @@ export async function visitorSources(settings: PublicSystemSettings): Promise<Ch
         text: [
           `Published package price: ${price}`,
           `Guests included: ${snapshot.paxIncluded}`,
+          excessFeeLine,
           snapshot.description,
           inclusions.length ? `Inclusions:\n${inclusions.join('\n')}` : '',
         ]
           .filter(Boolean)
           .join('\n'),
         href: packageSourcePaths[row.categorySlug] ?? '/contact',
-        keywords: ['package', 'price', 'inclusion', row.category],
+        keywords: ['package', 'price', 'inclusion', row.category, snapshot.packageName],
       };
     }),
   ];

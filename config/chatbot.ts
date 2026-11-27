@@ -3,6 +3,12 @@ import { policiesData } from './policies';
 import { termsData } from './terms';
 import { publicFacilities } from './public-facilities';
 import { eventPackagePages } from './event-package-pages';
+import {
+  formatOfficialPackagePriceTextPhp,
+  formatPhpCode,
+  OFFICIAL_EVENT_CATEGORIES,
+  OFFICIAL_PACKAGES,
+} from './official-packages';
 import type { ChatSource } from '@/lib/chatbot/types';
 
 export const websiteChatSources: ChatSource[] = [
@@ -59,6 +65,31 @@ export const websiteChatSources: ChatSource[] = [
     href: '/about',
     text: 'Driven by a shared passion for hospitality and design, our founders established Zion Events Place to redefine the standard for luxury celebrations in San Pedro City. With decades of combined experience in event management, they have cultivated a dedicated team committed to excellence for every occasion.',
     keywords: ['about', 'founders', 'owner', 'vision', 'hospitality', 'team'],
+  },
+  {
+    id: 'client-testimonials',
+    kind: 'venue',
+    title: 'Client Testimonials & Verified Guest Reviews',
+    href: '/testimonies',
+    text: [
+      'Zion Events Place maintains a 98% Client Satisfaction rate across 500+ organized events and 400+ happy clients.',
+      'On our Testimonies page (/testimonies) and across our Home, About Us, and Event Package pages, prospective clients can explore verified guest reviews and celebration photos.',
+      'Every client testimony transparent rates Zion across five core hospitality dimensions (1 to 5 stars): Approach, Food, Service, Venue, and Communication.',
+      'Clients consistently praise Zion’s breathtaking overlooking view in San Pedro, Laguna, seamless on-the-day coordination, attentive staff, customizable styling, and stress-free rain backup transition between Pavilion Garden and Selah Indoor Hall.',
+      'Past clients can also share their own celebration story and event photo directly on the Testimonies page via the "Share Your Experience" button.',
+    ].join('\n'),
+    keywords: [
+      'testimonies',
+      'testimonials',
+      'reviews',
+      'feedback',
+      'ratings',
+      'stars',
+      'clients',
+      'happy customers',
+      'experience',
+      'reputation',
+    ],
   },
   {
     id: 'location',
@@ -150,11 +181,13 @@ export const websiteChatSources: ChatSource[] = [
 
 export const packageSourcePaths: Record<string, string> = {
   'wedding-reception': '/events/weddings',
+  weddings: '/events/weddings',
   birthday: '/events/birthdays',
   debut: '/events/debuts',
   'christmas-party': '/events/christmas-party',
   christening: '/events/christening',
   'gender-reveal': '/events/gender-reveal',
+  'venue-only': '/facilities#venue-only',
 };
 
 export const publicEventSources: ChatSource[] = Object.values(eventPackagePages).map((page) => ({
@@ -176,70 +209,51 @@ export const publicEventSources: ChatSource[] = Object.values(eventPackagePages)
   ],
 }));
 
-// Backup package catalog used when live database package records are unavailable.
-export const backupPackageSources: ChatSource[] = [
-  {
-    id: 'backup-pkg-wedding-classic',
+// Backup package catalog derived from the official 13-page Zion Packages guide when live DB package records are unavailable.
+export const backupPackageSources: ChatSource[] = OFFICIAL_PACKAGES.map((pkg): ChatSource => {
+  const category = OFFICIAL_EVENT_CATEGORIES.find((c) => c.slug === pkg.categorySlug);
+  const inclusionsText = pkg.inclusionGroups
+    .map((group) => `${group.category}: ${group.items.join('; ')}`)
+    .join('\n');
+  const details = [
+    `Published package rates: ${formatOfficialPackagePriceTextPhp(pkg)}`,
+    `Standard guests included: ${pkg.paxIncluded} pax`,
+    `Excess guest rate: ${formatPhpCode(pkg.excessPaxFee)} per head`,
+    pkg.scheduleRestriction ? `Schedule restriction: ${pkg.scheduleRestriction}` : '',
+    pkg.effectiveDate ? `Effective date: ${pkg.effectiveDate}` : '',
+    pkg.basePackageName ? `Includes everything in ${pkg.basePackageName}, plus:` : '',
+    pkg.policyNotes.length ? `Policies: ${pkg.policyNotes.join(' | ')}` : '',
+    pkg.exclusions?.length ? `Exclusions: ${pkg.exclusions.join(' | ')}` : '',
+    pkg.paymentTerms?.length ? `Payment terms: ${pkg.paymentTerms.join(' | ')}` : '',
+    `Inclusions:\n${inclusionsText}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return {
+    id: `backup-pkg-${pkg.id}`,
     kind: 'package',
-    title: 'Wedding Reception — Zion Classic',
-    href: '/events/weddings',
-    text: 'Published package price: ₱165,000\nGuests included: 50 to 80 pax\nInclusions: Exclusive 6-hour venue access (Selah Indoor Hall & Pavilion Garden), curated styling & backdrop, buffet catering setup, basic sound & lighting, and on-the-day coordination.',
-    keywords: ['wedding', 'classic', 'package', 'price', 'inclusion', 'reception'],
-  },
-  {
-    id: 'backup-pkg-wedding-premium',
-    kind: 'package',
-    title: 'Wedding Reception — Zion Premium',
-    href: '/events/weddings',
-    text: 'Published package price: ₱245,000\nGuests included: 80 to 100 pax\nInclusions: Full venue access (Selah Indoor Hall, Pavilion Garden, and Pool Deck), bespoke floral styling, full-course catering, photo & video coverage, hair & makeup, LED wall & pro lights/sounds, and full coordination.',
-    keywords: ['wedding', 'premium', 'package', 'price', 'inclusion', 'reception'],
-  },
-  {
-    id: 'backup-pkg-wedding-ultimate',
-    kind: 'package',
-    title: 'Wedding Reception — Zion Ultimate',
-    href: '/events/weddings',
-    text: 'Published package price: ₱350,000\nGuests included: 100 to 120 pax\nInclusions: All-inclusive luxury wedding with pre-event shoot access, designer ceremony & reception styling, elevated banquet menu, bridal suite prep access, premium photo & video team, HMUA, host, grazing table, and end-to-end coordination.',
-    keywords: ['wedding', 'ultimate', 'package', 'price', 'inclusion', 'reception'],
-  },
-  {
-    id: 'backup-pkg-debut',
-    kind: 'package',
-    title: 'Debut — Classic, Premium & Ultimate Packages',
-    href: '/events/debuts',
-    text: 'Published package prices: Starting at ₱150,000 (Classic) up to ₱280,000+ (Ultimate)\nGuests included: 50 to 120 pax\nInclusions: Exclusive venue access, themed debut styling & stage backdrop, 18 roses/candles/treasures program support, catering, lights & sounds, LED wall, and event coordination.',
-    keywords: ['debut', '18th', 'birthday', 'package', 'price', 'inclusion'],
-  },
-  {
-    id: 'backup-pkg-birthday',
-    kind: 'package',
-    title: 'Birthday — Classic & Premium Packages',
-    href: '/events/birthdays',
-    text: 'Published package prices: ₱100,000 to ₱220,000\nGuests included: 50 to 120 pax\nInclusions: Venue access, customized birthday styling, catering buffet, sound system & lighting, tables and chairs with linens, and on-the-day coordination.',
-    keywords: ['birthday', 'party', 'package', 'price', 'inclusion'],
-  },
-  {
-    id: 'backup-pkg-christening',
-    kind: 'package',
-    title: 'Christening — Intimate & Classic Packages',
-    href: '/events/christening',
-    text: 'Published package prices: ₱80,000 to ₱180,000\nGuests included: 50 to 100 pax\nInclusions: Exclusive venue access, elegant christening table & backdrop styling, family-friendly banquet catering, sound system, and event coordination.',
-    keywords: ['christening', 'baptism', 'package', 'price', 'inclusion'],
-  },
-  {
-    id: 'backup-pkg-gender-reveal',
-    kind: 'package',
-    title: 'Gender Reveal — Intimate & Classic Packages',
-    href: '/events/gender-reveal',
-    text: 'Published package prices: ₱80,000 to ₱180,000\nGuests included: 50 to 100 pax\nInclusions: Venue access, custom gender-reveal styling & photo backdrop, catering menu, sound system, and event coordination.',
-    keywords: ['gender reveal', 'baby', 'package', 'price', 'inclusion'],
-  },
-  {
-    id: 'backup-pkg-christmas',
-    kind: 'package',
-    title: 'Christmas Party & Corporate Celebrations',
-    href: '/events/christmas-party',
-    text: 'Published package prices: Starting at ₱150,000\nGuests included: 50 to 120 pax\nInclusions: Exclusive venue access, festive holiday styling, banquet catering, stage, built-in LED wall, lights & sounds, and event coordination.',
-    keywords: ['christmas', 'holiday', 'corporate', 'party', 'package', 'price', 'inclusion'],
-  },
-];
+    title: `${pkg.categoryName} — ${pkg.name}`,
+    href: category?.routeHref ?? packageSourcePaths[pkg.categorySlug] ?? '/booking',
+    text: details,
+    offering: {
+      serviceId: pkg.categorySlug,
+      category: pkg.categoryName,
+      packageName: pkg.name,
+      price: pkg.price,
+      currency: 'PHP',
+      guests: pkg.paxIncluded,
+    },
+    keywords: [
+      pkg.categoryName.toLowerCase(),
+      pkg.name.toLowerCase(),
+      pkg.shortName.toLowerCase(),
+      ...pkg.eventTypes.map((e) => e.toLowerCase()),
+      ...(pkg.secondaryEventTypes ?? []).map((e) => e.toLowerCase()),
+      'package',
+      'price',
+      'rate',
+      'inclusion',
+    ],
+  };
+});

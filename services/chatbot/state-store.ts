@@ -16,6 +16,7 @@ import {
   sessionToken,
 } from '@/lib/chatbot/session-security';
 import type { ChatReply } from '@/lib/chatbot/types';
+import { withDbConnectionRetry } from '@/lib/prisma';
 
 const globalStore = globalThis as unknown as { receptionistPool?: pg.Pool };
 // Never route encrypted conversation writes through Prisma's development query logger.
@@ -24,8 +25,11 @@ function createReceptionistPool() {
     connectionString: process.env.DATABASE_URL,
     max: 3,
     connectionTimeoutMillis: 5000,
-    idleTimeoutMillis: 10000,
+    idleTimeoutMillis: 30000,
     statement_timeout: 18000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
+    allowExitOnIdle: process.env.NODE_ENV === 'test',
   });
   pool.on('error', () => console.error('[receptionist] Conversation storage is unavailable.'));
   return pool;
@@ -78,9 +82,11 @@ function encode(envelope: Envelope) {
 export async function findConversation(request: Request) {
   const token = sessionToken(request);
   if (!token) return null;
-  const result = await receptionistPool.query<RecordRow>(
-    'SELECT * FROM zion_receptionist_conversations WHERE token_hash=$1 AND expires_at>now()',
-    [hashSession(token)],
+  const result = await withDbConnectionRetry(() =>
+    receptionistPool.query<RecordRow>(
+      'SELECT * FROM zion_receptionist_conversations WHERE token_hash=$1 AND expires_at>now()',
+      [hashSession(token)],
+    ),
   );
   const row = result.rows[0];
   return row

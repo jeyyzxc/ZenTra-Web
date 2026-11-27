@@ -7,7 +7,11 @@ import { useMemo } from 'react';
 
 import styles from './BookingJourney.module.css';
 import type { DownpaymentDetails } from './BookingPostReviewFlow';
-import { formatPhp, type RecommendedPackage } from './packageRecommendations';
+import {
+  formatPhp,
+  VENUE_ONLY_CART_ELECTRICITY_FEE,
+  type RecommendedPackage,
+} from './packageRecommendations';
 import { printOfficialReceipt } from './printOfficialReceipt';
 
 import { BRAND } from '@/config/brand';
@@ -15,6 +19,8 @@ import { BRAND } from '@/config/brand';
 interface OfficialBookingReceiptProps {
   bookingRef: string;
   eventType: string;
+  eventTheme?: string;
+  isVenueOnly?: boolean;
   packageTier: string;
   guestCount: number;
   eventDateLabel: string;
@@ -37,6 +43,8 @@ interface OfficialBookingReceiptProps {
 export default function OfficialBookingReceipt({
   bookingRef,
   eventType,
+  eventTheme,
+  isVenueOnly = false,
   packageTier,
   guestCount,
   eventDateLabel,
@@ -72,6 +80,8 @@ export default function OfficialBookingReceipt({
       bookingRef,
       issuedAtLabel,
       eventType,
+      eventTheme,
+      isVenueOnly,
       packageTier,
       guestCount,
       eventDateLabel,
@@ -184,9 +194,15 @@ export default function OfficialBookingReceipt({
             </h3>
             <dl className="mt-3 space-y-2 font-sans text-xs sm:text-sm">
               <div className="flex justify-between gap-3">
-                <dt className="text-ink/60">Celebration</dt>
+                <dt className="text-ink/60">{isVenueOnly ? 'Reservation Type' : 'Celebration'}</dt>
                 <dd className="text-right font-semibold text-ink">{eventType}</dd>
               </div>
+              {!isVenueOnly && eventTheme ? (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ink/60">Event Theme</dt>
+                  <dd className="text-right font-semibold text-ink">{eventTheme}</dd>
+                </div>
+              ) : null}
               <div className="flex justify-between gap-3">
                 <dt className="text-ink/60">Secured Date</dt>
                 <dd className="text-right font-semibold text-ink">{eventDateLabel}</dd>
@@ -196,7 +212,7 @@ export default function OfficialBookingReceipt({
                 <dd className="text-right font-medium text-ink">{guestCount} pax (Full Day)</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-ink/60">Budget Range</dt>
+                <dt className="text-ink/60">{isVenueOnly ? 'Fixed Rate Tier' : 'Budget Range'}</dt>
                 <dd className="text-right font-medium text-ink">{budgetRange}</dd>
               </div>
             </dl>
@@ -227,11 +243,13 @@ export default function OfficialBookingReceipt({
               <tbody className="divide-y divide-[var(--palette-gold)]/15 bg-[var(--palette-white)]">
                 <tr>
                   <td className="px-4 py-3 font-semibold text-ink">
-                    {selectedRecommendation?.pkg.name ?? packageTier}
+                    {isVenueOnly
+                      ? 'Venue Only — Selah Hall & The Garden'
+                      : (selectedRecommendation?.pkg.name ?? packageTier)}
                   </td>
                   <td className="px-4 py-3 text-ink/70">
                     {selectedRecommendation
-                      ? `${selectedRecommendation.pkg.style} · Base ${selectedRecommendation.pkg.paxIncluded} pax`
+                      ? `${isVenueOnly ? (selectedRecommendation.pkg.isPeakRate ? 'Peak Season Fixed Rate' : 'Non-Peak Fixed Rate') : selectedRecommendation.pkg.style} · Base ${selectedRecommendation.pkg.paxIncluded} pax`
                       : 'Selected package style'}
                   </td>
                   <td className="px-4 py-3 text-right font-semibold text-ink">
@@ -252,12 +270,29 @@ export default function OfficialBookingReceipt({
                   </tr>
                 ) : null}
 
+                {selectedRecommendation && selectedRecommendation.venueCartCount > 0 ? (
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-ink">
+                      Outside Food / Mobile Cart Electricity
+                    </td>
+                    <td className="px-4 py-3 text-ink/70">
+                      {selectedRecommendation.venueCartCount} cart(s) ×{' '}
+                      {formatPhp(VENUE_ONLY_CART_ELECTRICITY_FEE)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-ink">
+                      {formatPhp(selectedRecommendation.venueCartFee)}
+                    </td>
+                  </tr>
+                ) : null}
+
                 {addOns.length > 0 ? (
                   <tr>
-                    <td className="px-4 py-3 font-medium text-ink">Curated Add-Ons</td>
+                    <td className="px-4 py-3 font-medium text-ink">
+                      {isVenueOnly ? 'Venue Only Options' : 'Curated Add-Ons'}
+                    </td>
                     <td className="px-4 py-3 text-ink/70">{addOns.join(', ')}</td>
                     <td className="px-4 py-3 text-right font-medium text-ink/70">
-                      Included / Quoted
+                      {isVenueOnly ? 'Noted / Standard Terms' : 'Included / Quoted'}
                     </td>
                   </tr>
                 ) : null}
@@ -269,7 +304,9 @@ export default function OfficialBookingReceipt({
               <div className="border-t border-[var(--palette-gold)]/25 bg-[var(--palette-paper)]/70 px-4 py-4">
                 <div className="ml-auto max-w-sm space-y-2 font-sans text-xs sm:text-sm">
                   <div className="flex justify-between gap-4">
-                    <span className="text-ink/70">Estimated Package Total</span>
+                    <span className="text-ink/70">
+                      {isVenueOnly ? 'Fixed Venue Only Total' : 'Estimated Package Total'}
+                    </span>
                     <span className="font-semibold text-ink">
                       {formatPhp(selectedRecommendation.estimatedTotal)}
                     </span>
@@ -283,7 +320,9 @@ export default function OfficialBookingReceipt({
                     </span>
                   </div>
                   <div className="flex justify-between gap-4 border-t border-[var(--palette-gold)]/25 pt-2">
-                    <span className="font-bold text-ink">Remaining Balance</span>
+                    <span className="font-bold text-ink">
+                      {isVenueOnly ? 'Balance (Due 30 Days Prior)' : 'Remaining Balance'}
+                    </span>
                     <span className="font-serif text-lg font-bold text-ink">
                       {formatPhp(selectedRecommendation.remainingBalance)}
                     </span>

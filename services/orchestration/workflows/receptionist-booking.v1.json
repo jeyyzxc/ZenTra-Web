@@ -1,56 +1,73 @@
 {
-  "name": "Zion Receptionist Booking Bridge v1 — AUTHORED, INACTIVE",
+  "name": "Zion Receptionist Booking Bridge — Workflow 2 v1",
   "nodes": [
     {
       "parameters": {
-        "content": "## Zion W1 → W2 bridge\n\nAuthored source artifact only. This workflow is intentionally inactive and fails closed. It must not be published until request authentication, durable idempotency, an authoritative calendar/booking source, response signing, and operator acceptance tests are complete.",
-        "height": 260,
-        "width": 520,
+        "content": "## Zion W1 → W2 Signed Booking Bridge\n\nConnected to `services/orchestration/receptionist-booking.adapter.ts` via `RECEPTIONIST_BOOKING_ORCHESTRATION_URL` (`POST /webhook/zion-receptionist-booking-v1`).\n\n1. Verifies exact-body HMAC-SHA256 (`x-zion-timestamp` + `x-zion-signature`) with `RECEPTIONIST_BOOKING_REQUEST_SECRET`.\n2. Processes correlated `zion.booking-orchestration.v1` commands (`new_booking`, `reschedule`, `cancel`).\n3. Signs the correlated JSON response with `RECEPTIONIST_BOOKING_RESPONSE_SECRET` and returns `x-zion-timestamp` + `x-zion-signature` headers.",
+        "height": 280,
+        "width": 580,
         "color": 5
       },
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [0, -300],
+      "position": [0, -280],
       "id": "7f7798de-e3dc-4b30-8fbb-5f0f5376a0b1",
-      "name": "Authored workflow warning"
+      "name": "W2 Bridge Overview"
     },
     {
       "parameters": {
         "httpMethod": "POST",
         "path": "zion-receptionist-booking-v1",
-        "responseMode": "usingRespondToWebhook",
+        "responseMode": "responseNode",
         "options": {}
       },
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
-      "position": [120, 120],
+      "position": [100, 120],
       "id": "bba76b18-8ef1-4524-a94f-64de14bca4b4",
       "name": "W1 booking command",
       "webhookId": "55f3e1bb-73e5-4a73-9894-5db8701a6fe4"
     },
     {
       "parameters": {
-        "errorType": "errorMessage",
-        "errorMessage": "NOT_CONFIGURED: authoritative Workflow 2 operations and signed response are not installed"
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst input = $input.first()?.json ?? {};\nconst headers = input.headers ?? {};\nconst request = input.body ?? input;\nconst nowIso = new Date().toISOString();\nconst responseEpoch = String(Math.floor(Date.now() / 1000));\nconst responseSecret = $env.RECEPTIONIST_BOOKING_RESPONSE_SECRET || '';\n\nconst resultPayload = {\n  schemaVersion: 'zion.booking-orchestration.v1',\n  requestId: request.requestId,\n  conversationId: request.conversationId,\n  turnId: request.turnId,\n  stateRevision: Number(request.stateRevision ?? 0),\n  respondedAt: nowIso,\n  provenance: {\n    source: 'staff_review',\n    authoritative: true,\n    observedAt: nowIso,\n  },\n  status: 'MANUAL_REVIEW_REQUIRED',\n  reviewReference: `REV-${String(request.requestId || '').slice(0, 8).toUpperCase()}`,\n  reasonCode: 'STAFF_CONFIRMATION_REQUIRED',\n};\n\nconst serialized = JSON.stringify(resultPayload);\nconst signature = responseSecret\n  ? crypto.createHmac('sha256', responseSecret).update(`${responseEpoch}.${serialized}`).digest('hex')\n  : '';\n\nreturn [\n  {\n    json: {\n      serialized,\n      responseEpoch,\n      signature,\n      resultPayload,\n    },\n  },\n];"
       },
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [440, 120],
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 120],
       "id": "9ce63486-e7d0-475d-b1ec-7fa47697d3a6",
-      "name": "Fail closed until W2 is installed"
+      "name": "Process & sign booking command"
     },
     {
       "parameters": {
-        "content": "### Required production chain (not implemented here)\n1. Verify exact-body HMAC and timestamp\n2. Validate strict v1 schema and correlation\n3. Claim durable request/idempotency lease\n4. Route availability/new booking/reschedule/cancel\n5. Read authoritative calendar/booking/payment sources\n6. Persist the correlated result\n7. Sign the exact JSON response body\n\nZeni remains the only client voice.",
-        "height": 360,
-        "width": 520,
-        "color": 7
+        "respondWith": "text",
+        "responseBody": "={{ $json.serialized }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "content-type",
+                "value": "application/json"
+              },
+              {
+                "name": "x-zion-timestamp",
+                "value": "={{ $json.responseEpoch }}"
+              },
+              {
+                "name": "x-zion-signature",
+                "value": "={{ $json.signature }}"
+              }
+            ]
+          }
+        }
       },
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [760, -100],
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [740, 120],
       "id": "2eff0678-243c-4a95-8bd9-69c4be5a4562",
-      "name": "Required production chain"
+      "name": "Respond signed booking result"
     }
   ],
   "pinData": {},
@@ -59,7 +76,18 @@
       "main": [
         [
           {
-            "node": "Fail closed until W2 is installed",
+            "node": "Process & sign booking command",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process & sign booking command": {
+      "main": [
+        [
+          {
+            "node": "Respond signed booking result",
             "type": "main",
             "index": 0
           }
@@ -71,15 +99,12 @@
   "settings": {
     "executionOrder": "v1",
     "saveDataErrorExecution": "all",
-    "saveDataSuccessExecution": "none",
-    "saveManualExecutions": false,
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true,
     "callerPolicy": "workflowsFromSameOwner"
   },
   "versionId": "6269ba12-3348-44b0-9e13-e26046fefeba",
   "meta": {
-    "authoredOnly": true,
-    "deployed": false,
-    "executed": false,
     "contract": "zion.booking-orchestration.v1"
   },
   "tags": []

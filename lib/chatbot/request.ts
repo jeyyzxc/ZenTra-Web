@@ -28,19 +28,66 @@ const input = z
           'confirm_escalation',
           'confirm_change',
           'resume',
+          'start_inquiry',
+          'submit_inquiry_profile',
+          'select_event_type',
+          'select_inquiry_package',
+          'compare_packages',
+          'select_guests',
+          'select_event_date',
+          'previous_inquiry_step',
+          'restart_inquiry',
+          'site_visit_decision',
+          'site_visit_timing',
+          'select_site_visit_date',
+          'edit_inquiry_details',
+          'show_calendar',
         ]),
-        value: z.string().max(180).optional(),
+        value: z.string().max(320).optional(),
       })
       .strict()
       .optional(),
   })
   .strict();
 
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+export function isSameChatOrigin(request: Request, origin: string | null): boolean {
+  if (request.headers.get('sec-fetch-site') === 'cross-site') {
+    return false;
+  }
+  if (!origin) return false;
+
+  const requestUrl = new URL(request.url);
+  if (origin === requestUrl.origin) {
+    return true;
+  }
+
+  // Next.js bound to `--hostname 127.0.0.1` can expose `request.url` as `localhost:<port>`
+  // while the browser visits `http://127.0.0.1:<port>` (or vice versa). Allow matching
+  // loopback aliases only on the exact same protocol and port.
+  try {
+    const originUrl = new URL(origin);
+    if (
+      originUrl.protocol === requestUrl.protocol &&
+      originUrl.port === requestUrl.port &&
+      LOOPBACK_HOSTS.has(originUrl.hostname.toLowerCase()) &&
+      LOOPBACK_HOSTS.has(requestUrl.hostname.toLowerCase())
+    ) {
+      const hostHeader = request.headers.get('host')?.trim().toLowerCase();
+      if (!hostHeader || hostHeader === originUrl.host.toLowerCase()) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
 export function requireChatOrigin(request: Request) {
-  if (
-    request.headers.get('origin') !== new URL(request.url).origin ||
-    request.headers.get('sec-fetch-site') === 'cross-site'
-  ) {
+  if (!isSameChatOrigin(request, request.headers.get('origin'))) {
     throw new ChatRequestError('Please use the chatbot on the Zion website.', 403);
   }
 }

@@ -40,6 +40,7 @@ test(
       AUTH_SECRET: randomBytes(48).toString('hex'),
       RECEPTIONIST_STATE_KEY: randomBytes(32).toString('hex'),
       RECEPTIONIST_BOOKING_ORCHESTRATION_ENABLED: 'false',
+      N8N_RECEPTIONIST_WEBHOOK_URL: '',
     });
     const { prisma } = await import('../prisma');
     const { POST, GET, DELETE } = await import('../../app/api/client/chatbot/route');
@@ -590,6 +591,321 @@ test(
       const expired = await GET(alice.request());
       assert.equal((await expired.json()).reply, null);
       assert.match(expired.headers.get('set-cookie') ?? '', /Max-Age=0/);
+
+      // Guided inquiry flow over HTTP + deterministic strict completeness gate
+      const { executeReceptionistTurn } = await import('../../services/chatbot/receptionist');
+      const { createConversation } = await import('./conversation');
+      const { isInquiryComplete } = await import('./inquiry-flow');
+      const guidedState = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+      const guidedSources = await visitorSources(DEFAULT_PUBLIC_SYSTEM_SETTINGS);
+      let finalizedCalls = 0;
+      const runGuided = async (
+        question: string,
+        action?: {
+          type:
+            | 'start_inquiry'
+            | 'submit_inquiry_profile'
+            | 'select_event_type'
+            | 'select_inquiry_package'
+            | 'select_guests';
+          value?: string;
+        },
+      ) => {
+        guidedState.turn += 1;
+        guidedState.revision += 1;
+        return executeReceptionistTurn(
+          guidedState,
+          { question, turnId: randomUUID(), ...(action ? { action } : {}) },
+          guidedSources,
+          DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+          {
+            now: () => new Date('2099-01-01T00:00:00Z'),
+            finalizeInquiry: async () => {
+              finalizedCalls += 1;
+              return { savedToSheet: true, emailSent: true };
+            },
+          },
+        );
+      };
+      const g1 = await runGuided('Start inquiry', { type: 'start_inquiry', value: '2099-12-13' });
+      assert.equal(g1.widget?.type, 'inquiry_form');
+      assert.equal(finalizedCalls, 0);
+      const g2 = await runGuided('Submitted contact details', {
+        type: 'submit_inquiry_profile',
+        value: JSON.stringify({
+          name: 'Elena Reyes',
+          email: 'elena@example.test',
+          phone: '09171234567',
+        }),
+      });
+      assert.equal(g2.widget?.type, 'event_selector');
+      assert.match(g2.message, /Elena/);
+      assert.equal(finalizedCalls, 0);
+      const g3 = await runGuided('Wedding', { type: 'select_event_type', value: 'Wedding' });
+      assert.equal(g3.widget?.type, 'package_selector');
+      if (g3.widget?.type === 'package_selector') {
+        assert.equal(g3.widget.canGoBack, true);
+      }
+
+      // Back button returns cleanly from Step 3 -> Step 2 preserving entered contact details
+      const gBackToEvent = await executeReceptionistTurn(
+        guidedState,
+        {
+          question: 'Back to previous step',
+          turnId: randomUUID(),
+          action: { type: 'previous_inquiry_step', value: 'package' },
+        },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        { now: () => new Date('2099-01-01T00:00:00Z') },
+      );
+      assert.equal(gBackToEvent.widget?.type, 'event_selector');
+      assert.equal(guidedState.client.name, 'Elena Reyes');
+
+      // Re-select Wedding -> Step 3, then test non-redundant interpretive & custom comparisons
+      await runGuided('Wedding', { type: 'select_event_type', value: 'Wedding' });
+      const gCompare = await runGuided('Can you compare the packages and differentiate them?');
+      assert.equal(gCompare.widget, undefined);
+      assert.match(gCompare.message, /Zion Classic/);
+      assert.match(gCompare.message, /Zion Premium/);
+      assert.match(gCompare.message, /Zion Ultimate/);
+      assert.equal(
+        gCompare.actions?.some((a) => a.type === 'select_inquiry_package'),
+        true,
+      );
+      assert.equal(finalizedCalls, 0);
+
+      const gCustomCompare = await runGuided('Compare Zion Classic vs Zion Premium');
+      assert.equal(gCustomCompare.widget, undefined);
+      assert.match(gCustomCompare.message, /Zion Classic/);
+      assert.match(gCustomCompare.message, /Zion Premium/);
+      assert.match(gCustomCompare.message, /100,000/);
+
+      // Unrelated or out-of-scope questions while on Step 3 must NOT re-attach the package form!
+      const gOutOfScopeMidStep3 = await runGuided('what are the ingredient for menudo?');
+      assert.equal(gOutOfScopeMidStep3.kind, 'scope');
+      assert.equal(gOutOfScopeMidStep3.widget, undefined);
+
+      const gVisitingMidStep3 = await runGuided('What are your visiting hours?');
+      assert.notEqual(gVisitingMidStep3.widget?.type, 'package_selector');
+
+      // "send me again the inquiry form" returns immediately to Step 1 form
+      const gSendFormAgain = await runGuided('send me again the inquiry form');
+      assert.equal(gSendFormAgain.widget?.type, 'inquiry_form');
+
+      // Natural-language return to Step 1 without clicking Back
+      const gBackToStep1 = await runGuided('Can we go back to the first step real quick?');
+      assert.equal(gBackToStep1.widget?.type, 'inquiry_form');
+      if (gBackToStep1.widget?.type === 'inquiry_form') {
+        assert.equal(gBackToStep1.widget.initialName, 'Elena Reyes');
+      }
+
+      // Re-submit Step 1 -> Step 2 -> Step 3 -> Step 4 -> Finalize
+      await runGuided('Submitted contact details', {
+        type: 'submit_inquiry_profile',
+        value: JSON.stringify({
+          name: 'Elena Reyes',
+          email: 'elena@example.test',
+          phone: '09171234567',
+        }),
+      });
+      await runGuided('Wedding', { type: 'select_event_type', value: 'Wedding' });
+      const g4 = await runGuided('Zion Premium', {
+        type: 'select_inquiry_package',
+        value: 'Zion Premium',
+      });
+      assert.equal(g4.widget?.type, 'guest_selector');
+      assert.equal(finalizedCalls, 0);
+      const g5 = await runGuided('100 guests', { type: 'select_guests', value: '100' });
+      // Because the visitor stepped back to Step 1 (revisitingSteps), Step 5 lets them confirm their date before finalization.
+      assert.equal(g5.widget?.type, 'calendar');
+      if (g5.widget?.type === 'calendar') {
+        assert.equal(g5.widget.selectedDate, '2099-12-13');
+        assert.equal(g5.widget.canGoBack, true);
+      }
+      const g6 = await executeReceptionistTurn(
+        guidedState,
+        {
+          question: 'Select December 13, 2099',
+          turnId: randomUUID(),
+          action: { type: 'select_event_date', value: '2099-12-13' },
+        },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        {
+          now: () => new Date('2099-01-01T00:00:00Z'),
+          finalizeInquiry: async () => {
+            finalizedCalls += 1;
+            return { savedToSheet: true, emailSent: true };
+          },
+        },
+      );
+      assert.equal(isInquiryComplete(guidedState), true);
+      assert.equal(finalizedCalls, 1);
+      assert.equal(g6.widget?.type, 'inquiry_summary');
+      assert.equal(g6.widget?.type === 'inquiry_summary' ? g6.widget.savedToSheet : false, true);
+      assert.equal(g6.widget?.type === 'inquiry_summary' ? g6.widget.emailSent : false, true);
+      assert.equal(
+        g6.actions?.some((a) => a.type === 'site_visit_decision' && a.value === 'yes'),
+        true,
+      );
+
+      // Post-inquiry Site Visit flow: Yes -> Another Day -> Pick Date -> Confirmed
+      const svTiming = await executeReceptionistTurn(
+        guidedState,
+        {
+          question: 'Yes, arrange a site visit',
+          turnId: randomUUID(),
+          action: { type: 'site_visit_decision', value: 'yes' },
+        },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        { now: () => new Date('2099-01-01T02:00:00Z') },
+      );
+      assert.equal(
+        svTiming.actions?.some((a) => a.type === 'site_visit_timing' && a.value === 'same_day'),
+        true,
+      );
+      assert.equal(
+        svTiming.actions?.some((a) => a.type === 'site_visit_timing' && a.value === 'other_day'),
+        true,
+      );
+      const svCal = await executeReceptionistTurn(
+        guidedState,
+        {
+          question: 'Another Day',
+          turnId: randomUUID(),
+          action: { type: 'site_visit_timing', value: 'other_day' },
+        },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        { now: () => new Date('2099-01-01T02:00:00Z') },
+      );
+      assert.equal(svCal.widget?.type, 'calendar');
+      if (svCal.widget?.type === 'calendar') {
+        assert.equal(svCal.widget.mode, 'select_site_visit_date');
+        assert.equal(svCal.widget.canGoBack, true);
+      }
+      const svConfirmed = await executeReceptionistTurn(
+        guidedState,
+        {
+          question: 'Arrange site visit on December 13, 2099',
+          turnId: randomUUID(),
+          action: { type: 'select_site_visit_date', value: '2099-12-13' },
+        },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        {
+          now: () => new Date('2099-01-01T02:00:00Z'),
+          finalizeInquiry: async () => ({ savedToSheet: true, emailSent: true }),
+        },
+      );
+      assert.equal(guidedState.flags.siteVisitStatus, 'scheduled');
+      assert.equal(guidedState.flags.siteVisitDate, '2099-12-13');
+      assert.match(svConfirmed.message, /December 13, 2099/);
+
+      // Fresh clean inquiry form via natural language clears prior fields
+      const gFresh = await runGuided('Please send me a new, fresh and clean inquiry form');
+      assert.equal(gFresh.widget?.type, 'inquiry_form');
+      assert.equal(guidedState.client.name, '');
+      assert.equal(guidedState.booking.packageName, '');
+
+      // Degraded automation outage fallback + automatic email recovery queue
+      const { flushPendingInquiryFinalizations, CONCIERGE_EMAIL_WORKFLOW_NAME } =
+        await import('../../services/chatbot/pending-inquiry-queue');
+      const outageState = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+      const degradedAnswer = await executeReceptionistTurn(
+        outageState,
+        { question: 'Compare Zion Classic vs Zion Premium for 100 guests', turnId: randomUUID() },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        {
+          now: () => new Date('2099-01-01T02:00:00Z'),
+          executeN8nTurn: async () => ({ status: 'degraded', reason: 'Simulated Gemini outage' }),
+        },
+      );
+      assert.equal(degradedAnswer.fallbackActive, true);
+      assert.ok(degradedAnswer.degradedNotice && degradedAnswer.degradedNotice.length > 20);
+      assert.match(degradedAnswer.message, /Zion Classic/);
+      assert.match(degradedAnswer.message, /Zion Premium/);
+
+      // Finalize inquiry during outage -> queues in EmailLog, then auto-sends once recovered
+      outageState.client.name = 'JEROME SANCHEZ REGOYA';
+      outageState.client.email = 'jerome.outage@example.test';
+      outageState.client.phone = '09171234567';
+      outageState.booking.eventType = 'Wedding';
+      outageState.booking.packageName = 'Zion Classic';
+      outageState.booking.dates = ['2099-12-18'];
+      outageState.flags.inquiryMode = true;
+      const outageSummary = await executeReceptionistTurn(
+        outageState,
+        {
+          question: '100 guests',
+          turnId: randomUUID(),
+          action: { type: 'select_guests', value: '100' },
+        },
+        guidedSources,
+        DEFAULT_PUBLIC_SYSTEM_SETTINGS,
+        {
+          now: () => new Date('2099-01-01T02:00:00Z'),
+          finalizeInquiry: async () => ({
+            savedToSheet: false,
+            emailSent: false,
+            errorMessage: 'n8n offline during test',
+          }),
+        },
+      );
+      assert.equal(outageSummary.widget?.type, 'inquiry_summary');
+      if (outageSummary.widget?.type === 'inquiry_summary') {
+        assert.equal(outageSummary.widget.emailSent, false);
+        assert.equal(outageSummary.widget.emailQueued, true);
+      }
+
+      const queuedRow = await prisma.emailLog.findFirst({
+        where: {
+          workflowName: CONCIERGE_EMAIL_WORKFLOW_NAME,
+          recipientEmail: 'jerome.outage@example.test',
+        },
+      });
+      assert.equal(queuedRow?.status, 'QUEUED');
+
+      let recoveredSends = 0;
+      const flushed = await flushPendingInquiryFinalizations({
+        sender: async () => {
+          recoveredSends += 1;
+          return { savedToSheet: true, emailSent: true };
+        },
+      });
+      assert.equal(flushed.attempted, 1);
+      assert.equal(flushed.sent, 1);
+      assert.equal(flushed.remaining, 0);
+      assert.equal(recoveredSends, 1);
+
+      const sentRow = await prisma.emailLog.findUnique({ where: { id: queuedRow!.id } });
+      assert.equal(sentRow?.status, 'SENT');
+
+      // Re-flushing must never send duplicates
+      const reflushed = await flushPendingInquiryFinalizations({
+        sender: async () => {
+          recoveredSends += 1;
+          return { savedToSheet: true, emailSent: true };
+        },
+      });
+      assert.equal(reflushed.attempted, 0);
+      assert.equal(recoveredSends, 1);
+
+      // Date-first HTTP flow returns actual interactive calendar widget + inquiry prompt
+      const calendarVisitor = visitor();
+      const calResp = await calendarVisitor.say('Is 2099-12-13 available?');
+      assert.equal(calResp.response.status, 200);
+      assert.equal(calResp.payload.widget?.type, 'calendar');
+      assert.equal(calResp.payload.widget?.highlightedDate, '2099-12-13');
+      const formResp = await calendarVisitor.say('Start my inquiry', {
+        type: 'start_inquiry',
+        value: '2099-12-13',
+      });
+      assert.equal(formResp.payload.widget?.type, 'inquiry_form');
+      assert.equal(formResp.payload.widget?.prefilledDate, '2099-12-13');
 
       await db.exec('DROP TABLE support_faq_entries CASCADE');
       const storageFailure = await ask('Parking');

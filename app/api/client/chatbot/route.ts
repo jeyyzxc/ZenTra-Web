@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {
   ChatRequestError,
   createChatBudget,
+  isSameChatOrigin,
   readChatRequest,
   requireChatOrigin,
 } from '@/lib/chatbot/request';
@@ -24,6 +25,7 @@ import {
   type ConversationSession,
 } from '@/services/chatbot/state-store';
 import { executeReceptionistTurn } from '@/services/chatbot/receptionist';
+import { triggerPendingInquiryFlushIfDue } from '@/services/chatbot/pending-inquiry-queue';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -81,6 +83,7 @@ export async function POST(request: Request) {
   try {
     const input = await readChatRequest(request);
     consumeBudget();
+    triggerPendingInquiryFlushIfDue();
     const settings = await getPublicSystemSettings();
     if (settings.client.maintenanceMode)
       return Response.json({ error: settings.client.disabledMessage }, { status: 503, headers });
@@ -120,11 +123,11 @@ export async function GET(request: Request) {
   try {
     if (
       request.headers.get('sec-fetch-site') === 'cross-site' ||
-      (request.headers.has('origin') &&
-        request.headers.get('origin') !== new URL(request.url).origin)
+      (request.headers.has('origin') && !isSameChatOrigin(request, request.headers.get('origin')))
     )
       throw new ChatRequestError('Please use Zeni on the Zion website.', 403);
     const saved = await findConversation(request);
+    triggerPendingInquiryFlushIfDue();
     if (!saved)
       return Response.json(
         { reply: null },

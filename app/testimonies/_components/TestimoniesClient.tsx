@@ -502,7 +502,7 @@ export default function TestimoniesClient({
     ) {
       return;
     }
-    const interval = window.setInterval(() => stepEntries(1), 5000);
+    const interval = window.setInterval(() => stepEntries(1), 4000);
     return () => window.clearInterval(interval);
   }, [isGridPaused, isFormOpen, stepEntries, testimonies.length]);
 

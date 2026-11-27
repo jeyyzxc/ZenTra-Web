@@ -18,9 +18,55 @@ import styles from './Chatbot.module.css';
 
 type Exchange = { id: string; question: string; reply: ChatReply };
 
-const initialSuggestions = ['About Us', 'Packages', 'Facilities', 'Visiting Hours', 'FAQ'];
+const SESSION_HISTORY_KEY = 'zion:concierge-history:v2';
+
+function readStoredHistory(): { history: Exchange[]; context: ConversationSummary | null } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_HISTORY_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      history?: Exchange[];
+      context?: ConversationSummary | null;
+    };
+    if (!Array.isArray(parsed.history)) return null;
+    if (parsed.context?.expiresAt && new Date(parsed.context.expiresAt).getTime() <= Date.now()) {
+      window.sessionStorage.removeItem(SESSION_HISTORY_KEY);
+      return null;
+    }
+    return { history: parsed.history.slice(-20), context: parsed.context ?? null };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredHistory(history: Exchange[], context: ConversationSummary | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (!history.length && !context) {
+      window.sessionStorage.removeItem(SESSION_HISTORY_KEY);
+      return;
+    }
+    window.sessionStorage.setItem(
+      SESSION_HISTORY_KEY,
+      JSON.stringify({ history: history.slice(-20), context }),
+    );
+  } catch {
+    // Ignore storage quota or private-mode errors cleanly.
+  }
+}
+
+const initialSuggestions = [
+  'Start Inquiry',
+  'Event Calendar',
+  'Packages',
+  'Facilities',
+  'Visiting Hours',
+];
 
 const suggestionQueries: Record<string, string> = {
+  'Start Inquiry': 'I want to inquire about an event',
+  'Event Calendar': 'Show me the event calendar',
   'About Us': 'Tell me about Zion Events Place',
   Packages: 'Wedding packages',
   Facilities: 'What facilities and spaces do you have?',
@@ -54,6 +100,9 @@ const suggestionQueries: Record<string, string> = {
   'Food & Catering': 'Tell me about your packages and catering inclusions',
   'Location & Map': 'Where are you located?',
   Policies: 'What are your venue policies?',
+  'My Inquiry Summary': "Let's go back to my inquiries",
+  'Monthly Calendar': 'Show me the calendar status for this month',
+  'Client Testimonials': 'Tell me about your client testimonials and ratings',
 };
 
 const suggestionLabels: Record<string, string> = {
@@ -151,17 +200,39 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
     ],
   },
   {
-    trigger: /\b(about|story|history|founders|why\s*choose|advantages)\b/i,
-    suggestions: ['Facilities', 'Packages', 'Location & Map', 'Visiting Hours', 'FAQ'],
+    trigger:
+      /\b(about|story|history|founders|why\s*choose|advantages|testimoni\w*|reviews?|ratings?)\b/i,
+    suggestions: ['Client Testimonials', 'Facilities', 'Packages', 'Visiting Hours', 'FAQ'],
   },
   {
-    trigger: /\b(package\w*|inclusion\w*|classic|premium|ultimate)\b/i,
+    trigger:
+      /\b(hesitant|undecided|not\s*sure|doubt\w*|expensive|budget|compare|think\s*about|worry|legit|trust)\b/i,
+    suggestions: [
+      'Client Testimonials',
+      'Rain Backup Venue',
+      'Customize Package',
+      'Arrange Site Visit',
+      'Payment Schedule',
+    ],
+  },
+  {
+    trigger: /\b(ticket|ZION-TKT|inquir\w*\s+summary|calendar\s+status|vacant\s+dates|ocular)\b/i,
+    suggestions: [
+      'My Inquiry Summary',
+      'Monthly Calendar',
+      'Arrange Site Visit',
+      'Package Prices',
+      'Contact Team',
+    ],
+  },
+  {
+    trigger: /\b(package\w*|inclusion\w*|classic|premium|ultimate|signature|grand)\b/i,
     suggestions: [
       'Package Prices',
       'Customize Package',
-      'Modes of Payment',
-      'Venue Capacity',
+      'Monthly Calendar',
       'Arrange Site Visit',
+      'My Inquiry Summary',
     ],
   },
 ];
@@ -371,6 +442,7 @@ export default function Chatbot() {
   }, [history, pendingQuestion, open, restoring]);
 
   async function restoreConversation(showMessage = false) {
+    const stored = readStoredHistory();
     const response = await fetch('/api/client/chatbot', { cache: 'no-store' });
     const payload = (await response.json()) as {
       reply?: ChatReply;
@@ -386,10 +458,25 @@ export default function Chatbot() {
         payload.error ||
           'Your saved details could not be restored. Please retry or contact the team.',
       );
-    setContext(payload.reply?.context ?? null);
+    if (!payload.reply) {
+      writeStoredHistory([], null);
+      setHistory([]);
+      setContext(null);
+      setRecovery(null);
+      restored.current = true;
+      return;
+    }
+    const nextContext = payload.reply.context ?? null;
+    setContext(nextContext);
     setRecovery(payload.retry ?? null);
-    if (showMessage && payload.reply)
-      setHistory([{ id: crypto.randomUUID(), question: '', reply: payload.reply }]);
+    if (stored?.history.length) {
+      setHistory(stored.history);
+      writeStoredHistory(stored.history, nextContext);
+    } else if (showMessage && payload.reply) {
+      const initial = [{ id: crypto.randomUUID(), question: '', reply: payload.reply }];
+      setHistory(initial);
+      writeStoredHistory(initial, nextContext);
+    }
     restored.current = true;
   }
 
@@ -420,7 +507,9 @@ export default function Chatbot() {
     }
     const controller = new AbortController();
     activeRequest.current = controller;
-    setQuestion(submitted);
+    setEmojiOpen(false);
+    // Clear the composer immediately on Send / Enter so the text never stays stuck while Zeni replies.
+    setQuestion('');
     setPendingQuestion(submitted);
     setError('');
     // Retrying a failed action from the retained composer must preserve its command.
@@ -448,7 +537,7 @@ export default function Chatbot() {
         action: commandAction,
       };
     if (selectedAction) input.current?.focus({ preventScroll: true });
-    const timeout = window.setTimeout(() => controller.abort('timeout'), 25000);
+    const timeout = window.setTimeout(() => controller.abort('timeout'), 50000);
     try {
       const response = await fetch('/api/client/chatbot', {
         method: 'POST',
@@ -478,16 +567,22 @@ export default function Chatbot() {
       ) {
         throw new Error('The assistant returned an incomplete answer. Please try again.');
       }
-      setHistory((previous) => [
-        ...previous.slice(-19),
-        { id: crypto.randomUUID(), question: submitted, reply },
-      ]);
+      setHistory((previous) => {
+        const nextHistory = [
+          ...previous.slice(-19),
+          { id: crypto.randomUUID(), question: submitted, reply },
+        ];
+        writeStoredHistory(nextHistory, reply.context ?? null);
+        return nextHistory;
+      });
       setContext(reply.context ?? null);
       retryTurn.current = null;
       setRecovery(null);
-      setQuestion('');
     } catch (failure) {
       if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
+        if (!selectedAction) {
+          setQuestion(submitted);
+        }
         setError(
           controller.signal.reason === 'timeout'
             ? 'The assistant took too long to respond. Your question is saved below; try sending it again or contact the team.'
@@ -521,6 +616,7 @@ export default function Chatbot() {
             ? payload.error
             : 'Your saved details could not be cleared. Please retry.',
         );
+      writeStoredHistory([], null);
       setHistory([]);
       setQuestion('');
       setError('');
@@ -547,14 +643,22 @@ export default function Chatbot() {
 
   useEffect(() => {
     const handleOpenRequest = (event: Event) => {
-      const detail = (event as CustomEvent<OpenChatbotDetail>).detail ?? { reset: true };
-      const shouldReset = detail.reset !== false;
+      const detail = (event as CustomEvent<OpenChatbotDetail>).detail ?? { reset: false };
+      const shouldReset = detail.reset === true;
       const prompt = detail.prompt?.trim() || '';
 
       setOpen(true);
 
       if (!shouldReset) {
-        if (prompt) {
+        if (!restored.current) {
+          queuedPrompt.current = prompt || null;
+          setRestoring(true);
+          void restoreConversation(true)
+            .catch(() => {
+              restored.current = true;
+            })
+            .finally(() => setRestoring(false));
+        } else if (prompt) {
           void sendQuestionRef.current?.(prompt);
         }
         return;
@@ -565,6 +669,7 @@ export default function Chatbot() {
       setPendingQuestion('');
       setRestoring(false);
       setResetting(true);
+      writeStoredHistory([], null);
       setHistory([]);
       setQuestion('');
       setError('');
@@ -621,7 +726,7 @@ export default function Chatbot() {
               <h2 ref={title} id="zion-chatbot-title" tabIndex={-1}>
                 {chatbotReceptionist.name}
               </h2>
-              <p id="zion-chatbot-description">Virtual Receptionist</p>
+              <p id="zion-chatbot-description">Virtual Concierge</p>
             </div>
           </div>
           <div className={styles.headerActions}>
@@ -648,7 +753,7 @@ export default function Chatbot() {
             <ChatMessageFrame participant="receptionist">
               <div className={styles.incomingBubble}>
                 <p className={styles.welcome}>Welcome to Zion Events Place.</p>
-                <p>I’m Zeni, your virtual receptionist. How may I assist you today?</p>
+                <p>I’m Zeni, your virtual concierge. How may I assist you today?</p>
               </div>
             </ChatMessageFrame>
           )}

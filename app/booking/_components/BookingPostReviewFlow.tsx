@@ -1,8 +1,10 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import Image from 'next/image';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   Award,
@@ -12,19 +14,31 @@ import {
   Calendar,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   Crown,
   Lock,
+  MapPin,
+  Maximize2,
+  Palette,
   ShieldCheck,
   Sparkles,
   Upload,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-import { formatPhp, type RecommendedPackage } from './packageRecommendations';
+import {
+  formatPhp,
+  VENUE_ONLY_CART_ELECTRICITY_FEE,
+  type RecommendedPackage,
+} from './packageRecommendations';
+
+import { useReducedMotion } from '@/components/shared/useReducedMotion';
 
 export interface DownpaymentDetails {
   method: string;
@@ -112,6 +126,7 @@ const PAYMENT_CHANNELS: readonly PaymentChannel[] = [
 
 interface PackageSuggestionsViewProps {
   eventType: string;
+  eventTheme: string;
   guestCount: number;
   eventDateLabel: string;
   budgetRange: string;
@@ -124,6 +139,7 @@ interface PackageSuggestionsViewProps {
 
 export function PackageSuggestionsView({
   eventType,
+  eventTheme,
   guestCount,
   eventDateLabel,
   budgetRange,
@@ -133,8 +149,72 @@ export function PackageSuggestionsView({
   onBackToReview,
   onProceedToDownpayment,
 }: PackageSuggestionsViewProps) {
+  const prefersReducedMotion = useReducedMotion();
+  const [expandedPackageId, setExpandedPackageId] = useState<string | null>(null);
+  const [expandOrigin, setExpandOrigin] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   const selectedRec =
     recommendations.find((item) => item.pkg.id === selectedPackageId) ?? recommendations[0] ?? null;
+  const expandedRec =
+    expandedPackageId !== null
+      ? (recommendations.find((item) => item.pkg.id === expandedPackageId) ?? null)
+      : null;
+
+  const openExpandedPackage = (packageId: string, triggerElement: HTMLButtonElement) => {
+    lastTriggerRef.current = triggerElement;
+    const cardElement = triggerElement.closest('article') ?? triggerElement;
+    const rect = cardElement.getBoundingClientRect();
+    const viewportCenterX = window.innerWidth / 2;
+    const viewportCenterY = window.innerHeight / 2;
+    const rawX = rect.left + rect.width / 2 - viewportCenterX;
+    const rawY = rect.top + rect.height / 2 - viewportCenterY;
+    // Clamp travel vector so the card smoothly glides into center without overshooting
+    const clampedX = Math.max(-240, Math.min(240, rawX * 0.55));
+    const clampedY = Math.max(-180, Math.min(180, rawY * 0.55));
+    setExpandOrigin({ x: clampedX, y: clampedY });
+    setExpandedPackageId(packageId);
+  };
+
+  const closeExpandedPackage = () => {
+    setExpandedPackageId(null);
+    window.requestAnimationFrame(() => {
+      lastTriggerRef.current?.focus();
+    });
+  };
+
+  useEffect(() => {
+    if (!expandedRec) return;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      closeButtonRef.current?.focus();
+    }, 60);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setExpandedPackageId(null);
+        window.requestAnimationFrame(() => {
+          lastTriggerRef.current?.focus();
+        });
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [expandedRec]);
+
+  const isExpandedOpen = Boolean(expandedRec);
 
   return (
     <section
@@ -168,8 +248,20 @@ export function PackageSuggestionsView({
         </div>
 
         {/* Structured Event Brief Strip */}
-        <div className="grid grid-cols-1 gap-2 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/45 p-3 sm:grid-cols-3 sm:divide-x sm:divide-[var(--palette-gold)]/20 sm:gap-0">
-          <div className="flex items-center gap-2.5 sm:px-3">
+        <div className="grid grid-cols-1 gap-2 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/45 p-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0 lg:divide-x lg:divide-[var(--palette-gold)]/20">
+          <div className="flex items-center gap-2.5 lg:px-3">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-white)] text-[var(--palette-gold-ink)] shadow-2xs">
+              <Palette className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-sans text-xs text-ink/60">Selected Theme</p>
+              <p className="font-sans text-xs font-semibold text-ink sm:text-sm">
+                {eventTheme || 'Curated'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 lg:px-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-white)] text-[var(--palette-gold-ink)] shadow-2xs">
               <Users className="h-4 w-4" aria-hidden="true" />
             </span>
@@ -181,7 +273,7 @@ export function PackageSuggestionsView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:px-4">
+          <div className="flex items-center gap-2.5 lg:px-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-white)] text-[var(--palette-gold-ink)] shadow-2xs">
               <Calendar className="h-4 w-4" aria-hidden="true" />
             </span>
@@ -193,7 +285,7 @@ export function PackageSuggestionsView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 sm:px-4">
+          <div className="flex items-center gap-2.5 lg:px-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-white)] text-[var(--palette-gold-ink)] shadow-2xs">
               <Wallet className="h-4 w-4" aria-hidden="true" />
             </span>
@@ -205,11 +297,16 @@ export function PackageSuggestionsView({
         </div>
       </div>
 
-      {/* Full-Width Compact Ranked Package Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {/* Restored Compact Ranked Package Cards Grid (softly blurs when a package is expanded) */}
+      <div
+        className={`grid grid-cols-1 gap-4 transition-all duration-300 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${
+          isExpandedOpen ? 'pointer-events-none scale-[0.985] opacity-55 blur-[2px]' : ''
+        }`}
+        aria-hidden={isExpandedOpen || undefined}
+      >
         {recommendations.map((rec, index) => {
           const isSelected = selectedRec?.pkg.id === rec.pkg.id;
-          const isTopPick = index === 0;
+          const isTopPick = index === 0 && !rec.scheduleWarning;
 
           return (
             <article
@@ -321,13 +418,26 @@ export function PackageSuggestionsView({
                   </ul>
                 </div>
 
-                {/* Compact Select Action */}
-                <div className="mt-3.5 pt-1">
+                {/* Compact Expand + Select Actions */}
+                <div className="mt-3.5 space-y-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={(event) => openExpandedPackage(rec.pkg.id, event.currentTarget)}
+                    aria-haspopup="dialog"
+                    className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)] px-3.5 py-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink/85 transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] hover:text-ink"
+                  >
+                    <Maximize2
+                      className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>Expand Details</span>
+                  </button>
+
                   <button
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onSelectPackage(rec.pkg.id)}
-                    className={`flex min-h-10 w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] transition-all ${
+                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] transition-all ${
                       isSelected
                         ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink shadow-xs'
                         : isTopPick
@@ -353,6 +463,351 @@ export function PackageSuggestionsView({
           );
         })}
       </div>
+
+      {/* Centered Expandable Package Details Modal with Blurred Background */}
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <AnimatePresence>
+              {expandedRec ? (
+                <motion.div
+                  key="package-expand-backdrop"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="expanded-package-title"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: 'easeOut' }}
+                  onPointerDown={(event) => {
+                    if (event.target === event.currentTarget) {
+                      closeExpandedPackage();
+                    }
+                  }}
+                  className="fixed inset-0 z-[180] flex items-center justify-center overscroll-contain bg-[var(--palette-ink)]/55 px-3 py-5 backdrop-blur-md sm:px-6 sm:py-8"
+                >
+                  <motion.div
+                    key={expandedRec.pkg.id}
+                    initial={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0.2,
+                            x: expandOrigin.x,
+                            y: expandOrigin.y,
+                            scale: 0.78,
+                          }
+                    }
+                    animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+                    exit={
+                      prefersReducedMotion
+                        ? { opacity: 0 }
+                        : {
+                            opacity: 0,
+                            x: expandOrigin.x * 0.6,
+                            y: expandOrigin.y * 0.6,
+                            scale: 0.84,
+                          }
+                    }
+                    transition={
+                      prefersReducedMotion
+                        ? { duration: 0.01 }
+                        : { duration: 0.36, ease: [0.22, 1, 0.36, 1] }
+                    }
+                    className="events-scrollbar relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-[2rem] border border-[var(--palette-gold)]/35 bg-[var(--palette-paper)] shadow-[0_32px_90px_-24px_color-mix(in_srgb,var(--palette-ink)_52%,transparent)]"
+                  >
+                    {/* Top Gold Accent Bar */}
+                    <div
+                      aria-hidden="true"
+                      className="h-1.5 w-full shrink-0 bg-gradient-to-r from-[var(--palette-gold)] via-[var(--palette-booklet-cover)] to-[var(--palette-gold)]"
+                    />
+
+                    {/* Scrollable Modal Body */}
+                    <div className="events-scrollbar flex-1 overflow-y-auto overscroll-contain">
+                      {/* Hero Banner */}
+                      <div className="relative h-48 w-full overflow-hidden bg-[var(--palette-cream)] sm:h-56">
+                        <Image
+                          src={expandedRec.pkg.imageSrc}
+                          alt={expandedRec.pkg.imageAlt}
+                          fill
+                          sizes="(max-width: 896px) 100vw, 896px"
+                          className="object-cover"
+                        />
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/75 via-ink/25 to-ink/10"
+                        />
+
+                        {/* Top-Left Badges */}
+                        <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
+                          {expandedRec.badge === 'Best Match' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-sm">
+                              <Crown className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
+                              Best Match
+                            </span>
+                          ) : expandedRec.badge === 'Best Value' ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-white)] shadow-sm">
+                              <BadgeCheck
+                                className="h-3.5 w-3.5"
+                                strokeWidth={2.4}
+                                aria-hidden="true"
+                              />
+                              Best Value
+                            </span>
+                          ) : null}
+                          <span className="rounded-full border border-[var(--palette-white)]/40 bg-[var(--palette-paper)]/92 px-3 py-1 font-sans text-xs font-bold text-ink shadow-xs backdrop-blur-xs">
+                            {expandedRec.matchScore}% Match
+                          </span>
+                          {expandedRec.withinBudget ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success-soft)] px-2.5 py-1 font-sans text-xs font-semibold text-[var(--palette-success)]">
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              In Budget
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {/* Top-Right Close Button */}
+                        <button
+                          ref={closeButtonRef}
+                          type="button"
+                          onClick={closeExpandedPackage}
+                          aria-label={`Close ${expandedRec.pkg.name} details`}
+                          className="absolute top-4 right-4 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--palette-white)]/45 bg-[var(--palette-paper)]/92 text-ink shadow-md backdrop-blur-xs transition-all hover:bg-[var(--palette-booklet-cover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-booklet-cover)]"
+                        >
+                          <X className="h-5 w-5" aria-hidden="true" />
+                        </button>
+
+                        {/* Bottom Hero Title */}
+                        <div className="absolute right-5 bottom-4 left-5">
+                          <p className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-booklet-cover)]">
+                            {expandedRec.pkg.subtitle}
+                          </p>
+                          <h3
+                            id="expanded-package-title"
+                            className="mt-1 font-serif text-2xl font-semibold text-[var(--palette-white)] sm:text-3xl"
+                          >
+                            {expandedRec.pkg.name}
+                          </h3>
+                        </div>
+                      </div>
+
+                      {/* Expanded Package Details Content */}
+                      <div className="space-y-6 p-5 sm:p-7">
+                        <div className="space-y-3">
+                          <p className="font-sans text-sm leading-relaxed text-ink/85">
+                            {expandedRec.pkg.tagline}
+                          </p>
+
+                          {expandedRec.scheduleWarning ? (
+                            <div
+                              role="status"
+                              className="flex items-start gap-2.5 rounded-2xl border border-[var(--palette-warning)]/40 bg-[var(--palette-warning-soft)] px-4 py-3 font-sans text-xs text-ink sm:text-sm"
+                            >
+                              <AlertTriangle
+                                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--palette-warning)]"
+                                aria-hidden="true"
+                              />
+                              <span>{expandedRec.scheduleWarning}</span>
+                            </div>
+                          ) : expandedRec.matchReasons.length > 0 ? (
+                            <div className="flex flex-wrap gap-2">
+                              {expandedRec.matchReasons.map((reason) => (
+                                <span
+                                  key={reason}
+                                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-cream)]/65 px-3 py-1 font-sans text-xs font-semibold text-ink"
+                                >
+                                  <Check
+                                    className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]"
+                                    strokeWidth={2.6}
+                                    aria-hidden="true"
+                                  />
+                                  {reason}
+                                </span>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {/* Complete Pricing & Essential Terms Grid */}
+                        <div className="grid grid-cols-2 gap-3 rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/45 p-4 sm:grid-cols-4">
+                          <div>
+                            <p className="font-sans text-xs font-semibold text-ink/60">
+                              Estimated Total
+                            </p>
+                            <p className="mt-0.5 font-serif text-xl font-bold text-ink">
+                              {formatPhp(expandedRec.estimatedTotal)}
+                            </p>
+                            <p className="font-sans text-xs text-ink/70">
+                              {expandedRec.excessGuests > 0
+                                ? `${expandedRec.pkg.paxIncluded} + ${expandedRec.excessGuests} excess`
+                                : `Up to ${expandedRec.pkg.paxIncluded} pax`}
+                            </p>
+                          </div>
+
+                          <div className="border-l border-[var(--palette-gold)]/20 pl-3">
+                            <p className="font-sans text-xs font-semibold text-[var(--palette-gold-ink)]">
+                              {expandedRec.pkg.downpaymentPercent}% Downpayment
+                            </p>
+                            <p className="mt-0.5 font-serif text-xl font-bold text-[var(--palette-gold-ink)]">
+                              {formatPhp(expandedRec.downpaymentAmount)}
+                            </p>
+                            <p className="font-sans text-xs text-ink/70">Secures date</p>
+                          </div>
+
+                          <div className="sm:border-l sm:border-[var(--palette-gold)]/20 sm:pl-3">
+                            <p className="font-sans text-xs font-semibold text-ink/60">
+                              Excess Rate
+                            </p>
+                            <p className="mt-0.5 font-serif text-lg font-semibold text-ink">
+                              {formatPhp(expandedRec.pkg.excessPaxFee)}
+                            </p>
+                            <p className="font-sans text-xs text-ink/70">per additional pax</p>
+                          </div>
+
+                          <div className="border-l border-[var(--palette-gold)]/20 pl-3">
+                            <p className="font-sans text-xs font-semibold text-ink/60">
+                              Access Hours
+                            </p>
+                            <p className="mt-0.5 inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink sm:text-sm">
+                              <Clock
+                                className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {expandedRec.pkg.checkInTime} – {expandedRec.pkg.checkOutTime}
+                              </span>
+                            </p>
+                            {expandedRec.pkg.effectiveDate ? (
+                              <p className="mt-0.5 font-sans text-xs text-ink/65">
+                                Effective {expandedRec.pkg.effectiveDate}
+                              </p>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        {/* Venue Access Callout */}
+                        <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-4 py-3 font-sans text-xs leading-relaxed text-ink sm:text-sm">
+                          <MapPin
+                            className="mt-0.5 h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                            aria-hidden="true"
+                          />
+                          <div>
+                            <span className="font-bold text-[var(--palette-gold-ink)]">
+                              Venue Access:{' '}
+                            </span>
+                            <span>{expandedRec.pkg.venueAccessSummary}</span>
+                          </div>
+                        </div>
+
+                        {expandedRec.pkg.basePackageName ? (
+                          <p className="rounded-2xl border border-[var(--palette-booklet-cover)]/60 bg-[var(--palette-cream)]/60 px-4 py-2.5 font-sans text-xs font-medium text-ink sm:text-sm">
+                            Includes everything in{' '}
+                            <strong className="font-bold">{expandedRec.pkg.basePackageName}</strong>
+                            , plus the complete upgrades below:
+                          </p>
+                        ) : null}
+
+                        {/* Categorized Inclusions Grid */}
+                        <div>
+                          <h4 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                            Complete Package Inclusions
+                          </h4>
+                          <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                            {expandedRec.pkg.inclusionGroups.map((group) => (
+                              <div
+                                key={group.category}
+                                className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] p-4 shadow-2xs"
+                              >
+                                <p className="font-serif text-base font-semibold text-ink">
+                                  {group.category}
+                                </p>
+                                <ul className="mt-2.5 space-y-1.5 font-sans text-xs leading-relaxed text-ink/85">
+                                  {group.items.map((detailItem) => (
+                                    <li key={detailItem} className="flex items-start gap-2">
+                                      <Check
+                                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
+                                        strokeWidth={2.5}
+                                        aria-hidden="true"
+                                      />
+                                      <span>{detailItem}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Important Notes & Terms */}
+                        {expandedRec.pkg.policyNotes.length > 0 ? (
+                          <div className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/35 p-4">
+                            <h4 className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                              Important Notes &amp; Policies
+                            </h4>
+                            <ul className="mt-2 space-y-1 font-sans text-xs leading-relaxed text-ink/80">
+                              {expandedRec.pkg.policyNotes.map((note) => (
+                                <li key={note}>• {note}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {/* Sticky Modal Action Footer */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--palette-gold)]/20 bg-[var(--palette-paper)]/95 px-5 py-4 backdrop-blur-md sm:px-7">
+                      <div className="font-sans text-xs text-ink/75">
+                        <strong className="font-serif text-base font-semibold text-ink">
+                          {formatPhp(expandedRec.estimatedTotal)}
+                        </strong>{' '}
+                        total · Downpayment{' '}
+                        <strong className="font-semibold text-[var(--palette-gold-ink)]">
+                          {formatPhp(expandedRec.downpaymentAmount)}
+                        </strong>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={closeExpandedPackage}
+                          className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-5 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
+                        >
+                          Close
+                        </button>
+
+                        {selectedRec?.pkg.id === expandedRec.pkg.id ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExpandedPackageId(null);
+                              onProceedToDownpayment();
+                            }}
+                            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
+                          >
+                            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Proceed to Downpayment</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectPackage(expandedRec.pkg.id);
+                              closeExpandedPackage();
+                            }}
+                            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Select This Package</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body,
+          )
+        : null}
 
       {/* Compact Bottom Action Footer */}
       {selectedRec ? (
@@ -391,6 +846,8 @@ export function PackageSuggestionsView({
 
 interface DownpaymentViewProps {
   eventType: string;
+  eventTheme?: string;
+  isVenueOnly?: boolean;
   guestCount: number;
   eventDateLabel: string;
   selectedRecommendation: RecommendedPackage;
@@ -402,6 +859,8 @@ interface DownpaymentViewProps {
 
 export function DownpaymentView({
   eventType,
+  eventTheme,
+  isVenueOnly = false,
   guestCount,
   eventDateLabel,
   selectedRecommendation,
@@ -470,7 +929,9 @@ export function DownpaymentView({
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink">
               <Lock className="h-3 w-3" aria-hidden="true" />
-              Date Lock · {selectedRecommendation.pkg.downpaymentPercent}% Downpayment
+              {isVenueOnly
+                ? `Venue Only · Fixed ${selectedRecommendation.pkg.isPeakRate ? 'Peak' : 'Non-Peak'} Rate · ${selectedRecommendation.pkg.downpaymentPercent}% Downpayment`
+                : `Date Lock · ${selectedRecommendation.pkg.downpaymentPercent}% Downpayment`}
             </span>
             <h2
               id="downpayment-heading"
@@ -486,7 +947,7 @@ export function DownpaymentView({
             className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Change Package</span>
+            <span>{isVenueOnly ? 'Edit Details' : 'Change Package'}</span>
           </button>
         </div>
 
@@ -497,9 +958,13 @@ export function DownpaymentView({
               <Award className="h-4 w-4" aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <p className="font-sans text-xs text-ink/60">Selected Package</p>
+              <p className="font-sans text-xs text-ink/60">
+                {isVenueOnly ? 'Venue Reservation' : 'Selected Package'}
+              </p>
               <p className="truncate font-sans text-xs font-semibold text-ink sm:text-sm">
-                {selectedRecommendation.pkg.name}
+                {isVenueOnly
+                  ? `Venue Only (${selectedRecommendation.pkg.isPeakRate ? 'Peak ₱115k' : 'Non-Peak ₱99k'})`
+                  : selectedRecommendation.pkg.name}
               </p>
             </div>
           </div>
@@ -814,16 +1279,20 @@ export function DownpaymentView({
           </div>
 
           <h3 className="mt-3 font-serif text-xl font-medium text-ink">
-            {selectedRecommendation.pkg.name}
+            {isVenueOnly ? 'Venue Only — Selah Hall & Garden' : selectedRecommendation.pkg.name}
           </h3>
           <p className="mt-0.5 font-sans text-xs text-ink/70">
-            {eventType} · {guestCount} pax · {eventDateLabel}
+            {isVenueOnly
+              ? `${selectedRecommendation.pkg.isPeakRate ? 'Peak Season' : 'Non-Peak'} · ${guestCount} pax · ${eventDateLabel}`
+              : `${eventType}${eventTheme ? ` · ${eventTheme}` : ''} · ${guestCount} pax · ${eventDateLabel}`}
           </p>
 
           <dl className="mt-3.5 space-y-2 border-t border-[var(--palette-gold)]/20 pt-3 font-sans text-xs sm:text-sm">
             <div className="flex justify-between gap-2">
               <dt className="text-ink/70">
-                Package Base ({selectedRecommendation.pkg.paxIncluded} pax)
+                {isVenueOnly
+                  ? `Fixed Rate (up to ${selectedRecommendation.pkg.paxIncluded} pax)`
+                  : `Package Base (${selectedRecommendation.pkg.paxIncluded} pax)`}
               </dt>
               <dd className="font-semibold text-ink">
                 {formatPhp(selectedRecommendation.pkg.price)}
@@ -841,8 +1310,21 @@ export function DownpaymentView({
                 </dd>
               </div>
             ) : null}
+            {selectedRecommendation.venueCartCount > 0 ? (
+              <div className="flex justify-between gap-2">
+                <dt className="text-ink/70">
+                  Outside Cart Electricity ({selectedRecommendation.venueCartCount} ×{' '}
+                  {formatPhp(VENUE_ONLY_CART_ELECTRICITY_FEE)})
+                </dt>
+                <dd className="font-semibold text-ink">
+                  {formatPhp(selectedRecommendation.venueCartFee)}
+                </dd>
+              </div>
+            ) : null}
             <div className="flex justify-between gap-2 border-t border-[var(--palette-gold)]/15 pt-2">
-              <dt className="font-semibold text-ink">Estimated Total</dt>
+              <dt className="font-semibold text-ink">
+                {isVenueOnly ? 'Fixed Venue Total' : 'Estimated Total'}
+              </dt>
               <dd className="font-bold text-ink">
                 {formatPhp(selectedRecommendation.estimatedTotal)}
               </dd>
@@ -856,12 +1338,19 @@ export function DownpaymentView({
               </dd>
             </div>
             <div className="flex justify-between gap-2 text-xs text-ink/70">
-              <dt>Remaining Balance</dt>
+              <dt>{isVenueOnly ? 'Balance (Due 30 Days Prior)' : 'Remaining Balance'}</dt>
               <dd className="font-semibold text-ink">
                 {formatPhp(selectedRecommendation.remainingBalance)}
               </dd>
             </div>
           </dl>
+
+          {isVenueOnly ? (
+            <p className="mt-3 rounded-xl bg-[var(--palette-paper)] px-3 py-2 font-sans text-xs leading-relaxed text-ink/75">
+              Credit card payments accepted. Waived corkage for outside catering and lights &amp;
+              sounds.
+            </p>
+          ) : null}
         </aside>
       </div>
     </section>

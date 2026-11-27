@@ -7,6 +7,7 @@ import {
   type BookingField,
   type ReceptionistConversation,
 } from './conversation';
+import { buildOutOfScopeThreeStepReply } from './concierge-enhancements';
 import type { ChatReply, ChatSource, ReceptionistAction } from './types';
 
 export type ReceptionistCommand = {
@@ -429,19 +430,22 @@ function groundedAnswer(
   const paragraph =
     primary.id === 'visits'
       ? primary.text.replaceAll('\n', '; ')
-      : (primary.text.split('\n').find((line) => line.trim()) ?? '');
+      : primary.text
+          .split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean)
+          .join('\n');
   const excerpt =
-    primary.id === 'visits' || paragraph.length <= 420
-      ? paragraph
-      : paragraph.match(/^.{1,420}[.!?](?:\s|$)/)?.[0];
-  if (excerpt && excerpt.trim().length <= 300)
+    primary.id === 'visits' || paragraph.length <= 900 ? paragraph : paragraph.slice(0, 900).trim();
+  const firstSentence = primary.text.split('\n').find((line) => line.trim()) ?? '';
+  if (firstSentence && firstSentence.trim().length <= 300)
     state.statementsShared = [
       ...state.statementsShared.slice(-9),
-      { statement: excerpt.trim(), kbReference: sourceReference(primary) },
+      { statement: firstSentence.trim(), kbReference: sourceReference(primary) },
     ];
   let message = excerpt
-    ? `${excerpt.trim()} `
-    : `I found the published information about ${primary.title.toLowerCase()}; the full wording is linked below. `;
+    ? `${excerpt.trim()}\n\n`
+    : `I found the published information about ${primary.title.toLowerCase()}. `;
   const actions: ReceptionistAction[] = [];
   if (
     state.booking.intent &&
@@ -543,7 +547,7 @@ export function planReceptionistTurn(
   if (intent === 'identity')
     return reply(
       'greeting',
-      'I’m Zeni, Zion’s virtual receptionist. I can help with published information and prepare a request for the booking team; would you like help with your event?',
+      'I’m Zeni, Zion’s virtual concierge. I can help with published information and prepare a request for the booking team; would you like help with your event?',
     );
   if (intent === 'off_topic') {
     state.flags.offTopicCount += 1;
@@ -551,8 +555,8 @@ export function planReceptionistTurn(
     return reply(
       'scope',
       state.flags.offTopicCount >= 3
-        ? 'I will leave the conversation here for now, and you are welcome back whenever you need help with a Zion event.'
-        : 'That is outside what I can help with as Zion’s receptionist. Would you like information about the venue, packages or an event request?',
+        ? 'I will leave the conversation here for now, and you are warmly welcome back whenever you need help planning a celebration or reserving a site visit at Zion Events Place.'
+        : buildOutOfScopeThreeStepReply(text),
     );
   }
   if (type === 'decline' || no(text)) {
@@ -751,6 +755,17 @@ export function planReceptionistTurn(
     !directQuestion
   )
     return recommendPublishedOption(state, sources);
+  if (intent === 'greeting' && type !== 'resume') {
+    if (state.booking.status === 'collecting') state.awaiting = null;
+    const appreciation = /salamat|thank/i.test(text);
+    return reply(
+      'greeting',
+      appreciation ? chatbotReceptionist.appreciation : chatbotGreeting,
+      state.booking.intent && state.booking.status !== 'collecting'
+        ? [action('resume', 'Continue my request')]
+        : [],
+    );
+  }
   const filling =
     Boolean(previousAwaiting) &&
     !directQuestion &&
@@ -766,14 +781,6 @@ export function planReceptionistTurn(
       : state.booking.intent
         ? collectBookingDetails(state, sources)
         : reply('discovery', 'What type of event can I help you with?');
-  if (intent === 'greeting') {
-    const appreciation = /salamat|thank/i.test(text);
-    return reply(
-      'greeting',
-      appreciation ? chatbotReceptionist.appreciation : chatbotGreeting,
-      state.booking.intent ? [action('resume', 'Continue my request')] : [],
-    );
-  }
   if (intent === 'objection') {
     state.stage = 'S3';
     state.lastSoftCloseTurn = state.turn;
@@ -813,7 +820,7 @@ export function planReceptionistTurn(
   if (intent === 'comparison')
     return reply(
       'discovery',
-      'I can explain Zion’s published features and policies, but I will not make claims about another business. What matters most to you in choosing a venue?',
+      'Out of respect for every establishment, I never compare Zion Events Place to any other business. I would be delighted to share Zion’s own published venues, all-in packages, and event policies instead—what matters most to you for your celebration?',
     );
   if (intent === 'unclear' && text.split(/\s+/).length < 5) {
     state.stage = 'S1';

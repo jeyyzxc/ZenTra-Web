@@ -4,6 +4,11 @@ import { prisma } from '@/lib/prisma';
 import { ConversationError } from '@/lib/chatbot/session-security';
 import type { ReceptionistConversation } from '@/lib/chatbot/conversation';
 import type { PublicSystemSettings } from '@/lib/system-settings-types';
+import {
+  deliverOperationalWebhook,
+  operationalWebhooksEnabled,
+  queueOperationalWebhook,
+} from '@/services/orchestration/operational-webhook.service';
 
 /** A committed inquiry is staff intake, never a booking or a delivered email. */
 export async function submitReceptionistEscalation(
@@ -92,6 +97,27 @@ export async function submitReceptionistEscalation(
         },
       });
     });
+    try {
+      if (await operationalWebhooksEnabled()) {
+        const workflow = await queueOperationalWebhook({
+          event: 'inquiry.created',
+          relatedRecordId: id,
+          payload: {
+            inquiryId: id,
+            inquiryReference: reference,
+            clientName: state.client.name,
+            clientEmail: state.client.email,
+            clientPhone: state.client.phone || null,
+            eventInterest: state.booking.eventType || null,
+            packageInterest: state.booking.packageName || null,
+            sourcePage: 'zeni_receptionist',
+          },
+        });
+        void deliverOperationalWebhook(workflow.id).catch(() => undefined);
+      }
+    } catch {
+      // Do not fail a committed staff inquiry if optional webhook queueing is unavailable.
+    }
     return reference;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

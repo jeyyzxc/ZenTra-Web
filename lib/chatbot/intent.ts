@@ -73,26 +73,43 @@ export function receptionistIntent(message: string): ReceptionistIntent {
     !/\b(fee|policy|policies|terms|refund|deposit|cancel(?:lation)?)\b/i.test(message)
   )
     return 'new_booking';
+  const mentionsInternalZionPackage =
+    /\b(zion\s+(?:classic|premium|ultimate|essential|prestige|signature|grand)|intimate\s+wedding|starry\s+night|gender\s+reveal|christening\s+package|venue\s+only|packages?|tiers?)\b/i.test(
+      message,
+    );
   if (
-    /\b(recommend|suggest|best fit|which package)\b/i.test(message) &&
-    /\b(package|wedding|birthday|debut|event)\b/i.test(message)
+    /\b(recommend|suggest|best fit|which package|which one is (?:the )?best)\b/i.test(message) &&
+    (mentionsInternalZionPackage || /\b(wedding|birthday|debut|event)\b/i.test(message))
   )
     return 'offerings';
   if (
-    /\b(expensive|too much|afford|budget|think about|not sure|maybe later|not now|comparing|compare|discount|legit|trust|ask my|check with my)\b/i.test(
+    /\b(expensive|too much|afford|budget|think about|not sure|maybe later|not now|discount|legit|trust|ask my|check with my)\b/i.test(
+      message,
+    ) ||
+    (/\b(comparing|compare)\b/i.test(message) && !mentionsInternalZionPackage)
+  )
+    return 'objection';
+  const mentionsExternalCompetitor =
+    /\b(competitors?|other\s+(?:venues?|places?|events?\s+places?)|another\s+(?:venue|place)|rival\w*|better\s+than\s+(?:other|competitor))\b/i.test(
+      message,
+    );
+  if (
+    mentionsExternalCompetitor ||
+    (/\b(competitor|better than|why (?:choose|zion)|versus| vs\.? )\b/i.test(message) &&
+      !mentionsInternalZionPackage)
+  )
+    return 'comparison';
+  if (
+    /\b(weather|forecast|joke|poem|politics|news|homework|assignment|essay|thesis|quiz|exam|english|programming|adobo|menudo|caldereta|afritada|tinola|kare-kare|pancit|lumpia|ingredients?|recipe|pasta|pastry|pastries|bake|baking|cook|cooking|sinigang|magellan|world war|compositional layers|debug(?:ging)?|calculus|algebra|physics|chemistry|biology|math|history|science|translate)\b/i.test(
+      message,
+    ) &&
+    !/\b(venue|garden|hall|event|outdoor|indoor|rain|transfer|policy|zion|catering|package|wedding|debut|birthday|christening|ocular)\b/i.test(
       message,
     )
   )
-    return 'objection';
-  if (/\b(competitor|better than|why (?:choose|zion)|versus| vs\.? )\b/i.test(message))
-    return 'comparison';
-  if (
-    /\b(weather|forecast|joke|poem|politics|news|homework|programming)\b/i.test(message) &&
-    !/\b(venue|garden|hall|event|outdoor|indoor|rain|transfer|policy)\b/i.test(message)
-  )
     return 'off_topic';
   if (
-    /\b(weather forecast|politics|president|election|stock market|bitcoin|write (?:me |some )?code|football|basketball|who won|recipe|restaurant recommendation|recommend a (?:restaurant|hotel)|medical advice|diagnos[ei]|investment advice)\b/i.test(
+    /\b(weather forecast|politics|president|election|stock market|bitcoin|write (?:me |some )?code|write a website|debug code|how to cook|how to bake|bake (?:a |some )?pastr|finish my assignment|do my homework|football|basketball|who won|recipe|restaurant recommendation|recommend a (?:restaurant|hotel)|medical advice|diagnos[ei]|investment advice)\b/i.test(
       message,
     )
   )
@@ -106,13 +123,14 @@ export function receptionistIntent(message: string): ReceptionistIntent {
   )
     return 'pricing';
   if (
+    mentionsInternalZionPackage ||
     /\b(package|packages|included|inclusions|offering|services|wedding|birthday|debut|christening|gender reveal|christmas)\b/i.test(
       message,
     )
   )
     return 'offerings';
   if (
-    /^(?:(?:hi|hello|hey)(?: po)?|good (?:day|morning|afternoon|evening)|kumusta|thanks(?: po)?|thank you(?: po)?|salamat)[!.\s]*$/i.test(
+    /^(?:(?:hi+|hello+|helo|hey+|yo+|yow|hiya|howdy|sup|wassup|what'?s up|good (?:day|morning|afternoon|evening)|kumusta|kamusta)(?:[,\s]+(?:po|there|zeni|zion|everyone|guys))?|thanks(?:\s+po)?|thank you(?:\s+po)?|salamat(?:\s+po)?)[!.,?\s]*$/i.test(
       message,
     )
   )

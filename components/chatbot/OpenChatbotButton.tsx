@@ -9,14 +9,14 @@ export type OpenChatbotDetail = {
   prompt?: string;
 };
 
-export function openChatbotConversation(detail: OpenChatbotDetail = { reset: true }) {
+export function openChatbotConversation(detail: OpenChatbotDetail = { reset: false }) {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent<OpenChatbotDetail>(OPEN_CHATBOT_EVENT, { detail }));
 }
 
 export default function OpenChatbotButton({
   prompt,
-  reset = true,
+  reset = false,
   className,
   children,
   ariaLabel,

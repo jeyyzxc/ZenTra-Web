@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 
 import BookingJourneyClient from './_components/BookingJourneyClient';
 
@@ -15,7 +16,9 @@ export default function BookingPage() {
       tabIndex={-1}
       className="public-page responsive-page min-h-screen bg-transparent"
     >
-      <BookingJourneyClient />
+      <Suspense fallback={null}>
+        <BookingJourneyClient />
+      </Suspense>
     </main>
   );
 }

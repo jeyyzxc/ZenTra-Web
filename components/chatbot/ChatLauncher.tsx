@@ -7,7 +7,7 @@ import { useReducedMotion } from '@/components/shared/useReducedMotion';
 import { chatbotReceptionist } from '@/config/chatbot-receptionist';
 import styles from './ChatLauncher.module.css';
 
-const GREETING_INTERVAL_MS = 6_000;
+const GREETING_INTERVAL_MS = 4_500;
 type ChatLauncherProps = {
   buttonRef: RefObject<HTMLButtonElement | null>;
   ready: boolean;
@@ -105,7 +105,7 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
           ref={buttonRef}
           type="button"
           className={styles.launcher}
-          aria-label="Open chat with Zeni, Zion’s virtual receptionist"
+          aria-label="Open chat with Zeni, Zion’s virtual concierge"
           aria-haspopup="dialog"
           aria-controls="zion-chatbot"
           aria-expanded={open}
