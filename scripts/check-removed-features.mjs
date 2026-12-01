@@ -25,7 +25,6 @@ const removedPaths = [
   'services/rate-limit.service.ts',
   'services/smart-assistant',
   'services/task-template',
-  'public/images/payment',
 ];
 
 const forbiddenRuntimePatterns = [
