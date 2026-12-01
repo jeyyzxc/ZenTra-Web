@@ -8,6 +8,7 @@ import {
   type ReceptionistConversation,
 } from './conversation';
 import { buildOutOfScopeThreeStepReply } from './concierge-enhancements';
+import { truncateAtCompleteSentence } from './format-reply';
 import type { ChatReply, ChatSource, ReceptionistAction } from './types';
 
 export type ReceptionistCommand = {
@@ -157,7 +158,7 @@ function fieldQuestion(
     eventType: 'What type of event are you planning?',
     packageId: 'Which published package would you like to discuss for your event?',
     dates: 'What full date do you prefer, including the year, in YYYY-MM-DD format?',
-    venue: 'Which venue do you prefer: Selah Hall, Pavilion Garden, or the pool and grounds?',
+    venue: 'Which setting do you prefer: Selah Hall, Garden Hall, or the pool and grounds?',
     timePreference: `What exact start and end time should I check${state.booking.timePreference ? `, keeping your ${state.booking.timePreference} preference in mind` : ''}, for example 14:00 to 19:00 in Manila time?`,
     guests: 'How many guests are you planning for?',
     name: 'May I have the name you would like the Zion team to use for your request?',
@@ -436,7 +437,9 @@ function groundedAnswer(
           .filter(Boolean)
           .join('\n');
   const excerpt =
-    primary.id === 'visits' || paragraph.length <= 900 ? paragraph : paragraph.slice(0, 900).trim();
+    primary.id === 'visits' || paragraph.length <= 1200
+      ? paragraph
+      : truncateAtCompleteSentence(paragraph, 1200);
   const firstSentence = primary.text.split('\n').find((line) => line.trim()) ?? '';
   if (firstSentence && firstSentence.trim().length <= 300)
     state.statementsShared = [
@@ -555,7 +558,7 @@ export function planReceptionistTurn(
     return reply(
       'scope',
       state.flags.offTopicCount >= 3
-        ? 'I will leave the conversation here for now, and you are warmly welcome back whenever you need help planning a celebration or reserving a site visit at Zion Events Place.'
+        ? 'I will leave the conversation here for now, and you are warmly welcome back whenever you need help planning a celebration or reserving an ocular visit at Zion Events Place.'
         : buildOutOfScopeThreeStepReply(text),
     );
   }

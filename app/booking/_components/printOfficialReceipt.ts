@@ -6,6 +6,7 @@ import {
 } from './packageRecommendations';
 
 import { BRAND } from '@/config/brand';
+import { formatPaymentProofSize, getPaymentChannelById } from '@/config/payment-channels';
 
 export interface PrintableReceiptData {
   bookingRef: string;
@@ -56,6 +57,15 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
   const rootVars = tokenNames.map((name) => `${name}: ${readToken(name)};`).join('\n      ');
   const logoUrl = new URL(BRAND.logo.src, window.location.origin).href;
   const isCash = data.downpayment.method === 'On-Hand Cash';
+  const activeChannel = getPaymentChannelById(data.downpayment.method);
+  const paymentModeLabel = isCash
+    ? 'On-Hand Cash'
+    : data.downpayment.paymentMode === 'qr' && activeChannel.qrCode
+      ? `${activeChannel.label} · ${activeChannel.qrCode.networkLabel}`
+      : `${activeChannel.label} · Direct Transfer`;
+  const proofSummary = data.downpayment.receiptFileName
+    ? `${data.downpayment.receiptFileName}${data.downpayment.receiptByteSize > 0 ? ` (${formatPaymentProofSize(data.downpayment.receiptByteSize)})` : ''}`
+    : 'Payment screenshot';
   const rec = data.selectedRecommendation;
   const excessTotal = rec ? rec.excessGuests * rec.pkg.excessPaxFee : 0;
 
@@ -463,24 +473,28 @@ export function printOfficialReceipt(data: PrintableReceiptData): void {
         <section class="payment-strip">
           <div class="section-label">Downpayment &amp; Payment Verification · Pending Admin Verification</div>
           <div class="payment-grid">
-            <div class="payment-cell"><span>Payment Channel</span><strong>${escapeHtml(data.downpayment.method)}</strong></div>
-            <div class="payment-cell"><span>${isCash ? 'Payer Name' : 'Sender Name'}</span><strong>${escapeHtml(data.downpayment.senderName)}</strong></div>
-            <div class="payment-cell"><span>${isCash ? 'Official Receipt No.' : 'Reference No.'}</span><strong>${escapeHtml(data.downpayment.referenceNumber)}</strong></div>
-            <div class="payment-cell"><span>Attached Proof</span><strong>${escapeHtml(data.downpayment.receiptFileName || 'None attached')}</strong></div>
+            <div class="payment-cell"><span>Payment Channel</span><strong>${escapeHtml(paymentModeLabel)}</strong></div>
+            <div class="payment-cell"><span>${isCash ? 'Received By' : 'Official Account'}</span><strong>${escapeHtml(isCash ? activeChannel.accountName : `${activeChannel.accountName} · ${activeChannel.accountNumber}`)}</strong></div>
+            <div class="payment-cell"><span>${isCash ? 'Payer / Receipt No.' : 'Sender / Ref. No.'}</span><strong>${escapeHtml(`${data.downpayment.senderName} · ${data.downpayment.referenceNumber}`)}</strong></div>
+            <div class="payment-cell"><span>Payment Screenshot</span><strong>${escapeHtml(proofSummary)}</strong></div>
           </div>
         </section>
 
         ${notesHtml}
 
-        <footer class="footer">
+        <section class="notes-card">
+          <div class="section-label">Next Steps &amp; Venue Pinpoint Map</div>
           <p>
-            This official receipt records your submitted event reservation and downpayment for
-            ${escapeHtml(BRAND.legalName)}. Your exclusive date lock is finalized upon payment
-            verification by our administration team.
+            <strong>1. Payment Verification (Within 24 hrs):</strong> Our Admin Desk verifies your downpayment screenshot and reference number.<br/>
+            <strong>2. Date Lock &amp; Formal Contract:</strong> Once verified, your celebration date is exclusively locked and our coordinator emails your Event Service Agreement.<br/>
+            <strong>3. Venue Pinpoint Map:</strong> ${escapeHtml(BRAND.address.full)} · ${escapeHtml(BRAND.maps.directionsUrl)}
           </p>
+        </section>
+
+        <footer class="footer">
+          <p>Remaining balance is due 30 days prior to the event.</p>
           <div class="footer-sign">
             <strong>${escapeHtml(BRAND.legalName)} · Booking Desk</strong>
-            <span>${escapeHtml(data.bookingRef)}</span>
           </div>
         </footer>
       </div>

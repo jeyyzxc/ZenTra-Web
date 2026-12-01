@@ -9,6 +9,10 @@ export const BRAND = {
   shortName: 'Zion',
   tagline: "Celebrate life's best moments with the view you'll always remember.",
   venueType: 'Event Place & Management',
+  poweredBy: {
+    label: 'Powered by',
+    name: 'ZenTra',
+  },
   logo: {
     src: '/images/brand/logo.png',
     markSrc: '/images/brand/logo.png',

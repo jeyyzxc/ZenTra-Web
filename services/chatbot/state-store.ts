@@ -5,6 +5,7 @@ import {
   conversationSchema,
   createConversation,
   contextualReply,
+  isConversationExpired,
   type ReceptionistConversation,
 } from '@/lib/chatbot/conversation';
 import {
@@ -55,7 +56,12 @@ export type PendingReceptionistCommand = {
   turnId: string;
   action?: { type: string; value?: string };
 };
-export type ConversationSession = { id: string; token: string; created: boolean };
+export type ConversationSession = {
+  id: string;
+  token: string;
+  created: boolean;
+  expiredPrevious?: boolean;
+};
 
 function decode(row: RecordRow): Envelope {
   const envelope = openConversation(row.encrypted_state, `conversation:${row.id}`) as Envelope;
@@ -89,21 +95,25 @@ export async function findConversation(request: Request) {
     ),
   );
   const row = result.rows[0];
-  return row
-    ? {
-        session: { id: row.id, token, created: false },
-        ...decode(row),
-        pending: row.encrypted_pending
-          ? (openConversation(
-              row.encrypted_pending,
-              `pending:${row.id}`,
-            ) as PendingReceptionistCommand)
-          : null,
-      }
-    : null;
+  if (!row) return null;
+  const decoded = decode(row);
+  if (isConversationExpired(decoded.state)) {
+    await receptionistPool
+      .query('DELETE FROM zion_receptionist_conversations WHERE id=$1', [row.id])
+      .catch(() => undefined);
+    return null;
+  }
+  return {
+    session: { id: row.id, token, created: false },
+    ...decoded,
+    pending: row.encrypted_pending
+      ? (openConversation(row.encrypted_pending, `pending:${row.id}`) as PendingReceptionistCommand)
+      : null,
+  };
 }
 
 export async function ensureConversation(request: Request): Promise<ConversationSession> {
+  const hadCookieToken = Boolean(sessionToken(request));
   const existing = await findConversation(request);
   if (existing) return existing.session;
   const token = newSessionToken();
@@ -117,7 +127,7 @@ export async function ensureConversation(request: Request): Promise<Conversation
     'INSERT INTO zion_receptionist_conversations (id,token_hash,encrypted_state,expires_at) VALUES ($1,$2,$3,$4)',
     [id, hashSession(token), encrypted, state.expiresAt],
   );
-  return { id, token, created: true };
+  return { id, token, created: true, expiredPrevious: hadCookieToken };
 }
 
 export async function runConversationTurn(

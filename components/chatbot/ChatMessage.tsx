@@ -2,13 +2,20 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { AlertCircle, ArrowUpRight } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, MapPin } from 'lucide-react';
 import { chatbotReceptionist } from '@/config/chatbot-receptionist';
+import { filterVisibleReplyActions, resolveVisibleBubbleLinks } from '@/lib/chatbot/flow-history';
 import { parseFormattedBlocks, type InlineSegment } from '@/lib/chatbot/format-reply';
-import { resolveContextualReplyLinks } from '@/lib/chatbot/visual-cards';
 import type { ChatReply, ReceptionistAction } from '@/lib/chatbot/types';
 import { ChatAvatar } from './ChatAvatar';
+import { ChatBookingJourneyWidget } from './ChatBookingJourneyWidget';
 import { ChatCalendarWidget } from './ChatCalendarWidget';
+import {
+  ChatDirectBookingConfirmationWidget,
+  ChatDirectBookingFormWidget,
+  ChatSiteVisitFormWidget,
+  ChatSiteVisitSummaryWidget,
+} from './ChatBookingAndVisitWidgets';
 import {
   ChatEventSelectorWidget,
   ChatGuestSelectorWidget,
@@ -71,7 +78,15 @@ function FormattedChatText({ text }: { text: string }) {
 function isPrimaryChatAction(action: ReceptionistAction): boolean {
   if (action.type === 'site_visit_decision' && action.value === 'yes') return true;
   if (action.type === 'site_visit_timing' && action.value === 'same_day') return true;
-  if (action.type === 'start_inquiry' || action.type === 'confirm_handoff') return true;
+  if (
+    action.type === 'start_inquiry' ||
+    action.type === 'start_direct_booking' ||
+    action.type === 'start_site_visit' ||
+    action.type === 'start_inquiry_with_site_visit' ||
+    action.type === 'confirm_handoff'
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -134,18 +149,19 @@ export function ReceptionistMessage({
   onNavigate,
   onAction,
   disabled = false,
+  isLatest = true,
 }: {
   reply: ChatReply;
   question?: string;
   onNavigate: () => void;
   onAction?: (action: ReceptionistAction) => void;
   disabled?: boolean;
+  isLatest?: boolean;
 }) {
-  const visibleActions = (reply.actions ?? []).filter(
-    (action) => action.type !== 'request_human' && !/^ask\s+the\s+team$/i.test(action.label.trim()),
-  );
+  const bubbleActions = filterVisibleReplyActions(reply);
+  const visibleActions = isLatest ? bubbleActions : [];
   const hasInteractiveWidget = Boolean(reply.widget);
-  const contextualLinks = resolveContextualReplyLinks(reply, question);
+  const contextualLinks = resolveVisibleBubbleLinks(reply, question, bubbleActions);
 
   return (
     <ChatMessageFrame participant="receptionist" wide={hasInteractiveWidget}>
@@ -219,6 +235,30 @@ export function ReceptionistMessage({
           />
         ) : null}
 
+        {reply.widget?.type === 'booking_journey' ? (
+          <ChatBookingJourneyWidget data={reply.widget} disabled={disabled} onAction={onAction} />
+        ) : null}
+
+        {reply.widget?.type === 'direct_booking_form' ? (
+          <ChatDirectBookingFormWidget
+            data={reply.widget}
+            disabled={disabled}
+            onAction={onAction}
+          />
+        ) : null}
+
+        {reply.widget?.type === 'booking_confirmation' ? (
+          <ChatDirectBookingConfirmationWidget data={reply.widget} />
+        ) : null}
+
+        {reply.widget?.type === 'site_visit_form' ? (
+          <ChatSiteVisitFormWidget data={reply.widget} disabled={disabled} onAction={onAction} />
+        ) : null}
+
+        {reply.widget?.type === 'site_visit_summary' ? (
+          <ChatSiteVisitSummaryWidget data={reply.widget} disabled={disabled} onAction={onAction} />
+        ) : null}
+
         {visibleActions.length > 0 && (
           <div className={styles.messageActions} role="group" aria-label="Next steps">
             {visibleActions.map((action) => (
@@ -241,19 +281,35 @@ export function ReceptionistMessage({
 
         {contextualLinks.length > 0 && (
           <div className={styles.linkChipsRow} role="group" aria-label="Related Zion pages">
-            {contextualLinks.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={onNavigate}
-                className={
-                  link.emphasis === 'primary' ? styles.linkChipPrimary : styles.linkChipSecondary
-                }
-              >
-                <span>{link.label}</span>
-                <ArrowUpRight size={15} aria-hidden="true" />
-              </Link>
-            ))}
+            {contextualLinks.map((link) => {
+              const isExternal = Boolean(link.external || /^https?:\/\//i.test(link.href));
+              const isMapLink = isExternal && /google\.com\/maps/i.test(link.href);
+              const chipClass =
+                link.emphasis === 'primary' ? styles.linkChipPrimary : styles.linkChipSecondary;
+
+              if (isExternal) {
+                return (
+                  <a
+                    key={link.href}
+                    href={link.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={chipClass}
+                  >
+                    {isMapLink ? <MapPin size={13} aria-hidden="true" /> : null}
+                    <span>{link.label}</span>
+                    <ArrowUpRight size={13} aria-hidden="true" />
+                  </a>
+                );
+              }
+
+              return (
+                <Link key={link.href} href={link.href} onClick={onNavigate} className={chipClass}>
+                  <span>{link.label}</span>
+                  <ArrowUpRight size={13} aria-hidden="true" />
+                </Link>
+              );
+            })}
           </div>
         )}
       </div>

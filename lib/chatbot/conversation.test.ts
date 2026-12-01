@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
+  CONVERSATION_LIFETIME_MS,
   createConversation,
   conversationSummary,
   formatConciergeTicketNumber,
+  isConversationExpired,
+  resolveInquiryTicketNumber,
 } from './conversation';
+import { extractBookingPrefillFromContext, parsePhoneIntoBookingFields } from './booking-prefill';
 import {
   applyConciergeInquiryEdits,
   buildBookingAutoFillHref,
@@ -19,7 +23,37 @@ import {
   isMonthlyCalendarStatusRequest,
   isOcularVisitRequest,
 } from './concierge-enhancements';
-import { extractFirstName, parseFormattedBlocks, sanitizeConciergeText } from './format-reply';
+import {
+  classifyReplyVerbosity,
+  detectConversationTone,
+  extractFirstName,
+  parseFormattedBlocks,
+  sanitizeConciergeText,
+  truncateAtCompleteSentence,
+} from './format-reply';
+import {
+  buildBookingJourneyReply,
+  buildDirectBookingConfirmationReply,
+  buildSiteVisitFormReply,
+  buildSiteVisitSummaryReply,
+  computeDirectBookingPricing,
+  DEFAULT_SITE_VISIT_TOUR_LABEL,
+  isDirectBookingIntent,
+  isInquiryWithSiteVisitIntent,
+  isStandaloneSiteVisitIntent,
+  validateSiteVisitSubmission,
+} from './direct-booking-flow';
+import {
+  compactStoredHistory,
+  filterVisibleReplyActions,
+  isCompletedFlowReply,
+  mergeExchangeIntoHistory,
+  resolveVisibleBubbleLinks,
+  shouldHideBottomSuggestions,
+  shouldShowNewEntryLauncher,
+  type ChatExchangeRecord,
+} from './flow-history';
+import { resolveContextualReplyLinks } from './visual-cards';
 import {
   buildCalendarStepReply,
   buildEventSelectorStepReply,
@@ -42,6 +76,7 @@ import {
   nextMissingInquiryStep,
   parseSiteVisitDecision,
   parseSiteVisitTiming,
+  resetEntryFieldsForNewFlow,
   resetInquiryFormFields,
 } from './inquiry-flow';
 import {
@@ -50,7 +85,7 @@ import {
   isInternalPackageComparisonQuery,
 } from './package-comparison';
 import { buildFallbackConciergeReply } from './fallback-brain';
-import { planReceptionistTurn } from './receptionist';
+import { collectBookingDetails, planReceptionistTurn } from './receptionist';
 import { receptionistIntent } from './intent';
 import { websiteChatSources } from '@/config/chatbot';
 import { publicFaqs } from '@/config/public-faqs';
@@ -275,6 +310,28 @@ test('conflicting published FAQ answers are escalated rather than choosing one',
   assert.deepEqual(plan.reply.sources, []);
 });
 
+test('a saved booking exposes one staff handoff and still requires consent', () => {
+  const { state, say } = scenario();
+  state.client.name = 'Sofia Navarro';
+  state.client.email = 'sofia@example.test';
+  state.booking.status = 'manual_review';
+  state.booking.bookingReference = 'ZION-TEST';
+
+  const saved = collectBookingDetails(state, sources);
+  const visibleActions = filterVisibleReplyActions(saved.reply);
+  assert.deepEqual(visibleActions, [{ type: 'request_human', label: 'Ask the team' }]);
+  assert.deepEqual(
+    resolveVisibleBubbleLinks(saved.reply, 'Continue my booking', visibleActions),
+    [],
+  );
+
+  const handoff = say(visibleActions[0].label, visibleActions[0].type);
+  assert.equal(state.awaiting, 'consent');
+  assert.equal(handoff.effect, undefined);
+  assert.ok(handoff.reply.actions?.some((action) => action.type === 'confirm_escalation'));
+  assert.equal(say('Send it', 'confirm_escalation').effect?.type, 'escalation');
+});
+
 test('already submitted operational requests are not submitted again through resume', () => {
   const { state, say } = scenario();
   state.booking.intent = 'new_booking';
@@ -409,7 +466,7 @@ test('concierge 3-step out-of-scope redirect, 24h inquiry ticket recall/editing,
   assert.equal(adoboReply.reply.kind, 'scope');
   assert.match(adoboReply.reply.message, /Adobo is certainly a delicious dish/i);
   assert.match(adoboReply.reply.message, /YouTube/i);
-  assert.match(adoboReply.reply.message, /reserve a site visit|secure a date/i);
+  assert.match(adoboReply.reply.message, /reserve an ocular visit|secure a date/i);
 
   const codeReply = buildOutOfScopeThreeStepReply(
     'Can you write a website and debug my javascript code?',
@@ -755,7 +812,10 @@ test('post-inquiry site visit flow asks Yes/No, Same Day vs Another Day, and han
     summary.widget?.type === 'inquiry_summary' ? summary.widget.emailQueued : false,
     true,
   );
-  assert.match(summary.message, /site visit/i);
+  assert.match(summary.message, /ocular visit/i);
+  assert.doesNotMatch(summary.message, /site visit/i);
+  assert.match(summary.message, /Garden Hall/i);
+  assert.doesNotMatch(summary.message, /Pavilion Garden/i);
   assert.equal(
     summary.actions?.some((a) => a.type === 'site_visit_decision' && a.value === 'yes'),
     true,
@@ -843,4 +903,963 @@ test('powerful fallback brain answers quotes with tier-savings math, package com
   });
   assert.equal(oosReply.kind, 'scope');
   assert.match(oosReply.message, /YouTube|search engine/i);
+});
+
+test('truncateAtCompleteSentence preserves full replies within limit and never cuts mid-word or leaves orphaned headings', () => {
+  const longComparison = [
+    'Jerome, here is a clear wedding package comparison for your celebration.',
+    '',
+    '1. Zion Classic: Complete garden wedding base with catering, styling, and 8-person coordination.',
+    '2. Zion Premium: Upgrades to Selah Glass Hall, LED wall, Photo and Video with SDE, and overnight rooms.',
+    '',
+    'Quick Summary of Differences:',
+    '• Classic to Premium: Adds Selah Glass Hall, LED Wall, Photo/Video with SDE, Host, and Overnight Stay.',
+    '• Premium to Ultimate: Adds Full Glam Team, Prenup Shoot, Coffee Cart or Mobile Bar, and Fireworks.',
+  ].join('\n');
+
+  // Within limit: preserved completely untouched
+  assert.equal(truncateAtCompleteSentence(longComparison, 6500), longComparison);
+
+  // Forced shorter cap landing right inside "Classic to Premi...": trims cleanly before the orphaned heading!
+  const cutInsideBullet = longComparison.indexOf('Classic to Premi') + 'Classic to Premi'.length;
+  const trimmed = truncateAtCompleteSentence(longComparison, cutInsideBullet);
+  assert.doesNotMatch(trimmed, /Classic to Premi$/);
+  assert.doesNotMatch(trimmed, /Quick Summary of Differences:$/);
+  assert.match(trimmed, /overnight rooms\.$/);
+
+  // Run-on text without punctuation still cuts on a clean word boundary with ellipsis
+  const runOn = 'Zion Events Place '.repeat(30).trim();
+  const safeRunOn = truncateAtCompleteSentence(runOn, 80);
+  assert.ok(safeRunOn.endsWith('…'));
+  assert.ok(safeRunOn.length <= 81);
+  assert.doesNotMatch(safeRunOn, /\b(Zio|Even|Plac)…$/);
+});
+
+test('direct booking, standalone site visit, combined visit+inquiry intents, pricing, and adaptive verbosity classify accurately', () => {
+  // 1. Direct Event Booking intent vs non-booking / site-visit / legacy time-window
+  assert.equal(isDirectBookingIntent('I want to book an event'), true);
+  assert.equal(isDirectBookingIntent('I want to book a wedding directly'), true);
+  assert.equal(isDirectBookingIntent('Book Zion Premium for my wedding'), true);
+  assert.equal(isDirectBookingIntent('How do I book an event?'), false);
+  assert.equal(isDirectBookingIntent('I just want to book a site visit'), false);
+  assert.equal(
+    isDirectBookingIntent(
+      'Book a wedding Classic for 100 guests at Selah Hall on 2099-12-24 at 14:00 to 19:00.',
+    ),
+    false,
+  );
+
+  // 2. Standalone Site Visit vs Combined Inquiry + Site Visit
+  assert.equal(isStandaloneSiteVisitIntent('I just want to arrange a site visit'), true);
+  assert.equal(
+    isStandaloneSiteVisitIntent('I want to book a site visit only without inquiring yet'),
+    true,
+  );
+  assert.equal(isInquiryWithSiteVisitIntent('I just want to arrange a site visit'), false);
+  assert.equal(
+    isInquiryWithSiteVisitIntent(
+      'I want to inquire about a wedding and also arrange a site visit first',
+    ),
+    true,
+  );
+  assert.equal(
+    isStandaloneSiteVisitIntent(
+      'I want to inquire about a wedding and also arrange a site visit first',
+    ),
+    false,
+  );
+
+  // 3. Direct Booking Pricing computation
+  const weddingQuote = computeDirectBookingPricing('Wedding', 'Zion Premium', 100, '2099-12-13');
+  assert.equal(weddingQuote.estimatedTotal, 299000);
+  assert.ok(weddingQuote.downpaymentAmount > 0);
+  assert.equal(
+    weddingQuote.estimatedTotal,
+    weddingQuote.downpaymentAmount + weddingQuote.remainingBalance,
+  );
+
+  const peakVenueQuote = computeDirectBookingPricing('Venue Only', 'Venue Only', 100, '2099-12-13');
+  assert.equal(peakVenueQuote.estimatedTotal, 115000);
+  assert.match(peakVenueQuote.scheduleWarning ?? '', /Peak Season/i);
+
+  // 4. Site Visit validation blocks Mondays and accepts open Tue-Sun slots
+  const tuesdayNow = new Date('2026-11-24T02:00:00Z'); // Tue 10:00 AM Manila
+  const mondayRejected = validateSiteVisitSubmission(
+    {
+      name: 'Clara Reyes',
+      email: 'clara@example.test',
+      phone: '09171234567',
+      date: '2026-11-30', // Monday
+      timeSlot: '10:00 AM',
+      spaces: 'All Spaces',
+      purpose: 'visit_only',
+    },
+    tuesdayNow,
+  );
+  assert.equal(mondayRejected.ok, false);
+
+  const tuesdayAccepted = validateSiteVisitSubmission(
+    {
+      name: 'Clara Reyes',
+      email: 'clara@example.test',
+      phone: '09171234567',
+      date: '2026-11-24', // Tuesday
+      timeSlot: '2:00 PM',
+      spaces: 'Selah Hall',
+      purpose: 'visit_only',
+    },
+    tuesdayNow,
+  );
+  assert.equal(tuesdayAccepted.ok, true);
+
+  // 5. Adaptive Reply Verbosity: simple single-fact questions -> concise; comparisons/compound -> detailed
+  assert.equal(classifyReplyVerbosity('Are pets allowed?'), 'concise');
+  assert.equal(classifyReplyVerbosity('Do you have parking?'), 'concise');
+  assert.equal(classifyReplyVerbosity('What are your modes of payment?'), 'concise');
+  assert.equal(classifyReplyVerbosity('Are you open on Mondays?'), 'concise');
+  assert.equal(classifyReplyVerbosity('Compare Zion Classic vs Zion Premium'), 'detailed');
+  assert.equal(
+    classifyReplyVerbosity('What are your visiting hours, parking, and pet policy?'),
+    'detailed',
+  );
+  assert.equal(
+    classifyReplyVerbosity('Recommend a glamorous wedding package for 100 guests under 300k'),
+    'detailed',
+  );
+
+  // Fallback brain gives concise direct response for simple yes/no questions
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  const concisePets = buildFallbackConciergeReply({
+    question: 'Are pets allowed?',
+    state,
+    sources,
+    now: tuesdayNow,
+    isDegradedOutage: false,
+  });
+  assert.ok(
+    concisePets.message.length <= 180,
+    `Expected concise answer, got: ${concisePets.message}`,
+  );
+  assert.match(concisePets.message, /diapers/i);
+});
+
+test('site visit automatically includes all Zion spaces, and Zeni responds with playful wit, sympathy, and empathy', () => {
+  // 1. Site visit automatically includes all Zion spaces without requiring spaces input
+  const tuesdayNow = new Date('2026-11-24T02:00:00Z');
+  const visitAutoSpaces = validateSiteVisitSubmission(
+    {
+      name: 'Clara Reyes',
+      email: 'clara@example.test',
+      phone: '09171234567',
+      date: '2026-11-24',
+      timeSlot: '2:00 PM',
+      purpose: 'visit_only',
+    },
+    tuesdayNow,
+  );
+  assert.equal(visitAutoSpaces.ok, true);
+  if (visitAutoSpaces.ok) {
+    assert.equal(visitAutoSpaces.data.spaces, DEFAULT_SITE_VISIT_TOUR_LABEL);
+  }
+
+  // 2. Tone detection distinguishes playful jokes, sincere sympathy, and calming empathy
+  assert.equal(detectConversationTone('Do you accept hugs as downpayment? Haha'), 'playful');
+  assert.equal(detectConversationTone('Tell me a wedding joke!'), 'playful');
+  assert.equal(
+    detectConversationTone('My dad recently passed away and we are going through a hard time'),
+    'sympathetic',
+  );
+  assert.equal(
+    detectConversationTone('I am so stressed and overwhelmed planning this wedding'),
+    'empathetic',
+  );
+  assert.notEqual(receptionistIntent('Tell me a wedding joke!'), 'off_topic');
+
+  // 3. Fallback brain jokes warmly, shows sincere sympathy, and reassures stressed clients
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  state.client.name = 'Jerome Regoya';
+
+  const playfulReply = buildFallbackConciergeReply({
+    question: 'Do you accept hugs as downpayment? haha',
+    state,
+    sources,
+    now: tuesdayNow,
+    isDegradedOutage: false,
+  });
+  assert.match(playfulReply.message, /haha|hugs/i);
+
+  const sympathyReply = buildFallbackConciergeReply({
+    question: 'My dad recently passed away and we need to pause planning for a while',
+    state,
+    sources,
+    now: tuesdayNow,
+    isDegradedOutage: false,
+  });
+  assert.match(sympathyReply.message, /sorry for your loss/i);
+  assert.match(sympathyReply.message, /zero rush|gentle/i);
+
+  const empathyReply = buildFallbackConciergeReply({
+    question: 'I am honestly so stressed and overwhelmed planning this wedding',
+    state,
+    sources,
+    now: tuesdayNow,
+    isDegradedOutage: false,
+  });
+  assert.match(empathyReply.message, /deep breath|overwhelmed/i);
+  assert.match(empathyReply.message, /one simple step/i);
+});
+
+test('24-hour expiry check, booking prefill extraction, and zero-hallucination fallback grounding', () => {
+  // 1. 24-hour conversation lifetime check
+  const start = new Date('2099-05-01T08:00:00Z');
+  const freshState = createConversation(randomUUID(), start);
+  assert.equal(isConversationExpired(freshState, new Date(start.getTime() + 60_000)), false);
+  assert.equal(
+    isConversationExpired(freshState, new Date(start.getTime() + CONVERSATION_LIFETIME_MS - 1000)),
+    false,
+  );
+  assert.equal(
+    isConversationExpired(freshState, new Date(start.getTime() + CONVERSATION_LIFETIME_MS)),
+    true,
+  );
+  assert.equal(
+    isConversationExpired(freshState, new Date(start.getTime() + CONVERSATION_LIFETIME_MS + 5000)),
+    true,
+  );
+
+  // 2. Booking page prefill extracts client primary details & rejects expired sessions
+  freshState.client.name = 'Elena Reyes';
+  freshState.client.email = 'elena@example.test';
+  freshState.client.phone = '09171234567';
+  freshState.booking.eventType = 'Wedding';
+  freshState.booking.packageName = 'Zion Premium';
+  freshState.booking.guests = 100;
+  freshState.booking.dates = ['2099-12-18'];
+  const summaryReply = buildFallbackConciergeReply({
+    question: 'Are pets allowed?',
+    state: freshState,
+    sources,
+    now: new Date(start.getTime() + 60_000),
+    isDegradedOutage: true,
+  });
+  const prefill = extractBookingPrefillFromContext(
+    summaryReply.context,
+    new Date(start.getTime() + 60_000),
+  );
+  assert.ok(prefill);
+  assert.equal(prefill.fullName, 'Elena Reyes');
+  assert.equal(prefill.email, 'elena@example.test');
+  assert.equal(prefill.phone, '09171234567');
+  assert.equal(prefill.eventType, 'Wedding');
+  assert.equal(prefill.packageTier, 'Zion Premium');
+  assert.equal(prefill.guestCount, 100);
+  assert.equal(prefill.eventDate, '2099-12-18');
+  assert.deepEqual(parsePhoneIntoBookingFields('0917-123-4567'), {
+    countryCode: '+63',
+    phoneNumber: '9171234567',
+  });
+  assert.deepEqual(parsePhoneIntoBookingFields('+1 (212) 555-0198'), {
+    countryCode: '+1',
+    phoneNumber: '2125550198',
+  });
+  assert.equal(
+    extractBookingPrefillFromContext(
+      summaryReply.context,
+      new Date(start.getTime() + CONVERSATION_LIFETIME_MS + 1000),
+    ),
+    null,
+  );
+
+  // 3. Anti-hallucination: unverified specific venue questions NEVER invent facts or dump unrelated FAQs
+  const heliReply = buildFallbackConciergeReply({
+    question: 'Do you have a helicopter landing pad for our wedding?',
+    state: freshState,
+    sources,
+    now: new Date(start.getTime() + 60_000),
+    isDegradedOutage: true,
+  });
+  assert.equal(heliReply.kind, 'handoff');
+  assert.equal(heliReply.fallbackActive, true);
+  assert.match(heliReply.message, /do not have that exact detail verified/i);
+  assert.doesNotMatch(heliReply.message, /Zion Classic|Selah Hall|diapers/i);
+
+  const bridalCarReply = buildFallbackConciergeReply({
+    question: 'Is a bridal car included in your package?',
+    state: freshState,
+    sources,
+    now: new Date(start.getTime() + 60_000),
+    isDegradedOutage: true,
+  });
+  assert.equal(bridalCarReply.kind, 'handoff');
+  assert.match(bridalCarReply.message, /do not have that exact detail verified/i);
+  assert.doesNotMatch(bridalCarReply.message, /official Wedding packages/i);
+});
+
+test('ocular visit form defaults automatically to current Manila date, validates optional Facebook & safe photo URLs, and includes Zion map on summaries', () => {
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  const tuesdayNow = new Date('2026-11-24T02:00:00Z');
+  // Monday 2026-11-23 10:00 AM Manila (02:00 UTC) -> still defaults initialDate to todayIso (editable)
+  const mondayNow = new Date('2026-11-23T02:00:00Z');
+
+  const mondayForm = buildSiteVisitFormReply(state, {
+    purpose: 'visit_only',
+    now: mondayNow,
+  });
+  assert.equal(mondayForm.widget?.type, 'site_visit_form');
+  if (mondayForm.widget?.type === 'site_visit_form') {
+    assert.equal(mondayForm.widget.initialDate, '2026-11-23');
+    assert.equal(mondayForm.widget.todayIso, '2026-11-23');
+  }
+
+  const sampleLocalPhotoUrl = ['', 'uploads', 'visitor-photos', 'zeni-ocular', 'photo.jpg'].join(
+    '/',
+  );
+  const withPhotoAndFb = validateSiteVisitSubmission(
+    {
+      name: 'Clara Reyes',
+      email: 'clara@example.test',
+      phone: '09171234567',
+      facebookAccount: 'facebook.com/clara.reyes',
+      date: '2026-11-24',
+      timeSlot: '2:00 PM',
+      visitorPhotoUrl: sampleLocalPhotoUrl,
+      visitorPhotoFileName: 'clara.jpg',
+      purpose: 'visit_only',
+    },
+    tuesdayNow,
+  );
+  assert.equal(withPhotoAndFb.ok, true);
+  if (withPhotoAndFb.ok) {
+    assert.equal(withPhotoAndFb.data.facebookAccount, 'facebook.com/clara.reyes');
+    assert.equal(withPhotoAndFb.data.visitorPhotoUrl, sampleLocalPhotoUrl);
+    assert.equal(withPhotoAndFb.data.visitorPhotoFileName, 'clara.jpg');
+  }
+
+  // Unsafe javascript: photo URLs must be stripped cleanly
+  const unsafePhoto = validateSiteVisitSubmission(
+    {
+      name: 'Clara Reyes',
+      email: 'clara@example.test',
+      phone: '09171234567',
+      date: '2026-11-24',
+      timeSlot: '2:00 PM',
+      visitorPhotoUrl: 'javascript:alert(1)',
+      visitorPhotoFileName: 'bad.jpg',
+      purpose: 'visit_only',
+    },
+    tuesdayNow,
+  );
+  assert.equal(unsafePhoto.ok, true);
+  if (unsafePhoto.ok) {
+    assert.equal(unsafePhoto.data.visitorPhotoUrl, '');
+    assert.equal(unsafePhoto.data.visitorPhotoFileName, '');
+  }
+
+  // Inquiry summary carries Zion pinpoint map link
+  state.client.name = 'Elena Reyes';
+  state.client.email = 'elena@example.test';
+  state.client.phone = '09171234567';
+  state.client.facebookAccount = 'facebook.com/elena';
+  state.booking.eventType = 'Wedding';
+  state.booking.packageName = 'Zion Premium';
+  state.booking.guests = 100;
+  state.booking.dates = ['2099-12-18'];
+  const finalized = buildFinalizedInquirySummaryReply(state, {
+    savedToSheet: true,
+    emailSent: true,
+  });
+  assert.ok(
+    (finalized.links ?? []).some((link) => link.href.includes('google.com/maps')),
+    'Expected Google Maps pinpoint link on inquiry summary',
+  );
+  assert.equal(
+    finalized.widget?.type === 'inquiry_summary' ? finalized.widget.facebookAccount : '',
+    'facebook.com/elena',
+  );
+});
+
+test('Zeni booking journey parity supports Venue Only fixed Peak/Non-Peak rates, outside carts, 50% downpayment, and strict ocular validation', () => {
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  state.booking.eventType = 'Venue Only';
+  const journeyReply = buildBookingJourneyReply(state, {
+    now: new Date('2026-11-24T02:00:00Z'),
+  });
+  assert.equal(journeyReply.widget?.type, 'booking_journey');
+  if (journeyReply.widget?.type === 'booking_journey') {
+    assert.equal(journeyReply.widget.initialEventType, 'Venue Only');
+    assert.equal(journeyReply.widget.todayIso, '2026-11-24');
+  }
+
+  // Peak season Venue Only (December): ₱115,000 + 10 excess (₱1,000) + 2 carts (₱3,000) = ₱119,000; 50% DP = ₱59,500
+  const peakVenue = computeDirectBookingPricing('Venue Only', 'Venue Only', 110, '2099-12-13', 2);
+  assert.equal(peakVenue.isVenueOnly, true);
+  assert.equal(peakVenue.isPeakRate, true);
+  assert.equal(peakVenue.venueCartCount, 2);
+  assert.equal(peakVenue.venueCartFee, 3000);
+  assert.equal(peakVenue.estimatedTotal, 119000);
+  assert.equal(peakVenue.downpaymentPercent, 50);
+  assert.equal(peakVenue.downpaymentAmount, 59500);
+
+  // Non-Peak season Venue Only (November): ₱99,000 + 10 excess (₱1,000) + 1 cart (₱1,500) = ₱101,500; 50% DP = ₱50,750
+  const nonPeakVenue = computeDirectBookingPricing(
+    'Venue Only',
+    'Venue Only',
+    110,
+    '2099-11-13',
+    1,
+  );
+  assert.equal(nonPeakVenue.isPeakRate, false);
+  assert.equal(nonPeakVenue.estimatedTotal, 101500);
+  assert.equal(nonPeakVenue.downpaymentAmount, 50750);
+
+  // Strict parity enforces required Facebook & first+last name on ocular visits
+  const tuesdayNow = new Date('2026-11-24T02:00:00Z');
+  const missingFb = validateSiteVisitSubmission(
+    {
+      strictBookingParity: true,
+      name: 'Clara Reyes',
+      email: 'clara@example.test',
+      phone: '+63 917 123 4567',
+      facebookAccount: '',
+      date: '2026-11-24',
+      timeSlot: '2:00 PM',
+      purpose: 'visit_only',
+    },
+    tuesdayNow,
+  );
+  assert.equal(missingFb.ok, false);
+  if (!missingFb.ok) {
+    assert.match(missingFb.error, /facebook/i);
+  }
+});
+
+test('single-container flow history vanishes completed steps and post-summary replies avoid button overload', () => {
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  state.client.name = 'Sofia Navarro';
+  state.client.email = 'sofia@example.test';
+  state.client.phone = '+63 917 555 4444';
+  state.client.facebookAccount = 'facebook.com/sofia.navarro';
+  state.booking.eventType = 'Birthday';
+  state.booking.packageName = 'Zion Prestige';
+  state.booking.guests = 100;
+  state.booking.dates = ['2099-12-18'];
+
+  // 1. Booking confirmation keeps strictly 1 link (Open Zion Map), 0 actions, 0 suggestions, and no auto-injected package/contact links
+  const bookingConfirm = buildDirectBookingConfirmationReply(state, {
+    bookingReference: 'ZION-BK-2099-1234',
+    venue: 'Selah Hall',
+    estimatedTotalLabel: '₱269,000',
+    downpaymentLabel: '₱53,800 (20%)',
+    remainingBalanceLabel: '₱215,200',
+    paymentMethod: 'GCash',
+    savedToBookingSystem: true,
+    emailSent: true,
+  });
+  assert.deepEqual(bookingConfirm.actions, []);
+  assert.deepEqual(bookingConfirm.suggestions, []);
+  assert.equal(bookingConfirm.links?.length, 1);
+  assert.equal(bookingConfirm.links?.[0]?.label, 'Open Zion Map');
+  const resolvedBookingLinks = resolveContextualReplyLinks(
+    bookingConfirm,
+    'Confirm Birthday booking (Zion Prestige)',
+  );
+  assert.equal(resolvedBookingLinks.length, 1);
+  assert.equal(resolvedBookingLinks[0]?.label, 'Open Zion Map');
+
+  // 2. Ocular visit summary keeps strictly 1 link (Open Zion Map), 0 extra actions, 0 suggestions
+  const visitSummary = buildSiteVisitSummaryReply(state, {
+    visitReference: 'ZION-VST-2099-5555',
+    purpose: 'visit_only',
+    dateIso: '2099-12-15',
+    timeSlot: '2:00 PM',
+    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
+    savedToRegistry: true,
+    emailSent: true,
+  });
+  assert.deepEqual(visitSummary.actions, []);
+  assert.deepEqual(visitSummary.suggestions, []);
+  assert.equal(resolveContextualReplyLinks(visitSummary, 'Schedule ocular visit').length, 1);
+
+  // 3. Single-container history: normal Q&A stays, active form vanishes upon completion, inline edit replaces summary in-place
+  const normalQa: ChatExchangeRecord = {
+    id: 'qa-1',
+    question: 'What are your visiting hours?',
+    reply: {
+      kind: 'answer',
+      message: 'Tuesday to Saturday, 10:00 AM – 6:00 PM.',
+      sources: [],
+      suggestions: ['Packages', 'Directions'],
+      actions: [],
+    },
+  };
+  const bookingFormTurn: ChatExchangeRecord = {
+    id: 'bk-form',
+    question: 'I want to book an event directly',
+    reply: buildBookingJourneyReply(state, { now: new Date('2026-11-24T02:00:00Z') }),
+  };
+
+  let thread = mergeExchangeIntoHistory([normalQa], bookingFormTurn);
+  assert.equal(thread.length, 2);
+  assert.equal(shouldHideBottomSuggestions(thread), true);
+
+  // Switching to Ocular Visit automatically removes the earlier unsubmitted Booking form
+  const visitFormTurn: ChatExchangeRecord = {
+    id: 'sv-form',
+    question: 'Arrange Ocular Visit',
+    reply: buildSiteVisitFormReply(state, {
+      purpose: 'visit_only',
+      now: new Date('2026-11-24T02:00:00Z'),
+    }),
+  };
+  thread = mergeExchangeIntoHistory(thread, visitFormTurn);
+  assert.equal(thread.length, 2);
+  assert.equal(thread[1]?.reply.widget?.type, 'site_visit_form');
+
+  // Completing the Ocular Visit automatically vanishes site_visit_form and suppresses echo question
+  thread = mergeExchangeIntoHistory(
+    thread,
+    { id: 'sv-done', question: 'Schedule ocular visit on Dec 15', reply: visitSummary },
+    { selectedAction: { type: 'submit_site_visit' } },
+  );
+  assert.equal(thread.length, 2);
+  assert.equal(thread[1]?.reply.widget?.type, 'site_visit_summary');
+  assert.equal(thread[1]?.question, '');
+  assert.equal(shouldHideBottomSuggestions(thread), true);
+
+  // Inline editing that Ocular Visit replaces the summary in-place (still strictly 1 summary!)
+  thread = mergeExchangeIntoHistory(
+    thread,
+    { id: 'sv-done-2', question: 'Updated ocular visit', reply: visitSummary },
+    { selectedAction: { type: 'submit_site_visit' } },
+  );
+  assert.equal(thread.length, 2);
+  assert.equal(thread[1]?.id, 'sv-done-2');
+
+  // compactStoredHistory collapses legacy multi-step cached history into 1 final container
+  const compacted = compactStoredHistory([
+    normalQa,
+    bookingFormTurn,
+    { id: 'bk-done', question: 'Confirm booking', reply: bookingConfirm },
+  ]);
+  assert.equal(compacted.length, 2);
+  assert.equal(compacted[1]?.reply.widget?.type, 'booking_confirmation');
+});
+
+test('Zeni enforces one clean action zone per turn without stacking actions, link chips, and bottom suggestions', () => {
+  const state = createConversation('conv-anti-congestion');
+  state.flags.inquiryMode = true;
+  state.booking.eventType = 'Wedding';
+
+  // 1. Package comparison with inline package choices suppresses both link chips and bottom suggestions
+  const comparison = buildIntelligentPackageComparison('Compare wedding packages', state, {
+    inInquiryFlow: true,
+  });
+  const comparisonReply: ChatExchangeRecord = {
+    id: 'cmp-1',
+    question: 'Compare wedding packages',
+    reply: {
+      kind: 'answer',
+      message: `${comparison.message}\n\nExplore our Wedding Packages or Selah Hall facilities.`,
+      sources: [],
+      suggestions: ['Wedding Prices', 'Customize Package', 'Rain Backup Venue', 'Payment Schedule'],
+      actions: comparison.actions,
+    },
+  };
+  const visibleCompareActions = filterVisibleReplyActions(comparisonReply.reply);
+  assert.equal(visibleCompareActions.length, 4);
+  assert.deepEqual(
+    resolveVisibleBubbleLinks(
+      comparisonReply.reply,
+      comparisonReply.question,
+      visibleCompareActions,
+    ),
+    [],
+    'Comparison replies with inline choices must not stack page link chips underneath',
+  );
+  assert.equal(
+    shouldHideBottomSuggestions([comparisonReply]),
+    true,
+    'Replies with inline action buttons must hide bottom suggestion chips',
+  );
+
+  // 2. Showcase widgets suppress duplicate inline actions, bubble links, and bottom suggestions
+  const showcaseTurn: ChatExchangeRecord = {
+    id: 'show-1',
+    question: 'Wedding packages',
+    reply: {
+      kind: 'answer',
+      message: 'Explore our official wedding packages below.',
+      sources: [],
+      suggestions: ['Start Inquiry', 'Event Calendar'],
+      actions: [{ type: 'start_inquiry', label: 'Start Wedding Inquiry' }],
+      widget: {
+        type: 'package_showcase',
+        title: 'Wedding Packages',
+        subtitle: 'Official rates',
+        packages: [],
+      },
+    },
+  };
+  assert.deepEqual(filterVisibleReplyActions(showcaseTurn.reply), []);
+  assert.deepEqual(resolveVisibleBubbleLinks(showcaseTurn.reply, showcaseTurn.question), []);
+  assert.equal(shouldHideBottomSuggestions([showcaseTurn]), true);
+
+  // 3. Pure conversational Q&A with no widgets, actions, or links still permits bottom suggestions
+  const pureQaTurn: ChatExchangeRecord = {
+    id: 'qa-pure',
+    question: 'Are pets allowed?',
+    reply: {
+      kind: 'answer',
+      message: 'Yes, well-behaved pets on a leash are welcome in our outdoor garden areas.',
+      sources: [],
+      suggestions: ['Venue Capacity', 'Arrange Ocular Visit'],
+      actions: [],
+    },
+  };
+  assert.equal(resolveVisibleBubbleLinks(pureQaTurn.reply, pureQaTurn.question).length, 0);
+  assert.equal(shouldHideBottomSuggestions([pureQaTurn]), false);
+
+  // 4. Replies with contextual links cap at 2 and hide bottom suggestions to prevent stacking
+  const directionsTurn: ChatExchangeRecord = {
+    id: 'dir-1',
+    question: 'Where are you located? How do I get there?',
+    reply: {
+      kind: 'answer',
+      message: 'Zion Events Place is located in United Bayanihan Proper Rd, San Pedro, Laguna.',
+      sources: [],
+      suggestions: ['Visiting Hours', 'Facilities'],
+      actions: [],
+    },
+  };
+  const dirLinks = resolveVisibleBubbleLinks(directionsTurn.reply, directionsTurn.question);
+  assert.ok(dirLinks.length > 0 && dirLinks.length <= 2);
+  assert.equal(shouldHideBottomSuggestions([directionsTurn]), true);
+});
+
+test('completed booking, inquiry, and ocular visit flows show Start a New Entry and preserve prior entries on fresh submissions', () => {
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  state.client.name = 'Elena Santos';
+  state.client.email = 'elena@example.test';
+  state.client.phone = '+63 917 888 1234';
+  state.client.facebookAccount = 'facebook.com/elena.santos';
+  state.booking.eventType = 'Wedding';
+  state.booking.packageName = 'Zion Classic';
+  state.booking.guests = 100;
+  state.booking.dates = ['2099-12-20'];
+
+  // 1. Completed Event Booking -> shows Start a New Entry and hides bottom suggestions
+  const bookingDone = buildDirectBookingConfirmationReply(state, {
+    bookingReference: 'ZION-BK-2099-9001',
+    venue: 'Selah Hall',
+    estimatedTotalLabel: '₱219,000',
+    downpaymentLabel: '₱43,800 (20%)',
+    remainingBalanceLabel: '₱175,200',
+    paymentMethod: 'Bank Transfer',
+    savedToBookingSystem: true,
+    emailSent: true,
+  });
+  assert.equal(isCompletedFlowReply(bookingDone), true);
+  assert.equal(
+    shouldShowNewEntryLauncher([{ id: 'bk-1', question: '', reply: bookingDone }]),
+    true,
+  );
+  assert.equal(
+    shouldHideBottomSuggestions([{ id: 'bk-1', question: '', reply: bookingDone }]),
+    true,
+  );
+
+  // 2. Completed Ocular Visit -> shows Start a New Entry
+  const visitDone1 = buildSiteVisitSummaryReply(state, {
+    visitReference: 'ZION-VST-2099-0001',
+    purpose: 'visit_only',
+    dateIso: '2099-12-10',
+    timeSlot: '10:00 AM – 11:00 AM',
+    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
+    savedToRegistry: true,
+    emailSent: true,
+  });
+  assert.equal(isCompletedFlowReply(visitDone1), true);
+  assert.equal(shouldShowNewEntryLauncher([{ id: 'sv-1', question: '', reply: visitDone1 }]), true);
+
+  // 3. Completed Inquiry (no pending site visit prompt) -> shows Start a New Entry
+  const inquiryDone = buildFinalizedInquirySummaryReply(state, {
+    savedToSheet: true,
+    emailSent: true,
+    promptSiteVisit: false,
+  });
+  assert.equal(isCompletedFlowReply(inquiryDone), true);
+  assert.equal(
+    shouldShowNewEntryLauncher([{ id: 'inq-1', question: '', reply: inquiryDone }]),
+    true,
+  );
+
+  // 4. Inquiry still prompting Yes/No for site visit -> waits until decision completes
+  state.flags.siteVisitStatus = null;
+  const inquiryAwaitingVisitDecision = buildFinalizedInquirySummaryReply(state, {
+    savedToSheet: true,
+    emailSent: true,
+    promptSiteVisit: true,
+  });
+  assert.equal(isCompletedFlowReply(inquiryAwaitingVisitDecision), false);
+  const declinedVisit = buildSiteVisitDeclinedReply(state);
+  assert.equal(isCompletedFlowReply(declinedVisit), true);
+  assert.equal(
+    shouldShowNewEntryLauncher([{ id: 'inq-declined', question: 'No', reply: declinedVisit }]),
+    true,
+  );
+  assert.equal(
+    shouldHideBottomSuggestions([{ id: 'inq-declined', question: 'No', reply: declinedVisit }]),
+    true,
+  );
+
+  // 5. Active forms and regular Q&A never show Start a New Entry
+  const activeBookingForm = buildBookingJourneyReply(state, {
+    now: new Date('2026-12-01T02:00:00Z'),
+  });
+  const activeVisitForm = buildSiteVisitFormReply(state, {
+    purpose: 'visit_only',
+    now: new Date('2026-12-01T02:00:00Z'),
+  });
+  const activeInquiryForm = buildInquiryProfileStepReply(state, {
+    now: new Date('2026-12-01T02:00:00Z'),
+  });
+  assert.equal(isCompletedFlowReply(activeBookingForm), false);
+  assert.equal(isCompletedFlowReply(activeVisitForm), false);
+  assert.equal(isCompletedFlowReply(activeInquiryForm), false);
+  assert.equal(
+    shouldShowNewEntryLauncher([
+      {
+        id: 'qa-only',
+        question: 'Are pets allowed?',
+        reply: {
+          kind: 'answer',
+          message: 'Yes, leashed pets are welcome outdoors.',
+          sources: [],
+          suggestions: ['Facilities'],
+          actions: [],
+        },
+      },
+    ]),
+    false,
+  );
+
+  // 6. Fresh-entry reset clears prior completed fields and supports a distinct new inquiry ticket
+  const firstTicket = resolveInquiryTicketNumber(state);
+  resetEntryFieldsForNewFlow(state);
+  assert.equal(state.client.name, '');
+  assert.equal(state.booking.eventType, '');
+  assert.equal(state.booking.bookingReference, '');
+  assert.equal(state.flags.siteVisitReference, '');
+  assert.equal(state.flags.siteVisitDate, '');
+  assert.equal(state.flags.directBookingFinalized, false);
+  assert.equal(state.flags.inquiryFinalized, false);
+
+  const freshTurnId = randomUUID();
+  state.flags.inquiryTicketReference = formatConciergeTicketNumber(freshTurnId);
+  const secondTicket = resolveInquiryTicketNumber(state);
+  assert.notEqual(secondTicket, firstTicket);
+  assert.equal(conversationSummary(state).ticketNumber, secondTicket);
+
+  // 7. Starting a second ocular visit preserves Visit #1 in history while inline edit replaces only the matching reference
+  const visitDone2 = buildSiteVisitSummaryReply(state, {
+    visitReference: 'ZION-VST-2099-0002',
+    purpose: 'visit_only',
+    dateIso: '2099-12-12',
+    timeSlot: '2:00 PM – 3:00 PM',
+    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
+    savedToRegistry: true,
+    emailSent: true,
+  });
+  let thread: ChatExchangeRecord[] = [{ id: 'sv-1', question: '', reply: visitDone1 }];
+  thread = mergeExchangeIntoHistory(thread, {
+    id: 'sv-form-2',
+    question: 'Start a new ocular visit',
+    reply: activeVisitForm,
+  });
+  assert.equal(thread.length, 2);
+  assert.equal(shouldShowNewEntryLauncher(thread), false);
+
+  thread = mergeExchangeIntoHistory(
+    thread,
+    { id: 'sv-2', question: 'Confirm ocular visit', reply: visitDone2 },
+    { selectedAction: { type: 'submit_site_visit' } },
+  );
+  assert.equal(thread.length, 2);
+  assert.equal(thread[0]?.id, 'sv-1');
+  assert.equal(thread[1]?.id, 'sv-2');
+  assert.equal(shouldShowNewEntryLauncher(thread), true);
+
+  // Editing Visit #2 replaces Visit #2 in-place without erasing Visit #1
+  thread = mergeExchangeIntoHistory(
+    thread,
+    { id: 'sv-2-edited', question: 'Updated visit', reply: visitDone2 },
+    { selectedAction: { type: 'submit_site_visit' } },
+  );
+  assert.equal(thread.length, 2);
+  assert.equal(thread[0]?.id, 'sv-1');
+  assert.equal(thread[1]?.id, 'sv-2-edited');
+});
+
+test('completed booking, inquiry, and ocular visit flows show Start a New Entry and preserve prior entries on fresh submissions', () => {
+  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+  state.client.name = 'Elena Santos';
+  state.client.email = 'elena@example.test';
+  state.client.phone = '+63 917 888 1234';
+  state.client.facebookAccount = 'facebook.com/elena.santos';
+  state.booking.eventType = 'Wedding';
+  state.booking.packageName = 'Zion Classic';
+  state.booking.guests = 100;
+  state.booking.dates = ['2099-12-20'];
+
+  // 1. Completed Event Booking -> shows Start a New Entry and hides bottom suggestions
+  const bookingDone = buildDirectBookingConfirmationReply(state, {
+    bookingReference: 'ZION-BK-2099-9001',
+    venue: 'Selah Hall',
+    estimatedTotalLabel: '₱219,000',
+    downpaymentLabel: '₱43,800 (20%)',
+    remainingBalanceLabel: '₱175,200',
+    paymentMethod: 'Bank Transfer',
+    savedToBookingSystem: true,
+    emailSent: true,
+  });
+  assert.equal(isCompletedFlowReply(bookingDone), true);
+  assert.equal(
+    shouldShowNewEntryLauncher([{ id: 'bk-1', question: '', reply: bookingDone }]),
+    true,
+  );
+  assert.equal(
+    shouldHideBottomSuggestions([{ id: 'bk-1', question: '', reply: bookingDone }]),
+    true,
+  );
+
+  // 2. Completed Ocular Visit -> shows Start a New Entry
+  const visitDone1 = buildSiteVisitSummaryReply(state, {
+    visitReference: 'ZION-VST-2099-0001',
+    purpose: 'visit_only',
+    dateIso: '2099-12-10',
+    timeSlot: '10:00 AM – 11:00 AM',
+    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
+    savedToRegistry: true,
+    emailSent: true,
+  });
+  assert.equal(isCompletedFlowReply(visitDone1), true);
+  assert.equal(shouldShowNewEntryLauncher([{ id: 'sv-1', question: '', reply: visitDone1 }]), true);
+
+  // 3. Completed Inquiry (no pending site visit prompt) -> shows Start a New Entry
+  const inquiryDone = buildFinalizedInquirySummaryReply(state, {
+    savedToSheet: true,
+    emailSent: true,
+    promptSiteVisit: false,
+  });
+  assert.equal(isCompletedFlowReply(inquiryDone), true);
+  assert.equal(
+    shouldShowNewEntryLauncher([{ id: 'inq-1', question: '', reply: inquiryDone }]),
+    true,
+  );
+
+  // 4. Inquiry still prompting Yes/No for site visit -> waits until decision completes
+  state.flags.siteVisitStatus = null;
+  const inquiryAwaitingVisitDecision = buildFinalizedInquirySummaryReply(state, {
+    savedToSheet: true,
+    emailSent: true,
+    promptSiteVisit: true,
+  });
+  assert.equal(isCompletedFlowReply(inquiryAwaitingVisitDecision), false);
+  const declinedVisit = buildSiteVisitDeclinedReply(state);
+  assert.equal(isCompletedFlowReply(declinedVisit), true);
+  assert.equal(
+    shouldShowNewEntryLauncher([{ id: 'inq-declined', question: 'No', reply: declinedVisit }]),
+    true,
+  );
+  assert.equal(
+    shouldHideBottomSuggestions([{ id: 'inq-declined', question: 'No', reply: declinedVisit }]),
+    true,
+  );
+
+  // 5. Active forms and regular Q&A never show Start a New Entry
+  const activeBookingForm = buildBookingJourneyReply(state, {
+    now: new Date('2026-12-01T02:00:00Z'),
+  });
+  const activeVisitForm = buildSiteVisitFormReply(state, {
+    purpose: 'visit_only',
+    now: new Date('2026-12-01T02:00:00Z'),
+  });
+  const activeInquiryForm = buildInquiryProfileStepReply(state, {
+    now: new Date('2026-12-01T02:00:00Z'),
+  });
+  assert.equal(isCompletedFlowReply(activeBookingForm), false);
+  assert.equal(isCompletedFlowReply(activeVisitForm), false);
+  assert.equal(isCompletedFlowReply(activeInquiryForm), false);
+  assert.equal(
+    shouldShowNewEntryLauncher([
+      {
+        id: 'qa-only',
+        question: 'Are pets allowed?',
+        reply: {
+          kind: 'answer',
+          message: 'Yes, leashed pets are welcome outdoors.',
+          sources: [],
+          suggestions: ['Facilities'],
+          actions: [],
+        },
+      },
+    ]),
+    false,
+  );
+
+  // 6. Fresh-entry reset clears prior completed fields and supports a distinct new inquiry ticket
+  const firstTicket = resolveInquiryTicketNumber(state);
+  resetEntryFieldsForNewFlow(state);
+  assert.equal(state.client.name, '');
+  assert.equal(state.booking.eventType, '');
+  assert.equal(state.booking.bookingReference, '');
+  assert.equal(state.flags.siteVisitReference, '');
+  assert.equal(state.flags.siteVisitDate, '');
+  assert.equal(state.flags.directBookingFinalized, false);
+  assert.equal(state.flags.inquiryFinalized, false);
+
+  const freshTurnId = randomUUID();
+  state.flags.inquiryTicketReference = formatConciergeTicketNumber(freshTurnId);
+  const secondTicket = resolveInquiryTicketNumber(state);
+  assert.notEqual(secondTicket, firstTicket);
+  assert.equal(conversationSummary(state).ticketNumber, secondTicket);
+
+  // 7. Starting a second ocular visit preserves Visit #1 in history while inline edit replaces only the matching reference
+  const visitDone2 = buildSiteVisitSummaryReply(state, {
+    visitReference: 'ZION-VST-2099-0002',
+    purpose: 'visit_only',
+    dateIso: '2099-12-12',
+    timeSlot: '2:00 PM – 3:00 PM',
+    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
+    savedToRegistry: true,
+    emailSent: true,
+  });
+  let thread: ChatExchangeRecord[] = [{ id: 'sv-1', question: '', reply: visitDone1 }];
+  thread = mergeExchangeIntoHistory(thread, {
+    id: 'sv-form-2',
+    question: 'Start a new ocular visit',
+    reply: activeVisitForm,
+  });
+  assert.equal(thread.length, 2);
+  assert.equal(shouldShowNewEntryLauncher(thread), false);
+
+  thread = mergeExchangeIntoHistory(
+    thread,
+    { id: 'sv-2', question: 'Confirm ocular visit', reply: visitDone2 },
+    { selectedAction: { type: 'submit_site_visit' } },
+  );
+  assert.equal(thread.length, 2);
+  assert.equal(thread[0]?.id, 'sv-1');
+  assert.equal(thread[1]?.id, 'sv-2');
+  assert.equal(shouldShowNewEntryLauncher(thread), true);
+
+  // Editing Visit #2 replaces Visit #2 in-place without erasing Visit #1
+  thread = mergeExchangeIntoHistory(
+    thread,
+    { id: 'sv-2-edited', question: 'Updated visit', reply: visitDone2 },
+    { selectedAction: { type: 'submit_site_visit' } },
+  );
+  assert.equal(thread.length, 2);
+  assert.equal(thread[0]?.id, 'sv-1');
+  assert.equal(thread[1]?.id, 'sv-2-edited');
 });

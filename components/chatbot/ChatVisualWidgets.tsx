@@ -219,8 +219,8 @@ export function ChatPackageShowcaseWidget({
             disabled={disabled || !onAction}
             onClick={() =>
               onAction?.({
-                type: 'start_inquiry',
-                label: `Inquire about ${activePkg.name}`,
+                type: 'start_direct_booking',
+                label: `Book ${activePkg.shortName} directly`,
                 value: JSON.stringify({
                   eventType: activePkg.eventType,
                   packageName: activePkg.shortName,
@@ -228,19 +228,29 @@ export function ChatPackageShowcaseWidget({
               })
             }
           >
-            <span>Inquire This Package</span>
+            <span>Book Directly Here</span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
 
           <div className={styles.showcaseLinkGrid}>
-            <Link
-              href={activePkg.bookingHref}
-              className={styles.widgetSecondaryLink}
-              onClick={onNavigate}
+            <button
+              type="button"
+              className={styles.widgetSecondaryBtn}
+              disabled={disabled || !onAction}
+              onClick={() =>
+                onAction?.({
+                  type: 'start_inquiry',
+                  label: `Inquire about ${activePkg.name}`,
+                  value: JSON.stringify({
+                    eventType: activePkg.eventType,
+                    packageName: activePkg.shortName,
+                  }).slice(0, 180),
+                })
+              }
             >
-              <span>Book Now</span>
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
+              <span>Inquire</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
             <Link
               href={activePkg.detailsHref}
               className={styles.widgetSecondaryLink}
@@ -322,7 +332,7 @@ export function ChatFacilityShowcaseWidget({
         ) : null}
         <div className={styles.showcaseMediaOverlay}>
           <span className={styles.showcaseMediaSub}>
-            Venue {activeSpace.number} · {activeSpace.category}
+            Setting {activeSpace.number} · {activeSpace.category}
           </span>
           <h4 className={styles.showcaseMediaTitle}>{activeSpace.name}</h4>
         </div>
@@ -346,43 +356,34 @@ export function ChatFacilityShowcaseWidget({
             className={styles.widgetPrimaryBtn}
             disabled={disabled || !onAction}
             onClick={() =>
-              onAction?.({
-                type: 'start_inquiry',
-                label:
-                  activeSpace.id === 'venue-only'
-                    ? 'Inquire about Venue Only'
-                    : `Arrange a site visit for ${activeSpace.name}`,
-                value:
-                  activeSpace.id === 'venue-only'
-                    ? JSON.stringify({ eventType: 'Venue Only', packageName: 'Venue Only' })
-                    : undefined,
-              })
+              onAction?.(
+                activeSpace.id === 'venue-only'
+                  ? {
+                      type: 'start_direct_booking',
+                      label: 'Book Venue Only directly',
+                      value: JSON.stringify({ eventType: 'Venue Only', packageName: 'Venue Only' }),
+                    }
+                  : {
+                      type: 'start_site_visit',
+                      label: `Arrange an ocular visit for ${activeSpace.name}`,
+                    },
+              )
             }
           >
             <span>
-              {activeSpace.id === 'venue-only' ? 'Inquire Venue Only' : 'Arrange a Site Visit'}
+              {activeSpace.id === 'venue-only' ? 'Book Venue Only Here' : 'Arrange an Ocular Visit'}
             </span>
             <ArrowRight size={15} aria-hidden="true" />
           </button>
 
-          <div className={styles.showcaseLinkGrid}>
-            <Link
-              href={activeSpace.detailsHref}
-              className={styles.widgetSecondaryLink}
-              onClick={onNavigate}
-            >
-              <span>Explore Facilities</span>
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-            <Link
-              href={activeSpace.bookingHref}
-              className={styles.widgetSecondaryLink}
-              onClick={onNavigate}
-            >
-              <span>Book Now</span>
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
+          <Link
+            href={activeSpace.detailsHref}
+            className={styles.widgetSecondaryLink}
+            onClick={onNavigate}
+          >
+            <span>Explore Facilities</span>
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </div>
@@ -453,40 +454,49 @@ export function ChatBookingGuideWidget({
             className={styles.widgetPrimaryBtn}
             disabled={disabled || !onAction}
             onClick={() =>
-              onAction?.({
-                type: 'show_calendar',
-                label: 'Show me the event calendar',
-              })
+              onAction?.(
+                data.title.includes('Ocular')
+                  ? {
+                      type: 'start_site_visit',
+                      label: 'Arrange an Ocular Visit',
+                    }
+                  : {
+                      type: 'start_direct_booking',
+                      label: 'Book an Event Directly',
+                    },
+              )
             }
           >
             <Calendar size={15} aria-hidden="true" />
-            <span>Check Live Calendar</span>
-          </button>
-
-          <button
-            type="button"
-            className={styles.widgetSecondaryBtn}
-            disabled={disabled || !onAction}
-            onClick={() =>
-              onAction?.({
-                type: 'start_inquiry',
-                label: 'Start Inquiry Form',
-              })
-            }
-          >
-            <span>Start Guided Inquiry</span>
-            <ArrowRight size={14} aria-hidden="true" />
+            <span>
+              {data.title.includes('Ocular')
+                ? 'Arrange Ocular Visit Now'
+                : 'Book Event Directly Here'}
+            </span>
           </button>
 
           <div className={styles.showcaseLinkGrid}>
-            <Link
-              href={data.bookingHref}
-              className={styles.widgetSecondaryLink}
-              onClick={onNavigate}
+            <button
+              type="button"
+              className={styles.widgetSecondaryBtn}
+              disabled={disabled || !onAction}
+              onClick={() =>
+                onAction?.(
+                  data.title.includes('Ocular')
+                    ? {
+                        type: 'start_inquiry_with_site_visit',
+                        label: 'Ocular Visit + Event Inquiry',
+                      }
+                    : {
+                        type: 'start_inquiry',
+                        label: 'Start Inquiry Form',
+                      },
+                )
+              }
             >
-              <span>Book Now</span>
-              <ArrowUpRight size={14} aria-hidden="true" />
-            </Link>
+              <span>{data.title.includes('Ocular') ? 'Visit + Inquiry' : 'Start Inquiry'}</span>
+              <ArrowRight size={14} aria-hidden="true" />
+            </button>
             <Link
               href={data.contactHref}
               className={styles.widgetSecondaryLink}

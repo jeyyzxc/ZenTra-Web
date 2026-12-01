@@ -84,18 +84,18 @@ export const publicPageHeroes = {
     {
       title: 'Selah Hall',
       subtitle:
-        'Host your gathering in a refined indoor venue with a bright and elegant atmosphere.',
+        'Host your gathering in a refined indoor setting with a bright and elegant atmosphere.',
       imageSrc:
         '/images/events/weddings/spring-garden-inspired-wedding-of-carlo-isabel-khim-cruz-wedding-and-event-designer-florist-stylist.webp',
       imageAlt: 'Interior view of Selah Hall',
     },
     {
-      title: 'The Pavilion Garden',
+      title: 'The Garden Hall',
       subtitle:
         'Celebrate outdoors with greenery, open air, and the beauty of the Zion surroundings.',
       imageSrc:
         '/images/events/holidays/elegant-christmas-wedding-ideas-for-a-timeless-holiday-celebration.webp',
-      imageAlt: 'The Pavilion Garden event space',
+      imageAlt: 'The Garden Hall event space',
     },
     {
       title: 'The Pool and Scenic Grounds',
@@ -144,11 +144,11 @@ export const publicPageHeroes = {
       imageAlt: 'The scenic location of Zion Events Place',
     },
     {
-      title: 'Plan a Site Visit',
-      subtitle: 'See the spaces in person and imagine how your event can come together at Zion.',
+      title: 'Plan an Ocular Visit',
+      subtitle: 'See the settings in person and imagine how your event can come together at Zion.',
       imageSrc:
         '/images/events/corporate/meetings-and-events-at-the-ballantyne-charlotte-north-carolina.webp',
-      imageAlt: 'A Zion venue space available for site visits',
+      imageAlt: 'A Zion event space available for ocular visits',
     },
     {
       title: 'Talk Through Your Vision',

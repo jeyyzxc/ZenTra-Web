@@ -573,7 +573,7 @@ export function buildIntelligentPackageComparison(
         })),
         {
           type: 'previous_inquiry_step',
-          label: 'View All Package Choices',
+          label: 'All Package Choices',
           value: 'guests',
         },
       ]

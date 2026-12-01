@@ -25,8 +25,8 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
   const [animationUnavailable, setAnimationUnavailable] = useState(false);
   const dismissButton = useRef<HTMLButtonElement>(null);
   const engaged = hovered || focused;
-  const allowMotion = ready && documentVisible && !reducedMotion && !open;
-  const greetingRotationEnabled = allowMotion && greetingsEnabled;
+  const allowMotion = ready && greetingsEnabled && documentVisible && !reducedMotion && !open;
+  const greetingRotationEnabled = allowMotion;
   const waveMotionEnabled = allowMotion && engaged;
 
   useEffect(() => {
@@ -87,8 +87,8 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
             ref={dismissButton}
             type="button"
             className={styles.dismiss}
-            aria-label="Dismiss greeting"
-            title="Dismiss greeting"
+            aria-label="Dismiss greeting and stop animation"
+            title="Dismiss greeting and stop animation"
             onClick={() => {
               setGreetingsEnabled(false);
               buttonRef.current?.focus({ preventScroll: true });

@@ -362,10 +362,10 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
               Place in person.
             </p>
             <OpenChatbotButton
-              prompt="What are your visiting hours and how do I arrange a site visit?"
+              prompt="What are your visiting hours and how do I arrange an ocular visit?"
               className="relative z-10 inline-flex items-center border-b-[1.5px] border-zion-accent/40 pb-1 text-sm font-bold uppercase tracking-[0.2em] text-accent-ink transition-colors duration-300 hover:border-zion-accent hover:text-ink"
             >
-              Arrange a Visit{' '}
+              Arrange an Ocular Visit{' '}
               <span className="ml-2 transition-transform group-hover:translate-x-1">→</span>
             </OpenChatbotButton>
           </section>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Building2,
   Cake,
   Calendar,
+  CalendarCheck,
   Check,
   CheckCircle2,
   Clock,
@@ -19,13 +20,27 @@ import {
   Heart,
   Mail,
   Pencil,
-  Phone,
   Sparkles,
   Ticket,
-  User,
   Users,
+  X,
 } from 'lucide-react';
+import { formatReadableDate } from '@/lib/booking/booking-helpers';
+import { evaluateConciergeDate } from '@/lib/chatbot/concierge-enhancements';
+import { computeDirectBookingPricing } from '@/lib/chatbot/direct-booking-flow';
+import { CONCIERGE_EVENT_OPTIONS, getConciergePackageOptions } from '@/lib/chatbot/inquiry-flow';
 import type { ChatReplyWidget, ReceptionistAction } from '@/lib/chatbot/types';
+import {
+  ChatContactFieldSet,
+  ChatGuestStepperCard,
+  ChatInlineDatePicker,
+  ChatJourneyHeader,
+  composeFullPhone,
+  scrollChatLogToWidget,
+  splitPhoneForCountry,
+  validateChatContactValues,
+  type ChatContactValues,
+} from './ChatFormPrimitives';
 import styles from './Chatbot.module.css';
 
 type InquiryFormData = Extract<ChatReplyWidget, { type: 'inquiry_form' }>;
@@ -33,6 +48,14 @@ type EventSelectorData = Extract<ChatReplyWidget, { type: 'event_selector' }>;
 type PackageSelectorData = Extract<ChatReplyWidget, { type: 'package_selector' }>;
 type GuestSelectorData = Extract<ChatReplyWidget, { type: 'guest_selector' }>;
 type InquirySummaryData = Extract<ChatReplyWidget, { type: 'inquiry_summary' }>;
+
+const INQUIRY_STEPS = [
+  { number: 1, label: 'Contact' },
+  { number: 2, label: 'Event' },
+  { number: 3, label: 'Package' },
+  { number: 4, label: 'Guests' },
+  { number: 5, label: 'Review' },
+] as const;
 
 function EventOptionIcon({ id }: { id: string }) {
   const lower = id.toLowerCase();
@@ -50,15 +73,19 @@ function WidgetStepHeader({
   step,
   title,
   subtitle,
+  prefix,
 }: {
   step: 1 | 2 | 3 | 4 | 5;
   title: string;
   subtitle?: string;
+  prefix?: string;
 }) {
   return (
     <div className={styles.stepProgressBlock}>
       <div className={styles.widgetHeaderRow}>
-        <span className={styles.widgetStepBadge}>Step {step} of 5</span>
+        <span className={styles.widgetStepBadge}>
+          {prefix ? `${prefix} · Step ${step} of 5` : `Step ${step} of 5`}
+        </span>
         <span className={styles.widgetTitle}>{title}</span>
       </div>
       {subtitle ? <p className={styles.widgetSub}>{subtitle}</p> : null}
@@ -112,137 +139,551 @@ export function ChatInquiryFormWidget({
   onAction?: (action: ReceptionistAction) => void;
 }) {
   const uid = useId();
-  const [fullName, setFullName] = useState(data.initialName ?? '');
-  const [email, setEmail] = useState(data.initialEmail ?? '');
-  const [phone, setPhone] = useState(data.initialPhone ?? '');
+  const cardRef = useRef<HTMLFormElement | null>(null);
+  const hasMountedRef = useRef(false);
+  const initialPhoneParts = useMemo(
+    () => splitPhoneForCountry(data.initialPhone),
+    [data.initialPhone],
+  );
+  const todayIso = useMemo(() => {
+    if (data.todayIso) return data.todayIso;
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }, [data.todayIso]);
+
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [editingReviewStep, setEditingReviewStep] = useState<null | 1 | 2 | 3 | 4>(null);
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    scrollChatLogToWidget(cardRef.current);
+  }, [step]);
+
+  const [contact, setContact] = useState<ChatContactValues>({
+    fullName: data.initialName ?? '',
+    email: data.initialEmail ?? '',
+    countryCode: initialPhoneParts.countryCode,
+    phone: initialPhoneParts.phone,
+    facebookAccount: data.initialFacebook ?? '',
+  });
+  const [eventType, setEventType] = useState(data.initialEventType ?? '');
+  const [packageName, setPackageName] = useState(data.initialPackageName ?? '');
+  const [guestCount, setGuestCount] = useState(data.initialGuests ?? 100);
+  const [targetDate, setTargetDate] = useState(data.prefilledDate ?? '');
+  const [notes, setNotes] = useState('');
+  const [showContactErrors, setShowContactErrors] = useState(false);
   const [fieldError, setFieldError] = useState('');
+
+  const bookedSet = useMemo(
+    () => new Set(data.confirmedBookedDates ?? []),
+    [data.confirmedBookedDates],
+  );
+  const inquiredSet = useMemo(
+    () => new Set(data.activeInquiryDates ?? []),
+    [data.activeInquiryDates],
+  );
+
+  const packageOptions = useMemo(
+    () => getConciergePackageOptions(eventType || 'Wedding'),
+    [eventType],
+  );
+
+  const livePricing = useMemo(() => {
+    if (!eventType || !packageName) return null;
+    return computeDirectBookingPricing(eventType, packageName, guestCount, targetDate);
+  }, [eventType, packageName, guestCount, targetDate]);
+
+  const handleSelectEventType = (nextEvent: string) => {
+    setEventType(nextEvent);
+    const nextPackages = getConciergePackageOptions(nextEvent);
+    if (!nextPackages.some((pkg) => pkg.label === packageName)) {
+      setPackageName(nextPackages[0]?.label ?? 'Custom Proposal');
+    }
+    setFieldError('');
+  };
+
+  const validateDate = (iso: string): string => {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      return 'Please select your target event date.';
+    }
+    if (iso < todayIso) {
+      return 'Please choose today or an upcoming open date.';
+    }
+    const evaluated = evaluateConciergeDate(iso, bookedSet, inquiredSet);
+    if (evaluated.indicator !== 'available' && evaluated.indicator !== 'inquired') {
+      return `${evaluated.readable} is unavailable (${evaluated.label}).`;
+    }
+    return '';
+  };
+
+  const handleNextStep = () => {
+    setFieldError('');
+    if (step === 1) {
+      setShowContactErrors(true);
+      const validation = validateChatContactValues(contact);
+      if (validation.firstError) {
+        setFieldError(validation.firstError);
+        return;
+      }
+      setStep(2);
+      setMaxUnlockedStep((prev) => (prev < 2 ? 2 : prev));
+      return;
+    }
+    if (step === 2) {
+      if (!eventType) {
+        setFieldError('Please select an event type.');
+        return;
+      }
+      setStep(3);
+      setMaxUnlockedStep((prev) => (prev < 3 ? 3 : prev));
+      return;
+    }
+    if (step === 3) {
+      if (!packageName) {
+        setFieldError('Please select a package option.');
+        return;
+      }
+      setStep(4);
+      setMaxUnlockedStep((prev) => (prev < 4 ? 4 : prev));
+      return;
+    }
+    if (step === 4) {
+      if (guestCount < 10 || guestCount > 500) {
+        setFieldError('Please enter a guest count between 10 and 500.');
+        return;
+      }
+      setStep(5);
+      setMaxUnlockedStep(5);
+    }
+  };
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
     if (disabled || !onAction) return;
 
-    const cleanName = fullName.trim().replace(/\s+/g, ' ');
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPhone = phone.trim();
-    const digitsPhone = cleanPhone.replace(/[\s()-]/g, '');
+    setShowContactErrors(true);
+    const contactValidation = validateChatContactValues(contact);
+    if (contactValidation.firstError) {
+      setFieldError(contactValidation.firstError);
+      return;
+    }
+    if (!eventType) {
+      setFieldError('Please choose an event type.');
+      return;
+    }
+    if (!packageName) {
+      setFieldError('Please choose a package option.');
+      return;
+    }
+    if (guestCount < 10 || guestCount > 500) {
+      setFieldError('Please enter an estimated guest count between 10 and 500.');
+      return;
+    }
+    const dateErr = validateDate(targetDate);
+    if (dateErr) {
+      setFieldError(dateErr);
+      return;
+    }
 
-    if (cleanName.length < 2) {
-      setFieldError('Please enter your full name.');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      setFieldError('Please enter a valid active email address.');
-      return;
-    }
-    if (!/^(?:\+639\d{9}|09\d{9}|\+?\d{10,15})$/.test(digitsPhone)) {
-      setFieldError('Please enter a valid active mobile number (for example, 0917 123 4567).');
-      return;
-    }
-
+    const fullPhone = composeFullPhone(contact.countryCode, contact.phone);
     setFieldError('');
+    setEditingReviewStep(null);
     onAction({
-      type: 'submit_inquiry_profile',
-      label: `Submitted inquiry contact details for ${cleanName.slice(0, 60)}`,
+      type: 'submit_complete_inquiry',
+      label: `Submitted ${eventType} inquiry (${packageName}, ${guestCount} pax)`,
       value: JSON.stringify({
-        name: cleanName.slice(0, 90),
-        email: cleanEmail.slice(0, 120),
-        phone: digitsPhone.slice(0, 24),
+        strictBookingParity: true,
+        name: contact.fullName.trim().replace(/\s+/g, ' ').slice(0, 100),
+        email: contact.email.trim().toLowerCase().slice(0, 254),
+        phone: fullPhone.slice(0, 30),
+        facebookAccount: contact.facebookAccount.trim().slice(0, 180),
+        eventType,
+        packageName,
+        guests: guestCount,
+        targetDate,
+        notes: notes.trim().slice(0, 260),
       }),
     });
   };
 
+  const stepMeta: Record<1 | 2 | 3 | 4 | 5, { title: string; subtitle: string }> = {
+    1: { title: 'Contact Info', subtitle: 'Enter your contact details to request a quote.' },
+    2: { title: 'Event Type', subtitle: 'Select the celebration you are planning.' },
+    3: {
+      title: `${eventType || 'Event'} Packages`,
+      subtitle: 'Choose a package or compare options.',
+    },
+    4: { title: 'Guest Count', subtitle: 'Set your estimated guest headcount.' },
+    5: { title: 'Date & Review', subtitle: 'Choose your date and review before submitting.' },
+  };
+
   return (
     <form
+      ref={cardRef}
       className={styles.widgetCard}
       onSubmit={handleSubmit}
       noValidate
-      aria-label="Client basic inquiry information form"
+      aria-label="Zion event inquiry journey"
     >
       <div className={styles.widgetTopAccent} aria-hidden="true" />
       <div className={styles.widgetInner}>
-        <WidgetStepHeader
-          step={1}
-          title="Basic Information"
-          subtitle="So our coordinators can prepare your personalized event summary."
+        <ChatJourneyHeader
+          badge={`Inquiry · Step ${step} of 5`}
+          title={stepMeta[step].title}
+          subtitle={stepMeta[step].subtitle}
+          steps={INQUIRY_STEPS}
+          currentStep={step}
+          maxUnlockedStep={maxUnlockedStep}
+          disabled={disabled}
+          onJumpStep={(target) => {
+            setStep(target as 1 | 2 | 3 | 4 | 5);
+            setFieldError('');
+          }}
         />
 
-        {data.prefilledDateReadable ? (
+        {step === 1 && data.prefilledDateReadable ? (
           <div className={styles.widgetNotice}>
-            <Calendar size={15} aria-hidden="true" />
+            <Calendar size={14} aria-hidden="true" />
             <span>
               Saved target date: <strong>{data.prefilledDateReadable}</strong>
             </span>
           </div>
         ) : null}
 
-        <div className={styles.formField}>
-          <label htmlFor={`${uid}-name`} className={styles.formLabel}>
-            Full Name <span aria-hidden="true">*</span>
-          </label>
-          <div className={styles.inputIconWrap}>
-            <User size={15} className={styles.inputFieldIcon} aria-hidden="true" />
-            <input
-              id={`${uid}-name`}
-              type="text"
-              required
-              autoComplete="name"
-              disabled={disabled}
-              value={fullName}
-              onChange={(e) => {
-                setFullName(e.target.value);
-                if (fieldError) setFieldError('');
-              }}
-              placeholder="e.g., Maria Clara Santos"
-              className={styles.formInputWithIcon}
-            />
-          </div>
-        </div>
+        {/* STEP 1: CONTACT DETAILS */}
+        {step === 1 ? (
+          <ChatContactFieldSet
+            uid={`${uid}-inq`}
+            values={contact}
+            onChange={(patch) => {
+              setContact((prev) => ({ ...prev, ...patch }));
+              if (fieldError) setFieldError('');
+            }}
+            disabled={disabled}
+            showErrors={showContactErrors}
+          />
+        ) : null}
 
-        <div className={styles.formField}>
-          <label htmlFor={`${uid}-email`} className={styles.formLabel}>
-            Active Email Address <span aria-hidden="true">*</span>
-          </label>
-          <div className={styles.inputIconWrap}>
-            <Mail size={15} className={styles.inputFieldIcon} aria-hidden="true" />
-            <input
-              id={`${uid}-email`}
-              type="email"
-              required
-              autoComplete="email"
-              disabled={disabled}
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (fieldError) setFieldError('');
-              }}
-              placeholder="e.g., maria@example.com"
-              className={styles.formInputWithIcon}
-            />
+        {/* STEP 2: EVENT TYPE */}
+        {step === 2 ? (
+          <div className={styles.eventPillGrid} role="radiogroup" aria-label="Choose event type">
+            {CONCIERGE_EVENT_OPTIONS.map((option) => {
+              const selected = eventType === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  disabled={disabled}
+                  aria-checked={selected}
+                  title={option.tagline}
+                  className={`${styles.eventPillBtn} ${selected ? styles.optionCardSelected : ''}`}
+                  onClick={() => handleSelectEventType(option.id)}
+                >
+                  <span className={styles.eventPillIcon}>
+                    <EventOptionIcon id={option.id} />
+                  </span>
+                  <span className={styles.eventPillLabel}>{option.label}</span>
+                  {selected ? (
+                    <Check size={15} className={styles.eventPillCheck} aria-hidden="true" />
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        ) : null}
 
-        <div className={styles.formField}>
-          <label htmlFor={`${uid}-phone`} className={styles.formLabel}>
-            Active Phone Number <span aria-hidden="true">*</span>
-          </label>
-          <div className={styles.inputIconWrap}>
-            <Phone size={15} className={styles.inputFieldIcon} aria-hidden="true" />
-            <input
-              id={`${uid}-phone`}
-              type="tel"
-              required
-              autoComplete="tel"
-              disabled={disabled}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                if (fieldError) setFieldError('');
-              }}
-              placeholder="e.g., 0917 123 4567"
-              className={styles.formInputWithIcon}
-            />
+        {/* STEP 3: OFFICIAL PACKAGE */}
+        {step === 3 ? (
+          <div className={styles.journeyStepBody}>
+            <div
+              className={styles.packageCompactList}
+              role="radiogroup"
+              aria-label="Package options"
+            >
+              {packageOptions.map((pkg) => {
+                const selected = packageName === pkg.label;
+                return (
+                  <button
+                    key={pkg.id}
+                    type="button"
+                    role="radio"
+                    disabled={disabled}
+                    aria-checked={selected}
+                    className={`${styles.packageCompactBtn} ${selected ? styles.optionCardSelected : ''}`}
+                    onClick={() => {
+                      setPackageName(pkg.label);
+                      setFieldError('');
+                    }}
+                  >
+                    <span className={styles.packageCompactTop}>
+                      <span className={styles.packageCompactTitle}>{pkg.label}</span>
+                      <span className={styles.packageCompactRight}>
+                        <span className={styles.packageCompactPrice}>
+                          {pkg.compactPrice || pkg.priceRange}
+                        </span>
+                        {selected ? (
+                          <Check
+                            size={15}
+                            className={styles.packageCompactCheck}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className={styles.packageCompactMeta}>
+                      {pkg.compactMeta || pkg.guests}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {onAction ? (
+              <button
+                type="button"
+                className={styles.widgetSecondaryBtnCompact}
+                disabled={disabled}
+                onClick={() =>
+                  onAction({
+                    type: 'compare_packages',
+                    label: `Compare ${eventType || 'Wedding'} packages`,
+                  })
+                }
+              >
+                <Columns2 size={14} aria-hidden="true" />
+                <span>Compare Packages</span>
+              </button>
+            ) : null}
           </div>
-        </div>
+        ) : null}
+
+        {/* STEP 4: GUEST COUNT + LIVE ESTIMATE */}
+        {step === 4 ? (
+          <ChatGuestStepperCard
+            uid={`${uid}-inq`}
+            guests={guestCount}
+            onChange={(next) => {
+              setGuestCount(next);
+              setFieldError('');
+            }}
+            disabled={disabled}
+            pricePreview={
+              livePricing
+                ? {
+                    label: `${packageName} Estimate`,
+                    totalLabel: livePricing.estimatedTotalLabel,
+                    note: `Downpayment: ${livePricing.downpaymentLabel}`,
+                  }
+                : undefined
+            }
+          />
+        ) : null}
+
+        {/* STEP 5: DATE, NOTES & 4 INLINE-EDITABLE REVIEW CARDS */}
+        {step === 5 ? (
+          <div className={styles.journeyStepBody}>
+            <ChatInlineDatePicker
+              id={`${uid}-inq-date`}
+              label="Target Event Date"
+              value={targetDate}
+              todayIso={todayIso}
+              confirmedBookedDates={bookedSet}
+              activeInquiryDates={inquiredSet}
+              disabled={disabled}
+              placeholder="Select your target event date"
+              onChange={(iso) => {
+                setTargetDate(iso);
+                setFieldError('');
+              }}
+            />
+
+            <div className={styles.formField}>
+              <label htmlFor={`${uid}-inq-notes`} className={styles.formLabel}>
+                Questions or Notes (Optional)
+              </label>
+              <input
+                id={`${uid}-inq-notes`}
+                type="text"
+                disabled={disabled}
+                value={notes}
+                maxLength={260}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g., Custom catering menu or styling questions"
+                className={styles.formInput}
+              />
+            </div>
+
+            <div className={styles.reviewSummaryCard}>
+              <div className={styles.reviewSummaryRow}>
+                <div className={styles.reviewCardHeader}>
+                  <span className={styles.reviewCardStep}>Contact</span>
+                  <button
+                    type="button"
+                    className={styles.inlineEditToggle}
+                    disabled={disabled}
+                    onClick={() => setEditingReviewStep(editingReviewStep === 1 ? null : 1)}
+                  >
+                    {editingReviewStep === 1 ? (
+                      <>
+                        <Check size={12} aria-hidden="true" />
+                        <span>Done</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pencil size={12} aria-hidden="true" />
+                        <span>Edit</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                {editingReviewStep === 1 ? (
+                  <div className={styles.inlineEditBox}>
+                    <ChatContactFieldSet
+                      uid={`${uid}-inq-rev`}
+                      values={contact}
+                      onChange={(patch) => setContact((prev) => ({ ...prev, ...patch }))}
+                      disabled={disabled}
+                      showErrors={showContactErrors}
+                    />
+                  </div>
+                ) : (
+                  <>
+                    <p className={styles.reviewCardValue}>{contact.fullName}</p>
+                    <p className={styles.reviewCardSub}>
+                      {contact.email} · {composeFullPhone(contact.countryCode, contact.phone)}
+                    </p>
+                    <p className={styles.reviewCardSub}>Facebook: {contact.facebookAccount}</p>
+                  </>
+                )}
+              </div>
+
+              <div className={styles.reviewSummaryRow}>
+                <div className={styles.reviewCardHeader}>
+                  <span className={styles.reviewCardStep}>Event Type</span>
+                  <button
+                    type="button"
+                    className={styles.inlineEditToggle}
+                    disabled={disabled}
+                    onClick={() => setEditingReviewStep(editingReviewStep === 2 ? null : 2)}
+                  >
+                    {editingReviewStep === 2 ? (
+                      <>
+                        <Check size={12} aria-hidden="true" />
+                        <span>Done</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pencil size={12} aria-hidden="true" />
+                        <span>Edit</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                {editingReviewStep === 2 ? (
+                  <select
+                    aria-label="Edit event type"
+                    value={eventType}
+                    onChange={(e) => handleSelectEventType(e.target.value)}
+                    className={styles.formInput}
+                  >
+                    {CONCIERGE_EVENT_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className={styles.reviewCardValue}>{eventType}</p>
+                )}
+              </div>
+
+              <div className={styles.reviewSummaryRow}>
+                <div className={styles.reviewCardHeader}>
+                  <span className={styles.reviewCardStep}>Package</span>
+                  <button
+                    type="button"
+                    className={styles.inlineEditToggle}
+                    disabled={disabled}
+                    onClick={() => setEditingReviewStep(editingReviewStep === 3 ? null : 3)}
+                  >
+                    {editingReviewStep === 3 ? (
+                      <>
+                        <Check size={12} aria-hidden="true" />
+                        <span>Done</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pencil size={12} aria-hidden="true" />
+                        <span>Edit</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                {editingReviewStep === 3 ? (
+                  <select
+                    aria-label="Edit package"
+                    value={packageName}
+                    onChange={(e) => setPackageName(e.target.value)}
+                    className={styles.formInput}
+                  >
+                    {packageOptions.map((pkg) => (
+                      <option key={pkg.id} value={pkg.label}>
+                        {pkg.label} ({pkg.compactPrice || pkg.priceRange})
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p className={styles.reviewCardValue}>
+                    {packageName}
+                    {livePricing ? ` · ${livePricing.estimatedTotalLabel}` : ''}
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.reviewSummaryRow}>
+                <div className={styles.reviewCardHeader}>
+                  <span className={styles.reviewCardStep}>Estimated Guests</span>
+                  <button
+                    type="button"
+                    className={styles.inlineEditToggle}
+                    disabled={disabled}
+                    onClick={() => setEditingReviewStep(editingReviewStep === 4 ? null : 4)}
+                  >
+                    {editingReviewStep === 4 ? (
+                      <>
+                        <Check size={12} aria-hidden="true" />
+                        <span>Done</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pencil size={12} aria-hidden="true" />
+                        <span>Edit</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+                {editingReviewStep === 4 ? (
+                  <ChatGuestStepperCard
+                    uid={`${uid}-inq-rev`}
+                    guests={guestCount}
+                    onChange={setGuestCount}
+                    disabled={disabled}
+                  />
+                ) : (
+                  <p className={styles.reviewCardValue}>
+                    {guestCount} pax
+                    {targetDate ? ` · ${formatReadableDate(targetDate)}` : ''}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {fieldError ? (
           <p className={styles.widgetError} role="alert">
@@ -250,10 +691,43 @@ export function ChatInquiryFormWidget({
           </p>
         ) : null}
 
-        <button type="submit" className={styles.widgetPrimaryBtn} disabled={disabled || !onAction}>
-          <span>Continue to Event Type</span>
-          <ArrowRight size={16} aria-hidden="true" />
-        </button>
+        <div className={styles.widgetFooterRow}>
+          {step > 1 ? (
+            <button
+              type="button"
+              className={styles.widgetBackBtn}
+              disabled={disabled}
+              onClick={() => {
+                setStep((prev) => (prev > 1 ? ((prev - 1) as 1 | 2 | 3 | 4 | 5) : 1));
+                setFieldError('');
+              }}
+            >
+              <ArrowLeft size={14} aria-hidden="true" />
+              <span>Back</span>
+            </button>
+          ) : null}
+
+          {step < 5 ? (
+            <button
+              type="button"
+              className={`${styles.widgetPrimaryBtn} ${styles.widgetFooterGrow}`}
+              disabled={disabled}
+              onClick={handleNextStep}
+            >
+              <span>Continue</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              className={`${styles.widgetPrimaryBtn} ${styles.widgetFooterGrow}`}
+              disabled={disabled || !onAction}
+            >
+              <span>Submit Event Inquiry</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </button>
+          )}
+        </div>
       </div>
     </form>
   );
@@ -268,11 +742,21 @@ export function ChatEventSelectorWidget({
   disabled?: boolean;
   onAction?: (action: ReceptionistAction) => void;
 }) {
+  const isBooking = data.flowMode === 'direct_booking';
   return (
     <div className={styles.widgetCard} role="group" aria-label="Choose your event type">
       <div className={styles.widgetTopAccent} aria-hidden="true" />
       <div className={styles.widgetInner}>
-        <WidgetStepHeader step={2} title="Event Type" subtitle="Choose your celebration." />
+        <WidgetStepHeader
+          step={isBooking ? 1 : 2}
+          prefix={isBooking ? 'Booking' : undefined}
+          title="Event Type"
+          subtitle={
+            isBooking
+              ? 'Choose the event you are hosting.'
+              : 'Select the type of event you are inquiring about.'
+          }
+        />
 
         <div className={styles.eventPillGrid}>
           {data.options.map((option) => {
@@ -355,14 +839,16 @@ export function ChatPackageSelectorWidget({
   disabled?: boolean;
   onAction?: (action: ReceptionistAction) => void;
 }) {
+  const isBooking = data.flowMode === 'direct_booking';
   return (
     <div className={styles.widgetCard} role="region" aria-label="Choose your event package">
       <div className={styles.widgetTopAccent} aria-hidden="true" />
       <div className={styles.widgetInner}>
         <WidgetStepHeader
-          step={3}
+          step={isBooking ? 2 : 3}
+          prefix={isBooking ? 'Booking' : undefined}
           title={`${data.eventType} Packages`}
-          subtitle="Tap a package to continue, or ask Zeni to compare."
+          subtitle="Choose a package or compare options."
         />
 
         <div className={styles.packageCompactList}>
@@ -428,10 +914,6 @@ export function ChatPackageSelectorWidget({
             <span>Compare Packages</span>
           </button>
         </div>
-
-        <p className={styles.widgetHint}>
-          Want a quick pairing? Ask Zeni to compare any two packages (e.g., Classic vs Premium).
-        </p>
       </div>
     </div>
   );
@@ -470,14 +952,16 @@ export function ChatGuestSelectorWidget({
     });
   };
 
+  const isBooking = data.flowMode === 'direct_booking';
   return (
     <div className={styles.widgetCard} role="region" aria-label="Select estimated guest count">
       <div className={styles.widgetTopAccent} aria-hidden="true" />
       <div className={styles.widgetInner}>
         <WidgetStepHeader
-          step={4}
+          step={isBooking ? 3 : 4}
+          prefix={isBooking ? 'Booking' : undefined}
           title="Estimated Guests"
-          subtitle="Pick a preset or enter your expected headcount."
+          subtitle="Select a preset or enter your guest count."
         />
 
         <div className={styles.guestChipGrid}>
@@ -562,7 +1046,34 @@ export function ChatInquirySummaryWidget({
   onNavigate: () => void;
   onAction?: (action: ReceptionistAction) => void;
 }) {
+  const uid = useId();
+  const initialPhoneParts = useMemo(() => splitPhoneForCountry(data.phone), [data.phone]);
+  const todayIso = useMemo(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }, []);
+
   const [copied, setCopied] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [editContact, setEditContact] = useState<ChatContactValues>({
+    fullName: data.fullName,
+    email: data.email,
+    countryCode: initialPhoneParts.countryCode,
+    phone: initialPhoneParts.phone,
+    facebookAccount: data.facebookAccount ?? '',
+  });
+  const [editEventType, setEditEventType] = useState(data.eventType);
+  const [editPackageName, setEditPackageName] = useState(data.packageName);
+  const [editGuests, setEditGuests] = useState(data.guests);
+  const [editDate, setEditDate] = useState(data.targetDate);
+  const [showEditErrors, setShowEditErrors] = useState(false);
+  const [editError, setEditError] = useState('');
+
+  const availablePackages = useMemo(
+    () => getConciergePackageOptions(editEventType || 'Wedding'),
+    [editEventType],
+  );
+  const emptySet = useMemo(() => new Set<string>(), []);
 
   const handleCopyTicket = async () => {
     try {
@@ -574,6 +1085,51 @@ export function ChatInquirySummaryWidget({
     }
   };
 
+  const handleSaveInlineEdit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (disabled || !onAction) return;
+
+    setShowEditErrors(true);
+    const contactValidation = validateChatContactValues(editContact);
+    if (contactValidation.firstError) {
+      setEditError(contactValidation.firstError);
+      return;
+    }
+    if (!Number.isFinite(editGuests) || editGuests < 10 || editGuests > 500) {
+      setEditError('Please enter a guest count between 10 and 500.');
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(editDate)) {
+      setEditError('Please select a valid target event date.');
+      return;
+    }
+
+    const fullPhone = composeFullPhone(editContact.countryCode, editContact.phone);
+    setEditError('');
+    setIsEditing(false);
+    onAction({
+      type: 'update_inquiry_inline',
+      label: `Updated inquiry details (${editEventType}, ${editPackageName})`,
+      value: JSON.stringify({
+        strictBookingParity: true,
+        name: editContact.fullName.trim().replace(/\s+/g, ' ').slice(0, 90),
+        email: editContact.email.trim().toLowerCase().slice(0, 120),
+        phone: fullPhone.slice(0, 30),
+        facebookAccount: editContact.facebookAccount.trim().slice(0, 180),
+        eventType: editEventType,
+        packageName: editPackageName,
+        guests: editGuests,
+        targetDate: editDate,
+      }),
+    });
+  };
+
+  const statusText = data.emailQueued
+    ? `Confirmation email queued for ${data.email}.`
+    : data.emailSent
+      ? `Confirmation email sent to ${data.email}.`
+      : `Inquiry saved under ${data.ticketNumber}.`;
+
   return (
     <div className={styles.summaryCard} role="region" aria-label="Official client inquiry summary">
       <div className={styles.widgetTopAccent} aria-hidden="true" />
@@ -583,7 +1139,7 @@ export function ChatInquirySummaryWidget({
             <span className={styles.widgetIconBadge} aria-hidden="true">
               <Sparkles size={14} />
             </span>
-            <span className={styles.summaryTitle}>Official Inquiry Summary</span>
+            <span className={styles.summaryTitle}>Inquiry Summary</span>
           </div>
           <div className={styles.ticketRow}>
             <span className={styles.ticketBadge}>
@@ -608,96 +1164,211 @@ export function ChatInquirySummaryWidget({
           </div>
         </div>
 
-        <dl className={styles.summaryGrid}>
-          <div className={styles.summaryRow}>
-            <dt>Client Name</dt>
-            <dd>{data.fullName}</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Email Address</dt>
-            <dd>{data.email}</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Phone Number</dt>
-            <dd>{data.phone}</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Event Type</dt>
-            <dd>{data.eventType}</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Selected Package</dt>
-            <dd>{data.packageName}</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Estimated Guests</dt>
-            <dd>{data.guests} guests</dd>
-          </div>
-          <div className={styles.summaryRow}>
-            <dt>Target Event Date</dt>
-            <dd>
-              {data.targetDateReadable}
-              <span className={styles.summaryDateNote}>{data.dateStatusLabel}</span>
-            </dd>
-          </div>
-          {data.siteVisitDateReadable ? (
-            <div className={styles.summaryRow}>
-              <dt>Requested Site Visit</dt>
-              <dd>{data.siteVisitDateReadable}</dd>
+        {isEditing ? (
+          <form className={styles.inlineEditBox} onSubmit={handleSaveInlineEdit} noValidate>
+            <div className={styles.inlineEditHeader}>
+              <span className={styles.inlineEditTitle}>Edit Inquiry Details</span>
+              <button
+                type="button"
+                className={styles.inlineEditToggle}
+                onClick={() => {
+                  setIsEditing(false);
+                  setEditError('');
+                }}
+              >
+                <X size={13} aria-hidden="true" />
+                <span>Cancel</span>
+              </button>
             </div>
-          ) : null}
-        </dl>
+
+            <ChatContactFieldSet
+              uid={`${uid}-edit`}
+              values={editContact}
+              onChange={(patch) => setEditContact((prev) => ({ ...prev, ...patch }))}
+              disabled={disabled}
+              showErrors={showEditErrors}
+            />
+
+            <div className={styles.formField}>
+              <label htmlFor={`${uid}-edit-event`} className={styles.formLabel}>
+                Event Type
+              </label>
+              <select
+                id={`${uid}-edit-event`}
+                value={editEventType}
+                disabled={disabled}
+                onChange={(e) => {
+                  const nextEvent = e.target.value;
+                  setEditEventType(nextEvent);
+                  const nextOptions = getConciergePackageOptions(nextEvent);
+                  if (!nextOptions.some((pkg) => pkg.label === editPackageName)) {
+                    setEditPackageName(nextOptions[0]?.label ?? 'Custom Proposal');
+                  }
+                }}
+                className={styles.formInput}
+              >
+                {CONCIERGE_EVENT_OPTIONS.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={styles.formField}>
+              <label htmlFor={`${uid}-edit-package`} className={styles.formLabel}>
+                Package
+              </label>
+              <select
+                id={`${uid}-edit-package`}
+                value={editPackageName}
+                disabled={disabled}
+                onChange={(e) => setEditPackageName(e.target.value)}
+                className={styles.formInput}
+              >
+                {availablePackages.map((pkg) => (
+                  <option key={pkg.id} value={pkg.label}>
+                    {pkg.label} ({pkg.compactPrice})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <ChatGuestStepperCard
+              uid={`${uid}-edit`}
+              guests={editGuests}
+              onChange={setEditGuests}
+              disabled={disabled}
+            />
+
+            <ChatInlineDatePicker
+              id={`${uid}-edit-date`}
+              label="Target Event Date"
+              value={editDate}
+              todayIso={todayIso}
+              confirmedBookedDates={emptySet}
+              disabled={disabled}
+              onChange={setEditDate}
+            />
+
+            {editError ? (
+              <p className={styles.widgetError} role="alert">
+                {editError}
+              </p>
+            ) : null}
+
+            <button
+              type="submit"
+              className={styles.widgetPrimaryBtn}
+              disabled={disabled || !onAction}
+            >
+              <Check size={15} aria-hidden="true" />
+              <span>Save Changes</span>
+            </button>
+          </form>
+        ) : (
+          <dl className={styles.summaryGrid}>
+            <div className={styles.summaryRow}>
+              <dt>Client</dt>
+              <dd>
+                {data.fullName}
+                <span className={styles.summaryDateNote}>
+                  {data.email} · {data.phone}
+                </span>
+                {data.facebookAccount ? (
+                  <span className={styles.summaryDateNote}>Facebook: {data.facebookAccount}</span>
+                ) : null}
+              </dd>
+            </div>
+            <div className={styles.summaryRow}>
+              <dt>Event &amp; Package</dt>
+              <dd>
+                {data.eventType} · {data.packageName} ({data.guests} pax)
+              </dd>
+            </div>
+            <div className={styles.summaryRow}>
+              <dt>Target Event Date</dt>
+              <dd>
+                {data.targetDateReadable}
+                <span className={styles.summaryDateNote}>{data.dateStatusLabel}</span>
+              </dd>
+            </div>
+            {data.siteVisitDateReadable ? (
+              <div className={styles.summaryRow}>
+                <dt>Ocular Visit</dt>
+                <dd>{data.siteVisitDateReadable}</dd>
+              </div>
+            ) : null}
+          </dl>
+        )}
 
         <div
           className={data.emailQueued ? styles.summaryStatusQueued : styles.summaryStatusStack}
           role="status"
         >
           <p className={styles.summaryStatusLine}>
-            <CheckCircle2 size={15} aria-hidden="true" />
-            <span>
-              {data.savedToSheet
-                ? 'Recorded in Zion Events Place Inquiry Registry.'
-                : 'Saved securely in your Zion Concierge inquiry queue.'}
-            </span>
-          </p>
-          <p className={styles.summaryStatusLine}>
             {data.emailQueued ? (
               <Clock size={15} aria-hidden="true" />
-            ) : (
+            ) : data.emailSent ? (
               <Mail size={15} aria-hidden="true" />
+            ) : (
+              <CheckCircle2 size={15} aria-hidden="true" />
             )}
-            <span>
-              {data.emailQueued
-                ? `Confirmation email for ${data.email} is queued and will be sent automatically as soon as our automated service returns to normal.`
-                : data.emailSent
-                  ? `Formal confirmation email sent to ${data.email}. If not in your inbox, kindly check your Spam or Junk folder.`
-                  : `If you do not receive a confirmation email at ${data.email}, please check your Spam or Junk folder or contact our team.`}
-            </span>
+            <span>{statusText}</span>
           </p>
         </div>
 
+        <div className={styles.nextStepsBox}>
+          <p className={styles.nextStepsTitle}>Next Steps</p>
+          <ol className={styles.nextStepsList}>
+            <li>Our coordinator will follow up within 24 hours with a tailored quote.</li>
+            <li>Keep {data.ticketNumber} handy when booking or visiting Zion Events Place.</li>
+          </ol>
+        </div>
+
         <div className={styles.summaryActions}>
-          <Link
-            href={data.bookingAutoFillHref}
-            className={styles.summaryPrimaryLink}
-            onClick={onNavigate}
-          >
-            <span>Proceed to Book Now</span>
-            <ArrowUpRight size={16} aria-hidden="true" />
-          </Link>
+          {onAction ? (
+            <button
+              type="button"
+              className={styles.widgetPrimaryBtn}
+              disabled={disabled}
+              onClick={() =>
+                onAction({
+                  type: 'start_direct_booking',
+                  label: `Book ${data.eventType}`,
+                  value: JSON.stringify({
+                    eventType: data.eventType,
+                    packageName: data.packageName,
+                    guests: data.guests,
+                    date: data.targetDate,
+                  }),
+                })
+              }
+            >
+              <CalendarCheck size={15} aria-hidden="true" />
+              <span>Book an Event</span>
+            </button>
+          ) : (
+            <Link
+              href={data.bookingAutoFillHref}
+              className={styles.summaryPrimaryLink}
+              onClick={onNavigate}
+            >
+              <span>Proceed to Book Now</span>
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          )}
           <button
             type="button"
             className={styles.widgetSecondaryBtn}
             disabled={disabled || !onAction}
-            onClick={() =>
-              onAction?.({
-                type: 'edit_inquiry_details',
-                label: 'Update my inquiry details',
-              })
-            }
+            onClick={() => {
+              setIsEditing((prev) => !prev);
+              setEditError('');
+            }}
           >
             <Pencil size={15} aria-hidden="true" />
-            <span>Update Details</span>
+            <span>{isEditing ? 'Close Editor' : 'Edit Details'}</span>
           </button>
         </div>
       </div>

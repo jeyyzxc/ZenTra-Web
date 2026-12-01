@@ -19,7 +19,13 @@ import {
   formatReadableIsoDate,
   isOcularVisitRequest,
 } from '@/lib/chatbot/concierge-enhancements';
-import { extractFirstName, sanitizeConciergeText } from '@/lib/chatbot/format-reply';
+import {
+  classifyReplyVerbosity,
+  detectConversationTone,
+  extractFirstName,
+  sanitizeConciergeText,
+  truncateAtCompleteSentence,
+} from '@/lib/chatbot/format-reply';
 import {
   isInquiryComplete,
   normalizeConciergeEventType,
@@ -31,6 +37,7 @@ import {
 } from '@/lib/chatbot/package-comparison';
 import type { ReceptionistCommand } from '@/lib/chatbot/receptionist';
 import type { ChatReply, ChatSource, ReceptionistAction } from '@/lib/chatbot/types';
+import { BRAND } from '@/config/brand';
 import { prisma } from '@/lib/prisma';
 import { readOrchestrationSettings } from './developer-settings';
 
@@ -52,12 +59,16 @@ const ALLOWED_ACTION_TYPES = new Set<ReceptionistAction['type']>([
   'accept_terms',
   'confirm_handoff',
   'start_booking',
+  'start_direct_booking',
+  'submit_direct_booking',
   'check_availability',
   'request_human',
   'confirm_escalation',
   'resume',
   'start_inquiry',
+  'start_inquiry_with_site_visit',
   'submit_inquiry_profile',
+  'submit_complete_inquiry',
   'select_event_type',
   'select_inquiry_package',
   'compare_packages',
@@ -65,10 +76,13 @@ const ALLOWED_ACTION_TYPES = new Set<ReceptionistAction['type']>([
   'select_event_date',
   'previous_inquiry_step',
   'restart_inquiry',
+  'start_site_visit',
+  'submit_site_visit',
   'site_visit_decision',
   'site_visit_timing',
   'select_site_visit_date',
   'edit_inquiry_details',
+  'update_inquiry_inline',
   'show_calendar',
 ]);
 
@@ -76,6 +90,8 @@ export type N8nTurnExecutionResult =
   | { status: 'ok'; reply: ChatReply }
   | { status: 'not_configured' }
   | { status: 'degraded'; reason: string };
+
+export type ZeniConfirmationKind = 'booking' | 'ocular_visit' | 'inquiry';
 
 export interface InquiryFinalizationPayload {
   schemaVersion: 'zion.receptionist-turn.v1';
@@ -92,14 +108,18 @@ export interface InquiryFinalizationPayload {
   logoBase64?: string;
   logoMimeType?: string;
   bookingAutoFillUrl: string;
+  mapsUrl?: string;
   inquiryRecord: {
+    submissionKind?: ZeniConfirmationKind;
     ticketNumber: string;
     conversationId: string;
     fullName: string;
     firstName: string;
     email: string;
     phone: string;
+    facebookAccount?: string;
     eventType: string;
+    eventTheme?: string;
     packageName: string;
     targetDate: string;
     targetDateReadable: string;
@@ -108,11 +128,57 @@ export interface InquiryFinalizationPayload {
     inquiryDetails: string;
     status: string;
     notes: string;
+    sourceLabel?: string;
+    statusLabel?: string;
+    estimatedTotalLabel?: string;
+    downpaymentLabel?: string;
+    remainingBalanceLabel?: string;
+    paymentChannel?: string;
+    paymentModeLabel?: string;
+    paymentSenderName?: string;
+    paymentReferenceNumber?: string;
+    proofFileName?: string;
     siteVisitStatus?: string;
     siteVisitPreference?: string;
     siteVisitDate?: string;
     siteVisitDateReadable?: string;
+    siteVisitTimeSlot?: string;
+    visitorPhotoFileName?: string;
+    visitorPhotoUrl?: string;
   };
+}
+
+export interface UnifiedConfirmationEmailInput {
+  submissionKind: ZeniConfirmationKind;
+  referenceNumber: string;
+  conversationId?: string;
+  turnId?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  facebookAccount?: string;
+  eventType?: string;
+  eventTheme?: string;
+  packageName?: string;
+  guestCount?: number;
+  targetDateIso?: string;
+  targetDateReadable?: string;
+  venue?: string;
+  estimatedTotalLabel?: string;
+  downpaymentLabel?: string;
+  remainingBalanceLabel?: string;
+  paymentChannel?: string;
+  paymentModeLabel?: string;
+  paymentSenderName?: string;
+  paymentReferenceNumber?: string;
+  proofFileName?: string;
+  siteVisitDateIso?: string;
+  siteVisitDateReadable?: string;
+  siteVisitTimeSlot?: string;
+  visitorPhotoFileName?: string;
+  visitorPhotoUrl?: string;
+  notes?: string;
+  sourceLabel?: string;
 }
 
 // Short cooldown circuit breaker so clients do not sit through repeated 18s timeouts
@@ -205,6 +271,7 @@ function normalizeRemoteReply(
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const candidate = raw as Record<string, unknown>;
   if (candidate.aiEngine === 'fallback') return null;
+  if (candidate.error || candidate.status === 'error' || candidate.success === false) return null;
   const rawMessage =
     typeof candidate.message === 'string' && candidate.message.trim()
       ? candidate.message.trim()
@@ -214,6 +281,14 @@ function normalizeRemoteReply(
           ? candidate.text.trim()
           : '';
   if (!rawMessage) return null;
+  // Reject raw n8n or LLM infrastructure error messages so fallback activates immediately.
+  if (
+    /^(?:error in workflow|workflow could not be started|no item to return|problem in node|quota exceeded|resource_exhausted|rate limit exceeded|429 too many requests|503 service unavailable|internal server error|bad gateway|gateway timeout|unexpected error)\b/i.test(
+      rawMessage,
+    )
+  ) {
+    return null;
+  }
 
   const isGreetingReply = candidate.kind === 'greeting';
   const cleanedMessage = sanitizeConciergeText(rawMessage, {
@@ -288,7 +363,7 @@ function normalizeRemoteReply(
 
   return {
     kind,
-    message: cleanedMessage.slice(0, 2800),
+    message: truncateAtCompleteSentence(cleanedMessage, 6500),
     sources: matchedSources,
     suggestions,
     actions,
@@ -396,7 +471,10 @@ export async function executeN8nReceptionistTurn(input: {
     hasInquiryDetails: hasInquiryDetails(input.state),
     // Normal chat turns never trigger automatic spreadsheet/email finalization.
     inquiryComplete: false,
+    responseStyleHint: classifyReplyVerbosity(input.command.question),
+    toneSignal: detectConversationTone(input.command.question),
     activeInquiryStep: input.state.flags.inquiryStep ?? null,
+    activeBookingStep: input.state.flags.directBookingStep ?? null,
     comparisonRequest: isComparison
       ? {
           isCustomSubset: mentionedPackages.length >= 2,
@@ -558,7 +636,7 @@ export async function buildInquiryFinalizationPayload(input: {
   const siteVisitDate = input.state.flags.siteVisitDate || '';
   const siteVisitDateReadable = siteVisitDate ? formatReadableIsoDate(siteVisitDate) : '';
   const siteVisitNote = siteVisitDateReadable
-    ? ` | Site Visit Requested: ${siteVisitDateReadable} (${input.state.flags.siteVisitPreference === 'same_day' ? 'Same Day' : 'Scheduled Date'})`
+    ? ` | Ocular Visit Requested: ${siteVisitDateReadable} (${input.state.flags.siteVisitPreference === 'same_day' ? 'Same Day' : 'Scheduled Date'})`
     : '';
 
   return {
@@ -575,13 +653,18 @@ export async function buildInquiryFinalizationPayload(input: {
     logoUrl: `${appBaseUrl}/images/brand/logo.png`,
     ...(logoBase64 ? { logoBase64, logoMimeType: 'image/png' } : {}),
     bookingAutoFillUrl,
+    mapsUrl: BRAND.maps.directionsUrl,
     inquiryRecord: {
+      submissionKind: 'inquiry',
       ticketNumber,
       conversationId: input.state.id,
       fullName: input.state.client.name.trim(),
       firstName,
       email: input.state.client.email.trim().toLowerCase(),
       phone: input.state.client.phone.trim(),
+      ...(input.state.client.facebookAccount?.trim()
+        ? { facebookAccount: input.state.client.facebookAccount.trim() }
+        : {}),
       eventType,
       packageName,
       targetDate,
@@ -590,6 +673,8 @@ export async function buildInquiryFinalizationPayload(input: {
       guestCount: input.state.booking.guests ?? 0,
       inquiryDetails: `Package: ${packageName} | Guests: ${input.state.booking.guests ?? 0} pax | Event: ${eventType}${siteVisitNote}`,
       status: 'Complete Inquiry - Email Sent',
+      sourceLabel: 'Zeni Virtual Concierge',
+      statusLabel: 'Complete Inquiry',
       notes: `Completed via Zeni Virtual Concierge guided inquiry flow on ${new Date().toISOString().slice(0, 10)}.${siteVisitNote}`,
       ...(input.state.flags.siteVisitStatus
         ? { siteVisitStatus: input.state.flags.siteVisitStatus }
@@ -598,6 +683,180 @@ export async function buildInquiryFinalizationPayload(input: {
         ? { siteVisitPreference: input.state.flags.siteVisitPreference }
         : {}),
       ...(siteVisitDate ? { siteVisitDate, siteVisitDateReadable } : {}),
+    },
+  };
+}
+
+function todayManilaIsoFallback(): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
+  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
+  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Builds a unified Zion Concierge email & Google Sheets finalization payload
+ * covering Booked Events, Ocular Visits, and Event Inquiries using the exact
+ * branded email template, inline circular Zion logo, and Zion pinpoint map link.
+ */
+export async function buildUnifiedConfirmationEmailPayload(
+  input: UnifiedConfirmationEmailInput,
+): Promise<InquiryFinalizationPayload> {
+  const fullName = input.fullName.trim();
+  const firstName = extractFirstName(fullName) || 'Valued Guest';
+  const email = input.email.trim().toLowerCase();
+  const phone = input.phone.trim();
+  const appBaseUrl = resolvePublicAppBaseUrl();
+  const logoBase64 = await loadZionEmailLogoBase64();
+  const isOcular = input.submissionKind === 'ocular_visit';
+  const isBooking = input.submissionKind === 'booking';
+
+  const rawDate = (isOcular ? input.siteVisitDateIso : input.targetDateIso) ?? '';
+  const safeTargetDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayManilaIsoFallback();
+  const safeReadableDate =
+    (isOcular ? input.siteVisitDateReadable : input.targetDateReadable)?.trim() ||
+    formatReadableIsoDate(safeTargetDate);
+
+  const eventType = isOcular
+    ? 'Ocular Visit'
+    : normalizeConciergeEventType(input.eventType?.trim() || 'Wedding');
+  const packageName = isOcular
+    ? 'All Zion Settings (Selah Hall, Garden Hall & Pool Area)'
+    : input.packageName?.trim() || normalizeConciergePackage('', eventType);
+  const guestCount = isOcular
+    ? 1
+    : Math.max(1, Number.isFinite(input.guestCount) ? Number(input.guestCount) : 50);
+
+  const prefillParams = new URLSearchParams({
+    fromConcierge: '1',
+    ticket: input.referenceNumber,
+    fullName,
+    email,
+    phone,
+  });
+  if (!isOcular) {
+    prefillParams.set('eventType', eventType);
+    if (packageName) prefillParams.set('packageTier', packageName);
+    prefillParams.set('guestCount', String(guestCount));
+    prefillParams.set('eventDate', safeTargetDate);
+  }
+  const bookingAutoFillUrl = `${appBaseUrl}/booking?${prefillParams.toString()}`;
+
+  const sourceLabel =
+    input.sourceLabel?.trim() ||
+    (isBooking
+      ? 'Book Now — Event Booking'
+      : isOcular
+        ? 'Book Now — Ocular Visit'
+        : 'Book Now — Event Inquiry');
+  const statusLabel = isBooking
+    ? 'Booking & Downpayment Submitted'
+    : isOcular
+      ? 'Ocular Visit Scheduled'
+      : 'Complete Inquiry';
+
+  const detailSegments = isOcular
+    ? [
+        `Ocular Visit: ${safeReadableDate}${input.siteVisitTimeSlot ? ` at ${input.siteVisitTimeSlot}` : ''}`,
+        `Tour Scope: ${packageName}`,
+        input.facebookAccount ? `Facebook: ${input.facebookAccount}` : null,
+        input.visitorPhotoFileName ? `Visitor ID Photo: ${input.visitorPhotoFileName}` : null,
+      ]
+    : isBooking
+      ? [
+          `Package: ${packageName}`,
+          `Guests: ${guestCount} pax`,
+          `Event: ${eventType}`,
+          input.eventTheme ? `Theme: ${input.eventTheme}` : null,
+          input.estimatedTotalLabel ? `Total: ${input.estimatedTotalLabel}` : null,
+          input.downpaymentLabel ? `Downpayment: ${input.downpaymentLabel}` : null,
+          input.paymentChannel ? `Channel: ${input.paymentChannel}` : null,
+          input.paymentReferenceNumber ? `Payment Ref: ${input.paymentReferenceNumber}` : null,
+        ]
+      : [
+          `Package: ${packageName}`,
+          `Guests: ${guestCount} pax`,
+          `Event: ${eventType}`,
+          input.facebookAccount ? `Facebook: ${input.facebookAccount}` : null,
+        ];
+
+  const inquiryDetails = detailSegments.filter(Boolean).join(' | ');
+  const notesText = [
+    `${sourceLabel} (${input.referenceNumber}) recorded on ${new Date().toISOString().slice(0, 10)}.`,
+    input.notes?.trim() ? `Client Notes: ${input.notes.trim()}` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return {
+    schemaVersion: 'zion.receptionist-turn.v1',
+    event: 'receptionist.inquiry.completed',
+    sentAt: new Date().toISOString(),
+    conversationId: input.conversationId || `web-${input.submissionKind}-${input.referenceNumber}`,
+    turnId: input.turnId || `${input.submissionKind}-${input.referenceNumber}-${Date.now()}`,
+    conversationTurn: 1,
+    alreadyGreeted: true,
+    clientFirstName: firstName,
+    ticketNumber: input.referenceNumber,
+    inquiryComplete: true,
+    logoUrl: `${appBaseUrl}/images/brand/logo.png`,
+    ...(logoBase64 ? { logoBase64, logoMimeType: 'image/png' } : {}),
+    bookingAutoFillUrl,
+    mapsUrl: BRAND.maps.directionsUrl,
+    inquiryRecord: {
+      submissionKind: input.submissionKind,
+      ticketNumber: input.referenceNumber,
+      conversationId:
+        input.conversationId || `web-${input.submissionKind}-${input.referenceNumber}`,
+      fullName,
+      firstName,
+      email,
+      phone,
+      ...(input.facebookAccount?.trim() ? { facebookAccount: input.facebookAccount.trim() } : {}),
+      eventType,
+      ...(input.eventTheme?.trim() ? { eventTheme: input.eventTheme.trim() } : {}),
+      packageName,
+      targetDate: safeTargetDate,
+      targetDateReadable: safeReadableDate,
+      venue:
+        input.venue?.trim() ||
+        (isOcular
+          ? 'All Zion Settings (Selah Hall, Garden Hall & Pool Area)'
+          : 'Selah Hall & Garden Hall'),
+      guestCount,
+      inquiryDetails,
+      status: `${statusLabel} - Email Sent`,
+      notes: notesText,
+      sourceLabel,
+      statusLabel,
+      ...(input.estimatedTotalLabel ? { estimatedTotalLabel: input.estimatedTotalLabel } : {}),
+      ...(input.downpaymentLabel ? { downpaymentLabel: input.downpaymentLabel } : {}),
+      ...(input.remainingBalanceLabel
+        ? { remainingBalanceLabel: input.remainingBalanceLabel }
+        : {}),
+      ...(input.paymentChannel ? { paymentChannel: input.paymentChannel } : {}),
+      ...(input.paymentModeLabel ? { paymentModeLabel: input.paymentModeLabel } : {}),
+      ...(input.paymentSenderName ? { paymentSenderName: input.paymentSenderName } : {}),
+      ...(input.paymentReferenceNumber
+        ? { paymentReferenceNumber: input.paymentReferenceNumber }
+        : {}),
+      ...(input.proofFileName ? { proofFileName: input.proofFileName } : {}),
+      ...(isOcular
+        ? {
+            siteVisitStatus: 'scheduled',
+            siteVisitDate: safeTargetDate,
+            siteVisitDateReadable: safeReadableDate,
+            ...(input.siteVisitTimeSlot ? { siteVisitTimeSlot: input.siteVisitTimeSlot } : {}),
+          }
+        : {}),
+      ...(input.visitorPhotoFileName ? { visitorPhotoFileName: input.visitorPhotoFileName } : {}),
+      ...(input.visitorPhotoUrl ? { visitorPhotoUrl: input.visitorPhotoUrl } : {}),
     },
   };
 }
@@ -698,8 +957,9 @@ export async function sendInquiryFinalizationPayload(
     const raw = (await response.json()) as Record<string, unknown>;
     const savedToSheet = raw.inquirySaved === true;
     const emailSent = raw.emailSent === true;
+    const fullySynced = savedToSheet && emailSent;
 
-    if (emailSent) {
+    if (fullySynced) {
       markN8nHealthy();
     } else {
       markN8nDegraded();
@@ -710,14 +970,20 @@ export async function sendInquiryFinalizationPayload(
         .update({
           where: { id: logId },
           data: {
-            status: emailSent ? N8nWorkflowStatus.SUCCESS : N8nWorkflowStatus.FAILED,
+            status: fullySynced ? N8nWorkflowStatus.SUCCESS : N8nWorkflowStatus.FAILED,
             completedAt: new Date(),
             responsePayload: {
               savedToSheet,
               emailSent,
               ticketNumber: enrichedPayload.ticketNumber,
             } as Prisma.InputJsonValue,
-            ...(emailSent ? {} : { errorMessage: 'Email node did not confirm delivery.' }),
+            ...(fullySynced
+              ? {}
+              : {
+                  errorMessage: !savedToSheet
+                    ? 'Spreadsheet sync node did not confirm write.'
+                    : 'Email node did not confirm delivery.',
+                }),
           },
         })
         .catch(() => undefined);
@@ -726,7 +992,13 @@ export async function sendInquiryFinalizationPayload(
     return {
       savedToSheet,
       emailSent,
-      ...(emailSent ? {} : { errorMessage: 'Email delivery was not confirmed by n8n.' }),
+      ...(fullySynced
+        ? {}
+        : {
+            errorMessage: !savedToSheet
+              ? 'Google Sheets sync was not confirmed by n8n.'
+              : 'Email delivery was not confirmed by n8n.',
+          }),
     };
   } catch (error) {
     const errorMessage =

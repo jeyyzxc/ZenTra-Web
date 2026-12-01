@@ -1,11 +1,31 @@
 'use client';
-import { useEffect, useRef } from 'react';
-import { money, paymentRules } from '@/lib/admin/domain';
+import { useEffect, useId, useRef, useState } from 'react';
+import {
+  ADMIN_PASSWORD_HISTORY_LIMIT,
+  ADMIN_PASSWORD_MIN_LENGTH,
+  evaluateAdminPasswordRules,
+  money,
+  paymentRules,
+  validateAdminNewPassword,
+} from '@/lib/admin/domain';
 import { manilaInput } from './BookingDetail';
 import type { AdminData, Inquiry, Mutate, Policy } from './types';
 import styles from './admin.module.css';
 import Image from 'next/image';
-import { LockKeyhole, Mail, Phone, Save, ShieldCheck, UserRound, ChevronDown } from 'lucide-react';
+import {
+  AlertCircle,
+  Check,
+  ChevronDown,
+  Circle,
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  Mail,
+  Phone,
+  Save,
+  ShieldCheck,
+  UserRound,
+} from 'lucide-react';
 import { BRAND } from '@/config/brand';
 import AdminAvatar from './AdminAvatar';
 export function BookingForm({
@@ -336,8 +356,28 @@ export function ProfileForm({
   busy: boolean;
   mutate: Mutate;
 }) {
+  const uid = useId();
   const displayName = user.fullName?.trim() || user.username;
   const roleLabel = user.role === 'SUPERADMIN' ? 'Super Administrator' : 'Administrator';
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [passwordFormError, setPasswordFormError] = useState('');
+
+  const passwordContext = {
+    currentPassword,
+    email: user.email,
+    username: user.username,
+    fullName: user.fullName || user.username,
+  };
+  const requiresPasswordChange = user.status === 'PASSWORD_RESET_REQUIRED';
+  const passwordEvaluation = evaluateAdminPasswordRules(newPassword, passwordContext);
+  const confirmMismatch = Boolean(confirmPassword && newPassword !== confirmPassword);
+  const showChecklist = Boolean(newPassword) || requiresPasswordChange;
+
   return (
     <div className={styles.profileWorkspace}>
       <aside className={styles.profileSummary} aria-label="Your account details">
@@ -394,13 +434,38 @@ export function ProfileForm({
         onSubmit={async (e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
+          const wantsPasswordChange = Boolean(newPassword || confirmPassword);
+          if (requiresPasswordChange && !newPassword) {
+            setPasswordFormError('A strong new password is required before continuing.');
+            return;
+          }
+          if (wantsPasswordChange) {
+            if (!currentPassword) {
+              setPasswordFormError('Enter your current password to confirm this change.');
+              return;
+            }
+            const validation = validateAdminNewPassword(newPassword, {
+              ...passwordContext,
+              fullName: String(f.get('fullName') || user.fullName || user.username),
+            });
+            if (!validation.ok) {
+              setPasswordFormError(validation.error);
+              return;
+            }
+            if (newPassword !== confirmPassword) {
+              setPasswordFormError('New password and confirmation password do not match.');
+              return;
+            }
+          }
+          setPasswordFormError('');
           try {
             await mutate('profile', {
               op: 'profile',
               fullName: f.get('fullName'),
               contactNumber: f.get('contactNumber'),
-              currentPassword: f.get('currentPassword'),
-              newPassword: f.get('newPassword'),
+              currentPassword,
+              newPassword,
+              ...(wantsPasswordChange ? { confirmPassword } : {}),
             });
           } catch {}
         }}
@@ -444,32 +509,182 @@ export function ProfileForm({
             </span>
             <div>
               <h2>Account security</h2>
-              <p>Choose a strong password to protect your account.</p>
+              <p>
+                Choose a strong password to protect your account. You cannot reuse your current or
+                last {ADMIN_PASSWORD_HISTORY_LIMIT} passwords.
+              </p>
             </div>
           </div>
           <div className={styles.formGrid}>
-            <label>
+            <label className={styles.full}>
               Current password
-              <input
-                name="currentPassword"
-                type="password"
-                autoComplete="current-password"
-                maxLength={128}
-              />
+              <span className={styles.profilePasswordWrap}>
+                <input
+                  id={`${uid}-current-password`}
+                  name="currentPassword"
+                  type={showCurrent ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  maxLength={128}
+                  disabled={busy}
+                  value={currentPassword}
+                  onChange={(event) => {
+                    setCurrentPassword(event.target.value);
+                    if (passwordFormError) setPasswordFormError('');
+                  }}
+                />
+                <button
+                  type="button"
+                  className={styles.profilePasswordToggle}
+                  disabled={busy}
+                  aria-label={showCurrent ? 'Hide current password' : 'Show current password'}
+                  aria-pressed={showCurrent}
+                  onClick={() => setShowCurrent((prev) => !prev)}
+                >
+                  {showCurrent ? (
+                    <EyeOff size={16} aria-hidden="true" />
+                  ) : (
+                    <Eye size={16} aria-hidden="true" />
+                  )}
+                </button>
+              </span>
             </label>
             <label>
               New password
-              <input
-                name="newPassword"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                maxLength={128}
-              />
+              <span className={styles.profilePasswordWrap}>
+                <input
+                  id={`${uid}-new-password`}
+                  name="newPassword"
+                  type={showNew ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={ADMIN_PASSWORD_MIN_LENGTH}
+                  maxLength={128}
+                  disabled={busy}
+                  value={newPassword}
+                  aria-invalid={Boolean(newPassword && !passwordEvaluation.ok)}
+                  aria-describedby={showChecklist ? `${uid}-password-rules` : undefined}
+                  onChange={(event) => {
+                    setNewPassword(event.target.value);
+                    if (passwordFormError) setPasswordFormError('');
+                  }}
+                />
+                <button
+                  type="button"
+                  className={styles.profilePasswordToggle}
+                  disabled={busy}
+                  aria-label={showNew ? 'Hide new password' : 'Show new password'}
+                  aria-pressed={showNew}
+                  onClick={() => setShowNew((prev) => !prev)}
+                >
+                  {showNew ? (
+                    <EyeOff size={16} aria-hidden="true" />
+                  ) : (
+                    <Eye size={16} aria-hidden="true" />
+                  )}
+                </button>
+              </span>
             </label>
+            <label>
+              Confirm new password
+              <span className={styles.profilePasswordWrap}>
+                <input
+                  id={`${uid}-confirm-password`}
+                  name="confirmPassword"
+                  type={showConfirm ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  minLength={ADMIN_PASSWORD_MIN_LENGTH}
+                  maxLength={128}
+                  disabled={busy}
+                  value={confirmPassword}
+                  aria-invalid={confirmMismatch}
+                  onChange={(event) => {
+                    setConfirmPassword(event.target.value);
+                    if (passwordFormError) setPasswordFormError('');
+                  }}
+                />
+                <button
+                  type="button"
+                  className={styles.profilePasswordToggle}
+                  disabled={busy}
+                  aria-label={
+                    showConfirm ? 'Hide confirmation password' : 'Show confirmation password'
+                  }
+                  aria-pressed={showConfirm}
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                >
+                  {showConfirm ? (
+                    <EyeOff size={16} aria-hidden="true" />
+                  ) : (
+                    <Eye size={16} aria-hidden="true" />
+                  )}
+                </button>
+              </span>
+            </label>
+
+            {showChecklist ? (
+              <div
+                id={`${uid}-password-rules`}
+                className={`${styles.full} ${styles.passwordPolicyBox}`}
+              >
+                <div className={styles.passwordStrengthHeader}>
+                  <span>Password strength</span>
+                  <strong data-strength={passwordEvaluation.score}>
+                    {newPassword ? passwordEvaluation.strengthLabel : 'Not entered'}
+                  </strong>
+                </div>
+                <div
+                  className={styles.passwordStrengthTrack}
+                  role="progressbar"
+                  aria-label="Password strength"
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  aria-valuenow={newPassword ? passwordEvaluation.score : 0}
+                >
+                  {[1, 2, 3, 4].map((segment) => (
+                    <span
+                      key={segment}
+                      className={`${styles.passwordStrengthBar} ${
+                        newPassword && passwordEvaluation.score >= segment
+                          ? styles[`passwordStrengthLevel${passwordEvaluation.score}`]
+                          : ''
+                      }`}
+                    />
+                  ))}
+                </div>
+                <ul className={styles.passwordRuleList}>
+                  {passwordEvaluation.rules.map((rule) => (
+                    <li
+                      key={rule.id}
+                      className={rule.passed ? styles.passwordRulePass : styles.passwordRulePending}
+                    >
+                      {rule.passed ? (
+                        <Check size={14} aria-hidden="true" />
+                      ) : (
+                        <Circle size={12} aria-hidden="true" />
+                      )}
+                      <span>{rule.label}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {confirmMismatch ? (
+              <p className={`${styles.full} ${styles.loginFieldError}`} role="alert">
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>New password and confirmation password do not match.</span>
+              </p>
+            ) : null}
+
+            {passwordFormError ? (
+              <p className={`${styles.full} ${styles.loginFieldError}`} role="alert">
+                <AlertCircle size={14} aria-hidden="true" />
+                <span>{passwordFormError}</span>
+              </p>
+            ) : null}
+
             <p className={`${styles.full} ${styles.help}`}>
-              Leave both password fields blank to keep your current password. A new password needs
-              at least 12 characters. Changing it signs you out of existing sessions.
+              Leave password fields blank to keep your current password. Changing your password
+              signs out all active sessions and invalidates unused recovery tokens.
             </p>
             <div className={styles.full}>
               <button className={styles.primary} disabled={busy}>

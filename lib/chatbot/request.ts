@@ -19,6 +19,8 @@ const input = z
       .object({
         type: z.enum([
           'start_booking',
+          'start_direct_booking',
+          'submit_direct_booking',
           'check_availability',
           'select_package',
           'accept_terms',
@@ -29,7 +31,9 @@ const input = z
           'confirm_change',
           'resume',
           'start_inquiry',
+          'start_inquiry_with_site_visit',
           'submit_inquiry_profile',
+          'submit_complete_inquiry',
           'select_event_type',
           'select_inquiry_package',
           'compare_packages',
@@ -37,13 +41,16 @@ const input = z
           'select_event_date',
           'previous_inquiry_step',
           'restart_inquiry',
+          'start_site_visit',
+          'submit_site_visit',
           'site_visit_decision',
           'site_visit_timing',
           'select_site_visit_date',
           'edit_inquiry_details',
+          'update_inquiry_inline',
           'show_calendar',
         ]),
-        value: z.string().max(320).optional(),
+        value: z.string().max(2800).optional(),
       })
       .strict()
       .optional(),

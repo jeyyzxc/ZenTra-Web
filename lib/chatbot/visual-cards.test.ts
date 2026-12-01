@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { BRAND } from '@/config/brand';
 import { buildOcularVisitReply } from './concierge-enhancements';
 import { createConversation } from './conversation';
 import type { ChatReply } from './types';
@@ -53,18 +54,26 @@ test('Facilities query attaches facility_showcase pre-selected on the specific s
   assert.equal(enriched.widget?.type, 'facility_showcase');
   if (enriched.widget?.type === 'facility_showcase') {
     assert.equal(enriched.widget.initialFacilityId, 'selah-hall');
-    assert.equal(enriched.widget.facilities.length, 4);
+    assert.equal(enriched.widget.facilities.length, 3);
   }
 
-  const garden = enrichReplyWithVisualsAndLinks(
-    makeBaseReply(),
-    'Tell me about the Pavilion Garden',
-    { condenseLongCopy: true },
-  );
+  const garden = enrichReplyWithVisualsAndLinks(makeBaseReply(), 'Tell me about the Garden Hall', {
+    condenseLongCopy: true,
+  });
   assert.equal(garden.widget?.type, 'facility_showcase');
   if (garden.widget?.type === 'facility_showcase') {
     assert.equal(garden.widget.initialFacilityId, 'pavilion-garden');
+    assert.ok(
+      garden.widget.facilities.some((space) => space.name === 'Garden Hall'),
+      'Expected Garden Hall in facility showcase items',
+    );
+    assert.ok(
+      !garden.widget.facilities.some((space) => /Pavilion Garden/i.test(space.name)),
+      'Expected Pavilion Garden renamed to Garden Hall',
+    );
   }
+  assert.doesNotMatch(garden.message, /site visit/i);
+  assert.doesNotMatch(garden.message, /Pavilion Garden/i);
 });
 
 test('Ocular visit reply automatically includes Contact the Zion Team link and interactive start_inquiry action', () => {
@@ -135,4 +144,29 @@ test('Internal package comparison queries never attach a redundant package_showc
     { condenseLongCopy: true },
   );
   assert.equal(allReply.widget, undefined);
+});
+
+test('Direction, map, and location queries automatically attach Zion Google Maps pinpoint and Contact Map links', () => {
+  for (const query of [
+    'Can you give me directions to visit Zion?',
+    'Please send a map guide to Zion Events Place',
+    'Where are you located? How do I get there?',
+    'Saan po located ang Zion?',
+  ]) {
+    const reply = enrichReplyWithVisualsAndLinks(
+      makeBaseReply({
+        message: `Zion Events Place is located at ${BRAND.address.full}.`,
+      }),
+      query,
+      { condenseLongCopy: true },
+    );
+    const links = resolveContextualReplyLinks(reply, query);
+    const googleMapsLink = links.find((item) => item.href === BRAND.maps.directionsUrl);
+    const contactMapLink = links.find((item) => item.href === '/contact#zion-map');
+
+    assert.ok(googleMapsLink, `Expected Google Maps pinpoint link for "${query}"`);
+    assert.equal(googleMapsLink.external, true);
+    assert.equal(googleMapsLink.emphasis, 'primary');
+    assert.ok(contactMapLink, `Expected /contact#zion-map link for "${query}"`);
+  }
 });

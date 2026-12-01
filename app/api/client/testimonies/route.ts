@@ -12,7 +12,10 @@ export const runtime = 'nodejs';
 export async function GET(request: Request) {
   try {
     await requireClientFeature('publicTestimonies');
-    return Response.json(await getPublicTestimonies(new URL(request.url)));
+    const data = await getPublicTestimonies(new URL(request.url), request);
+    return Response.json(data, {
+      headers: { 'cache-control': 'no-store' },
+    });
   } catch (error) {
     if (error instanceof Error && error.name === 'ClientFeatureDisabledError') {
       return settingsErrorResponse(error, 'Unable to load testimonies.');
@@ -30,7 +33,23 @@ export async function POST(request: Request) {
       revalidatePath('/testimonies');
       revalidatePath('/');
     }
-    return Response.json(result, { status: 201 });
+    const headers = new Headers();
+    if (result.editCookieHeader) {
+      headers.append('Set-Cookie', result.editCookieHeader);
+    }
+    return Response.json(
+      {
+        id: result.id,
+        status: result.status,
+        isPublic: result.isPublic,
+        flagged: result.flagged,
+        flagReasons: result.flagReasons,
+        testimony: result.testimony,
+        editCode: result.editCode ?? null,
+        message: result.message,
+      },
+      { status: 201, headers },
+    );
   } catch (error) {
     if (error instanceof Error && error.name === 'ClientFeatureDisabledError') {
       return settingsErrorResponse(error, 'Unable to submit testimony.');

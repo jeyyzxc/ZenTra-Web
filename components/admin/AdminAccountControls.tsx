@@ -24,6 +24,7 @@ import {
 import type { AdminNotificationSummary } from './types';
 import styles from './admin.module.css';
 import AdminAvatar from './AdminAvatar';
+import AdminZenaAssistant from './AdminZenaAssistant';
 
 export type AdminHeaderUser = {
   fullName: string | null;
@@ -114,6 +115,13 @@ export default function AdminAccountControls({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPanel(null);
       }}
     >
+      <AdminZenaAssistant
+        user={user}
+        inactive={inactive}
+        onBeforeOpen={() => setPanel(null)}
+        onNavigate={navigate}
+      />
+
       <div className={styles.accountPopoverAnchor}>
         <button
           ref={bellRef}

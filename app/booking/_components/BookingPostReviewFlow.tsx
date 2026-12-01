@@ -18,18 +18,22 @@ import {
   Copy,
   CreditCard,
   Crown,
+  Download,
+  FileImage,
   Lock,
   MapPin,
   Maximize2,
   Palette,
+  QrCode,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
   Users,
   Wallet,
   X,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type DragEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
@@ -39,90 +43,30 @@ import {
 } from './packageRecommendations';
 
 import { useReducedMotion } from '@/components/shared/useReducedMotion';
+import {
+  formatPaymentProofSize,
+  getDefaultTransferModeForChannel,
+  getPaymentChannelById,
+  PAYMENT_CHANNELS,
+  PAYMENT_PROOF_ACCEPT_ATTRIBUTE,
+  QR_ENABLED_PAYMENT_CHANNELS,
+  validateDownpaymentSubmission,
+  validatePaymentProofFileMeta,
+  type PaymentTransferMode,
+} from '@/config/payment-channels';
 
 export interface DownpaymentDetails {
   method: string;
+  paymentMode: PaymentTransferMode;
   senderName: string;
   referenceNumber: string;
   receiptFileName: string;
+  receiptMimeType: string;
+  receiptByteSize: number;
+  receiptPreviewUrl: string;
+  receiptFile: File | null;
   agreedToTerms: boolean;
 }
-
-interface PaymentChannel {
-  readonly id: string;
-  readonly label: string;
-  readonly kind: 'wallet' | 'bank' | 'cash';
-  readonly accountName: string;
-  readonly accountNumber: string;
-  readonly note: string;
-}
-
-const PAYMENT_CHANNELS: readonly PaymentChannel[] = [
-  {
-    id: 'GCash',
-    label: 'GCash',
-    kind: 'wallet',
-    accountName: 'Zion Events Place',
-    accountNumber: '0917 884 2190',
-    note: 'Instant mobile wallet transfer',
-  },
-  {
-    id: 'Maya',
-    label: 'Maya',
-    kind: 'wallet',
-    accountName: 'Zion Events Place',
-    accountNumber: '0917 884 2190',
-    note: 'Instant mobile wallet transfer',
-  },
-  {
-    id: 'GoTyme',
-    label: 'GoTyme',
-    kind: 'wallet',
-    accountName: 'Zion Events Place',
-    accountNumber: '0148 9203 7714',
-    note: 'Digital bank transfer',
-  },
-  {
-    id: 'BDO',
-    label: 'BDO',
-    kind: 'bank',
-    accountName: 'Zion Events Place Corp.',
-    accountNumber: '0045 8120 9341',
-    note: 'InstaPay / PESONet bank transfer',
-  },
-  {
-    id: 'BPI',
-    label: 'BPI',
-    kind: 'bank',
-    accountName: 'Zion Events Place Corp.',
-    accountNumber: '3089 4412 07',
-    note: 'InstaPay / PESONet bank transfer',
-  },
-  {
-    id: 'Metrobank',
-    label: 'Metrobank',
-    kind: 'bank',
-    accountName: 'Zion Events Place Corp.',
-    accountNumber: '007-412-50891-3',
-    note: 'InstaPay / PESONet bank transfer',
-  },
-  {
-    id: 'UnionBank',
-    label: 'UnionBank',
-    kind: 'bank',
-    accountName: 'Zion Events Place Corp.',
-    accountNumber: '1094 2810 4456',
-    note: 'InstaPay / PESONet bank transfer',
-  },
-  {
-    id: 'On-Hand Cash',
-    label: 'On-Hand Cash',
-    kind: 'cash',
-    accountName: 'Zion Events Place Admin Office',
-    accountNumber: 'Direct to Zion Admin',
-    note: 'Cash downpayment handed to Zion admin',
-  },
-] as const;
 
 interface PackageSuggestionsViewProps {
   eventType: string;
@@ -869,59 +813,217 @@ export function DownpaymentView({
   onBackToSuggestions,
   onSubmitDownpayment,
 }: DownpaymentViewProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [copiedAccount, setCopiedAccount] = useState(false);
   const [formError, setFormError] = useState('');
+  const [errorField, setErrorField] = useState<
+    'senderName' | 'referenceNumber' | 'receipt' | 'agreedToTerms' | null
+  >(null);
+  const [receiptError, setReceiptError] = useState('');
+  const [isDraggingProof, setIsDraggingProof] = useState(false);
+  const [lightboxMode, setLightboxMode] = useState<'qr' | 'proof' | null>(null);
 
-  const activeChannel =
-    PAYMENT_CHANNELS.find((channel) => channel.id === downpayment.method) ?? PAYMENT_CHANNELS[0];
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const senderInputRef = useRef<HTMLInputElement | null>(null);
+  const referenceInputRef = useRef<HTMLInputElement | null>(null);
+  const proofDropzoneRef = useRef<HTMLDivElement | null>(null);
+  const lightboxCloseRef = useRef<HTMLButtonElement | null>(null);
+  const lastLightboxTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const activeChannel = getPaymentChannelById(downpayment.method);
   const isCashPayment = activeChannel.kind === 'cash';
+  const hasQrOption = Boolean(activeChannel.qrCode);
+  const effectiveMode: PaymentTransferMode = isCashPayment
+    ? 'cash'
+    : hasQrOption && downpayment.paymentMode === 'qr'
+      ? 'qr'
+      : 'account';
+  const hasUploadedProof = Boolean(downpayment.receiptFile && downpayment.receiptFileName.trim());
+
+  const closeLightbox = () => {
+    setLightboxMode(null);
+    window.requestAnimationFrame(() => {
+      lastLightboxTriggerRef.current?.focus();
+    });
+  };
+
+  useEffect(() => {
+    if (!lightboxMode) return;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+
+    const focusTimer = window.setTimeout(() => {
+      lightboxCloseRef.current?.focus();
+    }, 50);
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLightboxMode(null);
+        window.requestAnimationFrame(() => {
+          lastLightboxTriggerRef.current?.focus();
+        });
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [lightboxMode]);
+
+  const handleSelectChannel = (channelId: string) => {
+    const nextChannel = getPaymentChannelById(channelId);
+    const nextMode = getDefaultTransferModeForChannel(nextChannel);
+    onChangeDownpayment((prev) => ({
+      ...prev,
+      method: nextChannel.id,
+      paymentMode: nextMode,
+    }));
+    setCopiedAccount(false);
+    setFormError('');
+    setErrorField(null);
+  };
+
+  const handleSelectTransferMode = (mode: PaymentTransferMode) => {
+    onChangeDownpayment((prev) => ({
+      ...prev,
+      paymentMode: mode,
+    }));
+  };
 
   const handleCopyAccount = async () => {
     if (isCashPayment) return;
     try {
       await navigator.clipboard.writeText(activeChannel.accountNumber.replace(/\s+/g, ''));
       setCopiedAccount(true);
-      window.setTimeout(() => setCopiedAccount(false), 2000);
+      window.setTimeout(() => setCopiedAccount(false), 2200);
     } catch {
       // Clipboard API unavailable; user can still select and copy manually.
     }
   };
 
-  const handleConfirm = () => {
-    if (downpayment.senderName.trim().length < 3) {
-      setFormError(
-        isCashPayment
-          ? 'Please enter the client or payer name who handed the cash downpayment.'
-          : 'Please enter the sender or account holder name used for the transfer.',
-      );
+  const applyProofFile = (file: File | null) => {
+    if (!file) return;
+
+    const validationError = validatePaymentProofFileMeta({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    });
+    if (validationError) {
+      setReceiptError(validationError);
+      setFormError('');
+      setErrorField('receipt');
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
       return;
     }
-    const cleanRef = downpayment.referenceNumber.trim();
-    const minRefLength = isCashPayment ? 4 : 6;
-    if (cleanRef.length < minRefLength || !/^[a-zA-Z0-9\-_\s#]+$/.test(cleanRef)) {
-      setFormError(
-        isCashPayment
-          ? 'Please enter the official receipt or acknowledgement number from Zion admin (at least 4 characters).'
-          : 'Please enter a valid payment reference number (at least 6 characters).',
-      );
-      return;
-    }
-    if (!downpayment.agreedToTerms) {
-      setFormError(
-        isCashPayment
-          ? 'Please confirm that you handed the cash downpayment directly to Zion admin.'
-          : 'Please confirm that you have sent the downpayment to lock in your event date.',
-      );
-      return;
-    }
+
+    const nextPreviewUrl = URL.createObjectURL(file);
+    onChangeDownpayment((prev) => {
+      if (prev.receiptPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.receiptPreviewUrl);
+      }
+      return {
+        ...prev,
+        receiptFileName: file.name,
+        receiptMimeType: file.type,
+        receiptByteSize: file.size,
+        receiptPreviewUrl: nextPreviewUrl,
+        receiptFile: file,
+      };
+    });
+    setReceiptError('');
     setFormError('');
+    setErrorField(null);
+  };
+
+  const handleProofInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    applyProofFile(file);
+  };
+
+  const handleProofDrop = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setIsDraggingProof(false);
+    const file = event.dataTransfer.files?.[0] ?? null;
+    applyProofFile(file);
+  };
+
+  const handleRemoveProof = () => {
+    onChangeDownpayment((prev) => {
+      if (prev.receiptPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.receiptPreviewUrl);
+      }
+      return {
+        ...prev,
+        receiptFileName: '',
+        receiptMimeType: '',
+        receiptByteSize: 0,
+        receiptPreviewUrl: '',
+        receiptFile: null,
+      };
+    });
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+    setReceiptError('');
+    setFormError('');
+    setErrorField(null);
+  };
+
+  const handleConfirm = () => {
+    const result = validateDownpaymentSubmission({
+      method: downpayment.method,
+      senderName: downpayment.senderName,
+      referenceNumber: downpayment.referenceNumber,
+      receiptFileName: downpayment.receiptFileName,
+      receiptMimeType: downpayment.receiptMimeType,
+      receiptByteSize: downpayment.receiptByteSize,
+      hasReceiptFile: Boolean(downpayment.receiptFile),
+      agreedToTerms: downpayment.agreedToTerms,
+    });
+
+    if (!result.valid) {
+      setFormError(result.message);
+      setErrorField(result.field ?? null);
+      if (result.field === 'receipt') {
+        setReceiptError(result.message);
+        proofDropzoneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else if (result.field === 'senderName') {
+        senderInputRef.current?.focus();
+      } else if (result.field === 'referenceNumber') {
+        referenceInputRef.current?.focus();
+      }
+      return;
+    }
+
+    setReceiptError('');
+    setFormError('');
+    setErrorField(null);
     onSubmitDownpayment();
   };
+
+  const proofFormatLabel =
+    downpayment.receiptMimeType === 'image/png'
+      ? 'PNG'
+      : downpayment.receiptMimeType === 'image/webp'
+        ? 'WebP'
+        : downpayment.receiptMimeType === 'image/jpeg'
+          ? 'JPG'
+          : 'Image';
 
   return (
     <section
       aria-labelledby="downpayment-heading"
-      className="w-full space-y-4 rounded-[1.75rem] border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)]/95 p-4 shadow-[0_24px_60px_-30px_color-mix(in_srgb,var(--palette-ink)_22%,transparent)] sm:p-5 lg:p-6"
+      className="w-full space-y-5 rounded-[1.75rem] border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)]/95 p-4 shadow-[0_24px_60px_-30px_color-mix(in_srgb,var(--palette-ink)_22%,transparent)] sm:p-5 lg:p-6"
     >
       {/* Modern Structured Downpayment Header & Lock Summary Strip */}
       <div className="space-y-3.5 border-b border-[var(--palette-gold)]/20 pb-4">
@@ -944,7 +1046,7 @@ export function DownpaymentView({
           <button
             type="button"
             onClick={onBackToSuggestions}
-            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)]"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isVenueOnly ? 'Edit Details' : 'Change Package'}</span>
@@ -952,7 +1054,7 @@ export function DownpaymentView({
         </div>
 
         {/* Structured Date-Lock Summary Bar */}
-        <div className="grid grid-cols-1 gap-2 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/45 p-3 sm:grid-cols-3 sm:divide-x sm:divide-[var(--palette-gold)]/20 sm:gap-0">
+        <div className="grid grid-cols-1 gap-2 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/45 p-3 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-[var(--palette-gold)]/20">
           <div className="flex items-center gap-2.5 sm:px-3">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-white)] text-[var(--palette-gold-ink)] shadow-2xs">
               <Award className="h-4 w-4" aria-hidden="true" />
@@ -998,13 +1100,20 @@ export function DownpaymentView({
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        {/* Left: Compact Payment Method & Transfer Proof Form */}
-        <div className="space-y-4 lg:col-span-8">
-          {/* 1. Payment Channel Selector — Single Row on Desktop */}
+        {/* Left: Rebuilt Payment Channel, QR / Account Card & Required Proof Form */}
+        <div className="space-y-5 lg:col-span-8">
+          {/* 1. Payment Channel Selector */}
           <div>
-            <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
-              1. Payment Channel
-            </p>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                1. Choose Payment Channel
+              </p>
+              <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-ink/70">
+                <QrCode className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]" aria-hidden="true" />
+                <span>InstaPay QR available on GCash, BPI &amp; BDO</span>
+              </span>
+            </div>
+
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {PAYMENT_CHANNELS.map((channel) => {
                 const active = downpayment.method === channel.id;
@@ -1013,17 +1122,14 @@ export function DownpaymentView({
                     key={channel.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => {
-                      onChangeDownpayment((prev) => ({ ...prev, method: channel.id }));
-                      setFormError('');
-                    }}
-                    className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all ${
+                    onClick={() => handleSelectChannel(channel.id)}
+                    className={`flex min-h-11 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 ${
                       active
-                        ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 shadow-xs ring-1 ring-[var(--palette-booklet-cover)]/60'
-                        : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] hover:border-[var(--palette-booklet-cover)]'
+                        ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/85 shadow-xs ring-1 ring-[var(--palette-booklet-cover)]/65'
+                        : 'border-[var(--palette-gold)]/25 bg-[var(--palette-white)] hover:border-[var(--palette-booklet-cover)] hover:bg-[var(--palette-paper)]'
                     }`}
                   >
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       {channel.kind === 'cash' ? (
                         <Banknote
                           className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
@@ -1040,119 +1146,374 @@ export function DownpaymentView({
                           aria-hidden="true"
                         />
                       )}
-                      <span className="font-sans text-xs font-bold text-ink">{channel.label}</span>
+                      <span className="truncate font-sans text-xs font-bold text-ink">
+                        {channel.label}
+                      </span>
                     </div>
-                    {active ? (
-                      <Check
-                        className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
-                        strokeWidth={2.6}
-                      />
-                    ) : null}
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      {channel.qrCode ? (
+                        <span
+                          className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-sans text-xs font-bold ${
+                            active
+                              ? 'bg-[var(--palette-booklet-cover)] text-ink'
+                              : 'bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]'
+                          }`}
+                        >
+                          <QrCode className="h-3 w-3" aria-hidden="true" />
+                          <span>QR</span>
+                        </span>
+                      ) : null}
+                      {active ? (
+                        <Check
+                          className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
+                          strokeWidth={2.6}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </div>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* 2. Official Account / On-Hand Cash Details — Single Compact Row */}
-          <div className="rounded-2xl border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/55 p-3.5">
-            <p className="mb-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
-              {isCashPayment
-                ? '2. On-Hand Cash Downpayment (Zion Admin)'
-                : '2. Send Downpayment to Official Account'}
-            </p>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <div className="rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-3 py-2.5">
-                <p className="font-sans text-xs text-ink/60">
-                  {isCashPayment ? 'Received By' : 'Account Name'}
+          {/* 2. Official Account & Interactive QR Code Panel */}
+          <div className="rounded-2xl border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/50 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                  {isCashPayment
+                    ? '2. On-Hand Cash Downpayment (Zion Admin)'
+                    : hasQrOption
+                      ? `2. Send Downpayment via ${activeChannel.label}`
+                      : `2. Send Downpayment to Official ${activeChannel.label} Account`}
                 </p>
-                <p className="mt-0.5 font-sans text-xs font-semibold text-ink sm:text-sm">
-                  {activeChannel.accountName}
-                </p>
-              </div>
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-3 py-2.5">
-                <div>
-                  <p className="font-sans text-xs text-ink/60">
-                    {isCashPayment ? 'Payment Mode' : `${activeChannel.label} No.`}
+                {activeChannel.accountType ? (
+                  <p className="mt-0.5 font-sans text-xs text-ink/70">
+                    {activeChannel.accountType}
+                    {activeChannel.qrCode ? ` · ${activeChannel.qrCode.networkLabel} Enabled` : ''}
                   </p>
-                  <p className="mt-0.5 font-sans text-xs font-semibold tracking-wide text-ink sm:text-sm">
-                    {activeChannel.accountNumber}
-                  </p>
-                </div>
-                {!isCashPayment ? (
-                  <button
-                    type="button"
-                    onClick={handleCopyAccount}
-                    className="inline-flex items-center gap-1 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/70 px-2.5 py-1 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50"
-                  >
-                    {copiedAccount ? (
-                      <>
-                        <Check className="h-3 w-3 text-[var(--palette-success)]" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
                 ) : null}
               </div>
-              <div className="rounded-xl border border-[var(--palette-booklet-cover)]/60 bg-[var(--palette-booklet-cover)]/25 px-3 py-2.5">
-                <p className="font-sans text-xs text-ink/70">
-                  {isCashPayment ? 'Cash Downpayment' : 'Amount Due Now'}
-                </p>
-                <p className="mt-0.5 font-serif text-base font-bold text-ink">
-                  {formatPhp(selectedRecommendation.downpaymentAmount)}
-                </p>
-              </div>
+
+              {/* Mode Switcher for Applicable QR Channels (GCash, BPI, BDO) */}
+              {hasQrOption ? (
+                <div
+                  role="group"
+                  aria-label={`${activeChannel.label} payment view mode`}
+                  className="inline-flex rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-white)] p-1 shadow-2xs"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={effectiveMode === 'qr'}
+                    onClick={() => handleSelectTransferMode('qr')}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                      effectiveMode === 'qr'
+                        ? 'bg-[var(--palette-booklet-cover)] text-ink shadow-2xs'
+                        : 'text-ink/75 hover:text-ink'
+                    }`}
+                  >
+                    <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Scan QR Code</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={effectiveMode === 'account'}
+                    onClick={() => handleSelectTransferMode('account')}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                      effectiveMode === 'account'
+                        ? 'bg-[var(--palette-booklet-cover)] text-ink shadow-2xs'
+                        : 'text-ink/75 hover:text-ink'
+                    }`}
+                  >
+                    <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Account Details</span>
+                  </button>
+                </div>
+              ) : null}
             </div>
+
+            {effectiveMode === 'qr' && activeChannel.qrCode ? (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:items-center">
+                {/* Official Scannable QR Card */}
+                <div className="flex flex-col items-center rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] p-4 shadow-2xs sm:p-5 md:col-span-5">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      lastLightboxTriggerRef.current = event.currentTarget;
+                      setLightboxMode('qr');
+                    }}
+                    aria-label={`Enlarge official ${activeChannel.label} QR code`}
+                    className="group relative flex w-full items-center justify-center overflow-hidden rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] p-3.5 transition-all duration-200 hover:border-[var(--palette-gold-ink)] hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  >
+                    <Image
+                      src={activeChannel.qrCode.src}
+                      alt={activeChannel.qrCode.alt}
+                      width={activeChannel.qrCode.width}
+                      height={activeChannel.qrCode.height}
+                      priority
+                      className="h-auto w-full max-w-[13rem] rounded-lg object-contain transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transform-none"
+                    />
+                  </button>
+
+                  {/* Modern, single-line, equal-width QR action controls */}
+                  <div className="mt-4 grid w-full grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        lastLightboxTriggerRef.current = event.currentTarget;
+                        setLightboxMode('qr');
+                      }}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
+                    >
+                      <Maximize2
+                        className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                        aria-hidden="true"
+                      />
+                      <span>Zoom QR</span>
+                    </button>
+                    <a
+                      href={activeChannel.qrCode.src}
+                      download={activeChannel.qrCode.downloadFileName}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-3.5 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
+                    >
+                      <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Save QR</span>
+                    </a>
+                  </div>
+                </div>
+
+                {/* Official Account Verification Details Beside QR */}
+                <div className="space-y-2.5 md:col-span-7">
+                  <div className="rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-3.5 py-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-sans text-xs text-ink/65">Official Account Name</p>
+                      {activeChannel.accountType ? (
+                        <span className="rounded-full bg-[var(--palette-cream)] px-2.5 py-0.5 font-sans text-xs font-semibold text-[var(--palette-gold-ink)]">
+                          {activeChannel.accountType}
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-0.5 font-sans text-sm font-bold text-ink">
+                      {activeChannel.accountName}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="font-sans text-xs text-ink/65">
+                        {activeChannel.kind === 'wallet'
+                          ? `${activeChannel.label} Mobile No.`
+                          : `${activeChannel.label} Account No.`}
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold tracking-wide text-ink">
+                        {activeChannel.accountNumber}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleCopyAccount}
+                      className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-cream)]/75 px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    >
+                      {copiedAccount ? (
+                        <>
+                          <Check
+                            className="h-3.5 w-3.5 text-[var(--palette-success)]"
+                            aria-hidden="true"
+                          />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Copy No.</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--palette-booklet-cover)]/70 bg-[var(--palette-booklet-cover)]/30 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="font-sans text-xs font-semibold text-ink/80">
+                        Exact Amount Due Now
+                      </p>
+                      <p className="font-serif text-lg font-bold text-ink">
+                        {formatPhp(selectedRecommendation.downpaymentAmount)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs leading-relaxed text-ink/80">
+                    <strong className="font-semibold text-ink">How to pay via QR:</strong> Open your{' '}
+                    {activeChannel.label} or any InstaPay-supported app, scan or upload this QR
+                    code, confirm recipient{' '}
+                    <strong className="font-semibold text-ink">{activeChannel.accountName}</strong>,
+                    and save a screenshot of your completed transfer to upload below.{' '}
+                    <span className="text-ink/70">{activeChannel.qrCode.feeNote}</span>
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-3.5 py-2.5">
+                    <p className="font-sans text-xs text-ink/60">
+                      {isCashPayment ? 'Received By' : 'Account Name'}
+                    </p>
+                    <p className="mt-0.5 font-sans text-sm font-bold text-ink">
+                      {activeChannel.accountName}
+                    </p>
+                    {activeChannel.accountType && !isCashPayment ? (
+                      <p className="mt-0.5 font-sans text-xs text-[var(--palette-gold-ink)]">
+                        {activeChannel.accountType}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="font-sans text-xs text-ink/60">
+                        {isCashPayment
+                          ? 'Payment Mode'
+                          : activeChannel.kind === 'wallet'
+                            ? `${activeChannel.label} Mobile No.`
+                            : `${activeChannel.label} Account No.`}
+                      </p>
+                      <p className="mt-0.5 truncate font-mono text-sm font-bold tracking-wide text-ink">
+                        {activeChannel.accountNumber}
+                      </p>
+                    </div>
+                    {!isCashPayment ? (
+                      <button
+                        type="button"
+                        onClick={handleCopyAccount}
+                        className="inline-flex min-h-10 shrink-0 items-center gap-1 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/70 px-3 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      >
+                        {copiedAccount ? (
+                          <>
+                            <Check
+                              className="h-3.5 w-3.5 text-[var(--palette-success)]"
+                              aria-hidden="true"
+                            />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="rounded-xl border border-[var(--palette-booklet-cover)]/65 bg-[var(--palette-booklet-cover)]/25 px-3.5 py-2.5">
+                    <p className="font-sans text-xs text-ink/70">
+                      {isCashPayment ? 'Cash Downpayment' : 'Amount Due Now'}
+                    </p>
+                    <p className="mt-0.5 font-serif text-base font-bold text-ink">
+                      {formatPhp(selectedRecommendation.downpaymentAmount)}
+                    </p>
+                  </div>
+                </div>
+
+                {!isCashPayment ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs text-ink/80">
+                    <span>{activeChannel.note}</span>
+                    {hasQrOption ? (
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTransferMode('qr')}
+                        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-3 py-1 font-sans text-xs font-bold text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      >
+                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Show {activeChannel.label} QR</span>
+                      </button>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-ink/70">Prefer QR?</span>
+                        {QR_ENABLED_PAYMENT_CHANNELS.map((qrChan) => (
+                          <button
+                            key={qrChan.id}
+                            type="button"
+                            onClick={() => handleSelectChannel(qrChan.id)}
+                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-2.5 py-1 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                          >
+                            <QrCode className="h-3 w-3" aria-hidden="true" />
+                            <span>{qrChan.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            <span className="sr-only" aria-live="polite">
+              {copiedAccount ? `${activeChannel.label} account number copied to clipboard.` : ''}
+            </span>
           </div>
 
-          {/* 3. Payment / Receipt Verification Details — Single Compact 3-Column Row */}
-          <div className="space-y-3">
-            <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
-              {isCashPayment
-                ? '3. Cash Receipt Verification Details'
-                : '3. Transfer Verification Details'}
-            </p>
+          {/* 3. Payment Verification & Screenshot Upload */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                {isCashPayment
+                  ? '3. Cash Receipt & Verification Proof'
+                  : '3. Transfer Verification & Payment Screenshot'}
+              </p>
+            </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label
                   htmlFor="downpayment-sender-name"
-                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/75"
+                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/80"
                 >
                   {isCashPayment ? 'Payer Name' : 'Sender Name'}{' '}
-                  <span className="text-[var(--palette-danger)]">*</span>
+                  <span className="text-[var(--palette-danger)]" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
+                  ref={senderInputRef}
                   id="downpayment-sender-name"
                   type="text"
                   required
+                  aria-invalid={errorField === 'senderName' || undefined}
                   value={downpayment.senderName}
                   onChange={(event) => {
                     onChangeDownpayment((prev) => ({ ...prev, senderName: event.target.value }));
                     setFormError('');
+                    setErrorField(null);
                   }}
                   placeholder={isCashPayment ? 'Client / payer full name' : 'Account holder name'}
-                  className="w-full rounded-xl border border-[var(--palette-gold)]/30 bg-[var(--palette-white)] px-3.5 py-2.5 font-sans text-sm text-ink placeholder:text-ink/40 focus:border-[var(--palette-gold-ink)] focus:outline-none"
+                  className={`min-h-11 w-full rounded-xl border bg-[var(--palette-white)] px-3.5 py-2.5 font-sans text-sm text-ink placeholder:text-ink/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                    errorField === 'senderName'
+                      ? 'border-[var(--palette-danger)]'
+                      : 'border-[var(--palette-gold)]/35 focus:border-[var(--palette-gold-ink)]'
+                  }`}
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="downpayment-ref-number"
-                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/75"
+                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/80"
                 >
                   {isCashPayment ? 'Official Receipt No.' : 'Reference No.'}{' '}
-                  <span className="text-[var(--palette-danger)]">*</span>
+                  <span className="text-[var(--palette-danger)]" aria-hidden="true">
+                    *
+                  </span>
                 </label>
                 <input
+                  ref={referenceInputRef}
                   id="downpayment-ref-number"
                   type="text"
                   required
+                  aria-invalid={errorField === 'referenceNumber' || undefined}
                   value={downpayment.referenceNumber}
                   onChange={(event) => {
                     onChangeDownpayment((prev) => ({
@@ -1160,59 +1521,192 @@ export function DownpaymentView({
                       referenceNumber: event.target.value,
                     }));
                     setFormError('');
+                    setErrorField(null);
                   }}
                   placeholder={isCashPayment ? 'e.g., OR-2026-0412' : 'e.g., 901234567890'}
-                  className="w-full rounded-xl border border-[var(--palette-gold)]/30 bg-[var(--palette-white)] px-3.5 py-2.5 font-sans text-sm text-ink placeholder:text-ink/40 focus:border-[var(--palette-gold-ink)] focus:outline-none"
+                  className={`min-h-11 w-full rounded-xl border bg-[var(--palette-white)] px-3.5 py-2.5 font-sans text-sm text-ink placeholder:text-ink/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                    errorField === 'referenceNumber'
+                      ? 'border-[var(--palette-danger)]'
+                      : 'border-[var(--palette-gold)]/35 focus:border-[var(--palette-gold-ink)]'
+                  }`}
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="downpayment-receipt"
-                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/75"
-                >
-                  {isCashPayment ? 'Signed Receipt' : 'Receipt'}{' '}
-                  <span className="font-normal text-ink/50">(Optional)</span>
-                </label>
-                <label
-                  htmlFor="downpayment-receipt"
-                  className="flex min-h-[2.625rem] cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-3 py-2 transition-colors hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)]/35"
-                >
-                  <span className="flex min-w-0 items-center gap-2 font-sans text-xs text-ink/80">
-                    <Upload
-                      className="h-3.5 w-3.5 shrink-0 text-[var(--palette-gold-ink)]"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{downpayment.receiptFileName || 'Attach file'}</span>
-                  </span>
-                  <span className="shrink-0 rounded-full border border-[var(--palette-gold)]/30 px-2 py-0.5 font-sans text-xs font-semibold text-ink">
-                    Browse
-                  </span>
-                  <input
-                    id="downpayment-receipt"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,application/pdf"
-                    className="sr-only"
-                    onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      onChangeDownpayment((prev) => ({
-                        ...prev,
-                        receiptFileName: file ? file.name : '',
-                      }));
-                    }}
-                  />
-                </label>
               </div>
             </div>
 
-            {/* Compact Confirmation & Submit Row */}
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/35 px-3.5 py-3 font-sans text-xs leading-relaxed text-ink/85">
+            {/* Payment Proof Screenshot Upload Panel */}
+            <div ref={proofDropzoneRef} className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="downpayment-receipt"
+                  className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/80"
+                >
+                  {isCashPayment
+                    ? 'Signed Cash Receipt Photo / Screenshot'
+                    : 'Payment Confirmation Screenshot'}
+                </label>
+              </div>
+
+              <p
+                id="downpayment-receipt-help"
+                className="font-sans text-xs leading-relaxed text-ink/75"
+              >
+                {isCashPayment
+                  ? 'Upload a clear PNG, JPG, or WebP photo of the signed Zion admin receipt (max 5 MB).'
+                  : 'Upload a clear PNG, JPG, or WebP screenshot of your completed transfer (max 5 MB) showing the recipient, amount, date/time, and reference number.'}
+              </p>
+
+              <input
+                ref={fileInputRef}
+                id="downpayment-receipt"
+                type="file"
+                required
+                accept={PAYMENT_PROOF_ACCEPT_ATTRIBUTE}
+                aria-describedby={
+                  receiptError
+                    ? 'downpayment-receipt-help downpayment-receipt-error'
+                    : 'downpayment-receipt-help'
+                }
+                aria-invalid={Boolean(receiptError) || errorField === 'receipt' || undefined}
+                className="sr-only"
+                onChange={handleProofInputChange}
+              />
+
+              {hasUploadedProof ? (
+                <div className="flex flex-col gap-3 rounded-2xl border border-[var(--palette-success)]/40 bg-[var(--palette-white)] p-3.5 shadow-2xs sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {downpayment.receiptPreviewUrl ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          lastLightboxTriggerRef.current = event.currentTarget;
+                          setLightboxMode('proof');
+                        }}
+                        aria-label={`Preview uploaded payment screenshot ${downpayment.receiptFileName}`}
+                        className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)] transition-transform hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      >
+                        <Image
+                          src={downpayment.receiptPreviewUrl}
+                          alt={`Uploaded payment proof screenshot: ${downpayment.receiptFileName}`}
+                          fill
+                          unoptimized
+                          sizes="64px"
+                          className="object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]">
+                        <FileImage className="h-6 w-6" aria-hidden="true" />
+                      </span>
+                    )}
+
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success-soft)] px-2.5 py-0.5 font-sans text-xs font-bold text-[var(--palette-success)]">
+                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Screenshot Ready for Verification</span>
+                      </span>
+                      <p className="mt-1 truncate font-sans text-sm font-semibold text-ink">
+                        {downpayment.receiptFileName}
+                      </p>
+                      <p className="font-sans text-xs text-ink/65">
+                        {proofFormatLabel} · {formatPaymentProofSize(downpayment.receiptByteSize)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                    {downpayment.receiptPreviewUrl ? (
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          lastLightboxTriggerRef.current = event.currentTarget;
+                          setLightboxMode('proof');
+                        }}
+                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-paper)] px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Preview</span>
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Replace</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleRemoveProof}
+                      aria-label="Remove uploaded payment screenshot"
+                      className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-1.5 font-sans text-xs font-semibold text-[var(--palette-danger)] transition-colors hover:border-[var(--palette-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Remove</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  onDragOver={(event) => {
+                    event.preventDefault();
+                    setIsDraggingProof(true);
+                  }}
+                  onDragLeave={() => setIsDraggingProof(false)}
+                  onDrop={handleProofDrop}
+                  className={`flex flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-all ${
+                    isDraggingProof
+                      ? 'border-[var(--palette-gold-ink)] bg-[var(--palette-cream)]/80'
+                      : receiptError || errorField === 'receipt'
+                        ? 'border-[var(--palette-danger)] bg-[var(--palette-danger-soft)]/50'
+                        : 'border-[var(--palette-gold)]/45 bg-[var(--palette-white)] hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)]/35'
+                  }`}
+                >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]">
+                    <Upload className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div className="space-y-0.5">
+                    <p className="font-sans text-sm font-semibold text-ink">
+                      Drag &amp; drop your payment screenshot here
+                    </p>
+                    <p className="font-sans text-xs text-ink/65">
+                      PNG, JPG, or WebP image · Maximum 5 MB
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/55 px-5 py-2 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+                  >
+                    <FileImage className="h-4 w-4" aria-hidden="true" />
+                    <span>Upload Payment Screenshot</span>
+                  </button>
+                </div>
+              )}
+
+              {receiptError ? (
+                <div
+                  id="downpayment-receipt-error"
+                  role="alert"
+                  className="flex items-center gap-2 rounded-xl border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-2 font-sans text-xs font-medium text-[var(--palette-danger)]"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{receiptError}</span>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Confirmation Checkbox & Submit */}
+            <label className="flex min-h-11 cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/35 px-3.5 py-3 font-sans text-xs leading-relaxed text-ink/85">
               <input
                 type="checkbox"
                 checked={downpayment.agreedToTerms}
                 onChange={(event) => {
                   onChangeDownpayment((prev) => ({ ...prev, agreedToTerms: event.target.checked }));
                   setFormError('');
+                  setErrorField(null);
                 }}
                 className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--palette-gold-ink)]"
               />
@@ -1223,24 +1717,29 @@ export function DownpaymentView({
                     <strong className="text-ink">
                       {formatPhp(selectedRecommendation.downpaymentAmount)}
                     </strong>{' '}
-                    cash downpayment directly to the Zion Events Place admin to secure{' '}
-                    <strong className="text-ink">{eventDateLabel}</strong>, subject to admin
-                    verification.
+                    cash downpayment directly to Zion Events Place admin and uploaded the signed
+                    receipt photo to secure <strong className="text-ink">{eventDateLabel}</strong>,
+                    subject to admin verification.
                   </>
                 ) : (
                   <>
-                    I confirm that I have sent the{' '}
+                    I confirm that I sent the{' '}
                     <strong className="text-ink">
                       {formatPhp(selectedRecommendation.downpaymentAmount)}
                     </strong>{' '}
-                    downpayment to secure <strong className="text-ink">{eventDateLabel}</strong> at
-                    Zion Events Place, subject to verification.
+                    downpayment to{' '}
+                    <strong className="text-ink">
+                      {activeChannel.label} ({activeChannel.accountName})
+                    </strong>{' '}
+                    and uploaded an authentic payment screenshot to secure{' '}
+                    <strong className="text-ink">{eventDateLabel}</strong>, subject to admin
+                    verification.
                   </>
                 )}
               </span>
             </label>
 
-            {formError ? (
+            {formError && errorField !== 'receipt' ? (
               <div
                 role="alert"
                 className="flex items-center gap-2 rounded-xl border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-2.5 font-sans text-xs font-medium text-[var(--palette-danger)]"
@@ -1253,7 +1752,7 @@ export function DownpaymentView({
             <button
               type="button"
               onClick={handleConfirm}
-              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
             >
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               <span>Submit Downpayment &amp; Secure Date</span>
@@ -1345,6 +1844,48 @@ export function DownpaymentView({
             </div>
           </dl>
 
+          {/* Payment Verification Readiness Checklist */}
+          <div className="mt-4 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)] p-3">
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+              Verification Checklist
+            </p>
+            <ul className="mt-2 space-y-1.5 font-sans text-xs text-ink/80">
+              <li className="flex items-center gap-2">
+                <CheckCircle2
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--palette-success)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Channel: <strong className="text-ink">{activeChannel.label}</strong>
+                  {effectiveMode === 'qr' ? ' (InstaPay QR)' : ''}
+                </span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    downpayment.senderName.trim().length >= 3 &&
+                    downpayment.referenceNumber.trim().length >= (isCashPayment ? 4 : 6)
+                      ? 'text-[var(--palette-success)]'
+                      : 'text-ink/35'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>Sender &amp; reference details entered</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <CheckCircle2
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    hasUploadedProof ? 'text-[var(--palette-success)]' : 'text-ink/35'
+                  }`}
+                  aria-hidden="true"
+                />
+                <span>
+                  {hasUploadedProof ? 'Payment screenshot attached' : 'Payment screenshot pending'}
+                </span>
+              </li>
+            </ul>
+          </div>
+
           {isVenueOnly ? (
             <p className="mt-3 rounded-xl bg-[var(--palette-paper)] px-3 py-2 font-sans text-xs leading-relaxed text-ink/75">
               Credit card payments accepted. Waived corkage for outside catering and lights &amp;
@@ -1353,6 +1894,191 @@ export function DownpaymentView({
           ) : null}
         </aside>
       </div>
+
+      {/* Accessible Full-Screen Lightbox for QR Code & Uploaded Proof Preview */}
+      {typeof document !== 'undefined'
+        ? createPortal(
+            <AnimatePresence>
+              {lightboxMode === 'qr' && activeChannel.qrCode ? (
+                <motion.div
+                  key="payment-qr-lightbox"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="payment-qr-dialog-title"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0.01 : 0.2, ease: 'easeOut' }}
+                  onPointerDown={(event) => {
+                    if (event.target === event.currentTarget) {
+                      closeLightbox();
+                    }
+                  }}
+                  className="fixed inset-0 z-[190] flex items-center justify-center overscroll-contain bg-[var(--palette-ink)]/65 px-4 py-6 backdrop-blur-md"
+                >
+                  <motion.div
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: 'easeOut' }}
+                    className="relative flex max-h-[92vh] w-full max-w-md flex-col overflow-y-auto rounded-[1.75rem] border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)] p-5 shadow-2xl"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                          Official {activeChannel.qrCode.networkLabel}
+                        </p>
+                        <h3
+                          id="payment-qr-dialog-title"
+                          className="mt-0.5 font-serif text-xl font-semibold text-ink"
+                        >
+                          {activeChannel.label} — {activeChannel.accountName}
+                        </h3>
+                      </div>
+                      <button
+                        ref={lightboxCloseRef}
+                        type="button"
+                        onClick={closeLightbox}
+                        aria-label={`Close ${activeChannel.label} QR code dialog`}
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      >
+                        <X className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="mt-4 flex justify-center rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] p-4">
+                      <Image
+                        src={activeChannel.qrCode.src}
+                        alt={activeChannel.qrCode.alt}
+                        width={activeChannel.qrCode.width}
+                        height={activeChannel.qrCode.height}
+                        className="h-auto w-full max-w-[17rem] rounded-lg object-contain"
+                      />
+                    </div>
+
+                    <div className="mt-4 space-y-2 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] p-3.5 font-sans text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink/65">Account Holder</span>
+                        <strong className="font-bold text-ink">{activeChannel.accountName}</strong>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-ink/65">Account / Mobile No.</span>
+                        <strong className="font-mono font-bold text-ink">
+                          {activeChannel.accountNumber}
+                        </strong>
+                      </div>
+                      {activeChannel.accountType ? (
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-ink/65">Account Type</span>
+                          <strong className="font-semibold text-ink">
+                            {activeChannel.accountType}
+                          </strong>
+                        </div>
+                      ) : null}
+                      <div className="flex items-center justify-between gap-2 border-t border-[var(--palette-gold)]/15 pt-2">
+                        <span className="font-semibold text-ink/80">Downpayment Due</span>
+                        <strong className="font-serif text-base font-bold text-[var(--palette-gold-ink)]">
+                          {formatPhp(selectedRecommendation.downpaymentAmount)}
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={handleCopyAccount}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] motion-reduce:transform-none motion-reduce:transition-none"
+                      >
+                        {copiedAccount ? (
+                          <>
+                            <Check
+                              className="h-4 w-4 shrink-0 text-[var(--palette-success)]"
+                              aria-hidden="true"
+                            />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span>Copy No.</span>
+                          </>
+                        )}
+                      </button>
+                      <a
+                        href={activeChannel.qrCode.src}
+                        download={activeChannel.qrCode.downloadFileName}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-4 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] motion-reduce:transform-none motion-reduce:transition-none"
+                      >
+                        <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                        <span>Save QR</span>
+                      </a>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              ) : lightboxMode === 'proof' && downpayment.receiptPreviewUrl ? (
+                <motion.div
+                  key="payment-proof-lightbox"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="payment-proof-dialog-title"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: prefersReducedMotion ? 0.01 : 0.2, ease: 'easeOut' }}
+                  onPointerDown={(event) => {
+                    if (event.target === event.currentTarget) {
+                      closeLightbox();
+                    }
+                  }}
+                  className="fixed inset-0 z-[190] flex items-center justify-center overscroll-contain bg-[var(--palette-ink)]/70 px-4 py-6 backdrop-blur-md"
+                >
+                  <motion.div
+                    initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+                    transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: 'easeOut' }}
+                    className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-[1.75rem] border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)] p-5 shadow-2xl"
+                  >
+                    <div className="flex items-start justify-between gap-3 pb-3">
+                      <div className="min-w-0">
+                        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                          Attached Payment Proof
+                        </p>
+                        <h3
+                          id="payment-proof-dialog-title"
+                          className="mt-0.5 truncate font-serif text-lg font-semibold text-ink"
+                        >
+                          {downpayment.receiptFileName}
+                        </h3>
+                      </div>
+                      <button
+                        ref={lightboxCloseRef}
+                        type="button"
+                        onClick={closeLightbox}
+                        aria-label="Close payment screenshot preview"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                      >
+                        <X className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </div>
+
+                    <div className="relative flex min-h-[16rem] flex-1 items-center justify-center overflow-auto rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] p-3">
+                      <Image
+                        src={downpayment.receiptPreviewUrl}
+                        alt={`Full preview of uploaded payment proof: ${downpayment.receiptFileName}`}
+                        width={900}
+                        height={1200}
+                        unoptimized
+                        className="max-h-[68vh] w-auto rounded-lg object-contain"
+                      />
+                    </div>
+                  </motion.div>
+                </motion.div>
+              ) : null}
+            </AnimatePresence>,
+            document.body,
+          )
+        : null}
     </section>
   );
 }

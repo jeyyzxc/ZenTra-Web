@@ -38,6 +38,7 @@ test(
     process.env.DATABASE_POOL_MAX = '1';
     process.env.AUTH_SECRET = randomBytes(32).toString('hex');
     const { prisma } = await import('../prisma');
+    const { adminLoginLookupWhere, normalizeAdminLoginIdentifier } = await import('./domain');
     const { adminMutate, adminRead } = await import('./service');
     const actor = {
       id: 'test-owner',
@@ -66,6 +67,18 @@ test(
           status: 'ACTIVE',
         },
       });
+      const byEmail = await prisma.user.findFirst({
+        where: adminLoginLookupWhere(normalizeAdminLoginIdentifier('  OWNER@example.test ')),
+      });
+      const byUsername = await prisma.user.findFirst({
+        where: adminLoginLookupWhere(normalizeAdminLoginIdentifier('  OWNER  ')),
+      });
+      const unknownUser = await prisma.user.findFirst({
+        where: adminLoginLookupWhere(normalizeAdminLoginIdentifier('nonexistent-user')),
+      });
+      assert.equal(byEmail?.id, actor.id);
+      assert.equal(byUsername?.id, actor.id);
+      assert.equal(unknownUser, null);
       await prisma.user.create({
         data: {
           id: 'test-client-account',
@@ -718,6 +731,430 @@ test(
       );
       await assert.rejects(getPublicPackageBySlug(packageInput.package.slug), /not found/);
       assert.equal(await prisma.packageVersion.count({ where: { packageId: firstPackage.id } }), 2);
+
+      // Zena Admin Operations Assistant: live pulse, fallback brain, zero-hallucination guard,
+      // and end-to-end audited post-booking lifecycle (Verify -> Approve -> Cash Receipt ->
+      // Confirm + n8n Sync -> Prepare Contract -> Issue -> Sign)
+      const { runZenaAdminTurn, executeZenaAction } = await import('./zena-engine');
+      const { normalizeZenaRemoteMessage } =
+        await import('../../services/orchestration/admin-zena.adapter');
+
+      assert.equal(normalizeZenaRemoteMessage({ message: 'Error in workflow' }), null);
+      assert.equal(normalizeZenaRemoteMessage({ aiEngine: 'fallback', message: 'Fallback' }), null);
+      assert.equal(
+        normalizeZenaRemoteMessage({ ok: true, aiEngine: 'gemini', message: 'All clear.' }),
+        'All clear.',
+      );
+
+      // Create a fresh booking request matching the active reviewed venue policy for Zena to process end-to-end
+      const { policy: readVenuePolicy } = await import('./service');
+      const activeVenuePolicy = await readVenuePolicy();
+      const zenaStart = new Date(Date.now() + 25 * 24 * 60 * 60 * 1000);
+      const zenaEnd = new Date(zenaStart.getTime() + 6 * 60 * 60 * 1000);
+      const zenaCreated = await adminMutate(
+        {
+          op: 'create-booking',
+          booking: {
+            clientName: 'Sofia Mendoza',
+            email: 'sofia.zena@example.test',
+            phone: '+63 917 800 1234',
+            eventType: 'Wedding',
+            packageName: 'Zion Premium',
+            venue: 'Zion Events Place',
+            startsAt: zenaStart.toISOString(),
+            endsAt: zenaEnd.toISOString(),
+            guests: 100,
+            totalCents: 29900000,
+            depositCents: 5000000,
+            paymentRule: activeVenuePolicy.paymentRule as
+              'DEPOSIT_REQUIRED' | 'FULL_PAYMENT_REQUIRED' | 'NO_PAYMENT_REQUIRED',
+            notes: 'Created for Zena lifecycle test',
+          },
+        },
+        actor,
+      );
+      const zenaBookingId = (zenaCreated as { id: string }).id;
+      const zenaRecord = await prisma.adminBooking.findUniqueOrThrow({
+        where: { id: zenaBookingId },
+      });
+
+      const greetingReply = await runZenaAdminTurn({
+        question: 'Hi Zenti',
+        sessionId: 'zena-test-session',
+        activeModule: 'dashboard',
+        actor,
+      });
+      assert.match(greetingReply.message, /I am Zenti/i);
+      assert.match(greetingReply.message, /admin concierge/i);
+
+      const thanksReply = await runZenaAdminTurn({
+        question: 'Salamat Zenti',
+        sessionId: 'zena-test-session',
+        activeModule: 'dashboard',
+        actor,
+      });
+      assert.match(thanksReply.message, /You are most welcome/i);
+
+      // 1. Degraded n8n/Gemini outage -> Zena local fallback answers accurately with live booking card
+      const degradedBrief = await runZenaAdminTurn({
+        question: `Check booking ${zenaRecord.reference}`,
+        sessionId: 'zena-test-session',
+        activeModule: 'bookings',
+        actor,
+        dependencies: {
+          executeN8nTurn: async () => ({ status: 'degraded', reason: 'Simulated Gemini outage' }),
+        },
+      });
+      assert.equal(degradedBrief.fallbackActive, true);
+      assert.ok(degradedBrief.degradedNotice && degradedBrief.degradedNotice.length > 20);
+      assert.match(degradedBrief.message, new RegExp(zenaRecord.reference));
+      assert.equal(degradedBrief.cards?.[0]?.clientName, 'Sofia Mendoza');
+
+      // 2. Zero-hallucination: unknown booking reference reports cleanly not found
+      const missingRef = await runZenaAdminTurn({
+        question: 'Check booking ZION-2099-DOESNOTEXIST',
+        sessionId: 'zena-test-session',
+        actor,
+        dependencies: {
+          executeN8nTurn: async () => ({ status: 'degraded', reason: 'Simulated outage' }),
+        },
+      });
+      assert.match(missingRef.message, /did not find a booking/i);
+
+      // 3. Audited post-booking lifecycle executed via Zena
+      const verifiedRes = await executeZenaAction(
+        {
+          type: 'VERIFY',
+          bookingId: zenaBookingId,
+          revision: zenaRecord.revision,
+          reason: 'Verified client contact number and email via phone call.',
+        },
+        actor,
+      );
+      assert.equal(verifiedRes.cards?.[0]?.verification, 'VERIFIED');
+
+      const approvedRes = await executeZenaAction(
+        {
+          type: 'APPROVE',
+          bookingId: zenaBookingId,
+          revision: verifiedRes.cards![0].revision,
+          reason: 'Approved event requirements and guest capacity.',
+        },
+        actor,
+      );
+      assert.equal(approvedRes.cards?.[0]?.approval, 'APPROVED');
+
+      const receiptRes = await executeZenaAction(
+        {
+          type: 'CASH_RECEIPT',
+          bookingId: zenaBookingId,
+          revision: approvedRes.cards![0].revision,
+          amountPesos: 50000,
+          receiptNumber: 'OR-ZENA-2026-001',
+          note: 'Initial deposit received on-site',
+        },
+        actor,
+      );
+      assert.equal(receiptRes.cards?.[0]?.paymentStatus, 'PARTIAL');
+      assert.equal(receiptRes.cards?.[0]?.paidCents, 5000000);
+
+      let confirmRevision = receiptRes.cards![0].revision;
+      if (activeVenuePolicy.paymentRule === 'FULL_PAYMENT_REQUIRED') {
+        const balanceRes = await executeZenaAction(
+          {
+            type: 'CASH_RECEIPT',
+            bookingId: zenaBookingId,
+            revision: confirmRevision,
+            amountPesos: 249000,
+            receiptNumber: 'OR-ZENA-2026-002',
+            note: 'Remaining balance received on-site',
+          },
+          actor,
+        );
+        assert.equal(balanceRes.cards?.[0]?.paymentStatus, 'PAID');
+        confirmRevision = balanceRes.cards![0].revision;
+      }
+
+      let syncTriggered = false;
+      let calendarSyncRequested = false;
+      const confirmedRes = await executeZenaAction(
+        {
+          type: 'CONFIRM',
+          bookingId: zenaBookingId,
+          revision: confirmRevision,
+          reason: 'Verified, approved, and required cash payment settled.',
+        },
+        actor,
+        {
+          syncN8n: async (syncInput) => {
+            syncTriggered = true;
+            calendarSyncRequested = syncInput.syncCalendar;
+            return { ok: true, sheetSynced: true, calendarSynced: true, emailSent: true };
+          },
+        },
+      );
+      assert.equal(confirmedRes.cards?.[0]?.reservation, 'CONFIRMED');
+      assert.equal(syncTriggered, true);
+      assert.equal(calendarSyncRequested, true);
+      assert.equal(confirmedRes.executedAction?.n8nSynced, true);
+
+      const draftedRes = await executeZenaAction(
+        {
+          type: 'CREATE_CONTRACT',
+          bookingId: zenaBookingId,
+          revision: confirmedRes.cards![0].revision,
+        },
+        actor,
+      );
+      assert.equal(draftedRes.cards?.[0]?.latestContract?.status, 'DRAFT');
+
+      const issuedRes = await executeZenaAction(
+        {
+          type: 'ISSUE_CONTRACT',
+          bookingId: zenaBookingId,
+          contractId: draftedRes.cards![0].latestContract!.id,
+          revision: draftedRes.cards![0].revision,
+        },
+        actor,
+      );
+      assert.equal(issuedRes.cards?.[0]?.latestContract?.status, 'ISSUED');
+
+      const signedRes = await executeZenaAction(
+        {
+          type: 'SIGN_CONTRACT',
+          bookingId: zenaBookingId,
+          contractId: issuedRes.cards![0].latestContract!.id,
+          revision: issuedRes.cards![0].revision,
+          signer: 'Sofia Mendoza',
+          reference: 'SIGNED-ZENA-001',
+        },
+        actor,
+      );
+      assert.equal(signedRes.cards?.[0]?.latestContract?.status, 'SIGNED');
+
+      // Older reservations still count and appear in calendar answers beyond the recent cards.
+      const calendarFixture = {
+        clientName: 'Calendar Fixture',
+        email: 'calendar@example.test',
+        phone: '+63 917 555 0100',
+        eventType: 'Wedding',
+        packageName: 'Zion Premium',
+        venue: 'Zion Events Place',
+        startsAt: new Date('2099-12-01T07:00:00+08:00'),
+        endsAt: new Date('2099-12-01T10:00:00+08:00'),
+        guests: 50,
+        totalCents: 100_000,
+        depositCents: 0,
+        paymentRule: 'NO_PAYMENT_REQUIRED',
+        policyVersion: activeVenuePolicy.version,
+        createdBy: actor.id,
+        updatedBy: actor.id,
+      };
+      await prisma.adminBooking.createMany({
+        data: [
+          {
+            ...calendarFixture,
+            reference: 'ZION-TEST-EARLY',
+            approval: 'APPROVED',
+            verification: 'VERIFIED',
+            reservation: 'CONFIRMED',
+            createdAt: new Date('2000-01-01T00:00:00Z'),
+          },
+          {
+            ...calendarFixture,
+            reference: 'ZION-TEST-SPANNING',
+            startsAt: new Date('2099-11-30T23:00:00+08:00'),
+            endsAt: new Date('2099-12-01T00:30:00+08:00'),
+            createdAt: new Date('2000-01-01T00:00:00Z'),
+          },
+          {
+            ...calendarFixture,
+            reference: 'ZION-TEST-ADJACENT',
+            startsAt: new Date('2099-11-30T23:00:00+08:00'),
+            endsAt: new Date('2099-12-01T00:00:00+08:00'),
+          },
+          {
+            ...calendarFixture,
+            reference: 'ZION-TEST-REJECTED',
+            approval: 'REJECTED',
+          },
+          ...Array.from({ length: 61 }, (_, index) => ({
+            ...calendarFixture,
+            reference: `ZION-TEST-CANCELLED-${index}`,
+            reservation: 'CANCELLED',
+          })),
+        ],
+      });
+
+      let remoteCalendarCalls = 0;
+      const askCalendar = (question: string) =>
+        runZenaAdminTurn({
+          question,
+          sessionId: 'zena-calendar-test',
+          actor,
+          dependencies: {
+            executeN8nTurn: async () => {
+              remoteCalendarCalls++;
+              return { status: 'degraded', reason: 'Calendar should use the local ledger' };
+            },
+          },
+        });
+      const calendar = await askCalendar('Check the calendar for 2099-12-01');
+      assert.match(calendar.message, /2099-12-01 \(Manila time\) has 1 confirmed reservation/);
+      assert.match(calendar.message, /1 pending request also overlaps/);
+      assert.equal(calendar.cards?.[0]?.reference, 'ZION-TEST-EARLY');
+      assert.equal(calendar.pulse?.totalBookings, await prisma.adminBooking.count());
+      assert.ok((calendar.pulse?.totalBookings ?? 0) > 60);
+      assert.equal(
+        calendar.pulse?.pendingApproval,
+        await prisma.adminBooking.count({
+          where: { approval: 'PENDING', reservation: 'REQUESTED' },
+        }),
+      );
+      assert.ok((calendar.pulse?.unpaidOrPartialCount ?? 0) > 0);
+      assert.ok((calendar.pulse?.contractsNeedingAction ?? 0) > 0);
+      assert.match((await askCalendar('Check 2099-02-30')).message, /enter a valid calendar date/i);
+      assert.match(
+        (await askCalendar('Check 2099-12-02')).message,
+        /No confirmed reservations overlap.*No pending requests overlap/,
+      );
+      assert.ok(
+        (await askCalendar('Upcoming Calendar')).cards?.some(
+          (card) => card.reference === 'ZION-TEST-EARLY',
+        ),
+      );
+      assert.equal(remoteCalendarCalls, 0);
+
+      // Production password policy, history reuse prevention, session/token invalidation, and lockout
+      const bcrypt = (await import('bcryptjs')).default;
+      const initialPassword = 'Initial#Vault94!';
+      const nextStrongPassword = 'Kestrel#Maple89!';
+      await prisma.user.update({
+        where: { id: actor.id },
+        data: { passwordHash: await bcrypt.hash(initialPassword, 4) },
+      });
+      const activeSession = await prisma.accountSession.create({
+        data: {
+          userId: actor.id,
+          sessionTokenHash: randomBytes(32).toString('hex'),
+          expiresAt: new Date(Date.now() + 3_600_000),
+          accessScope: 'FULL_ACCESS',
+        },
+      });
+      const resetToken = await prisma.accountToken.create({
+        data: {
+          userId: actor.id,
+          tokenHash: randomBytes(32).toString('hex'),
+          tokenType: 'PASSWORD_RESET',
+          expiresAt: new Date(Date.now() + 3_600_000),
+        },
+      });
+
+      await assert.rejects(
+        () =>
+          adminMutate(
+            {
+              op: 'profile',
+              fullName: 'Test Owner',
+              contactNumber: '09171234567',
+              currentPassword: initialPassword,
+              newPassword: 'Owner#Password12!',
+              confirmPassword: 'Owner#Password12!',
+            },
+            actor,
+          ),
+        /common|username|system-related/i,
+      );
+
+      await assert.rejects(
+        () =>
+          adminMutate(
+            {
+              op: 'profile',
+              fullName: 'Test Owner',
+              contactNumber: '09171234567',
+              currentPassword: initialPassword,
+              newPassword: nextStrongPassword,
+              confirmPassword: 'Mismatch#Maple89!',
+            },
+            actor,
+          ),
+        /do not match/i,
+      );
+
+      const changed = await adminMutate(
+        {
+          op: 'profile',
+          fullName: 'Test Owner',
+          contactNumber: '09171234567',
+          currentPassword: initialPassword,
+          newPassword: nextStrongPassword,
+          confirmPassword: nextStrongPassword,
+        },
+        actor,
+      );
+      assert.deepEqual(changed, { saved: true, signInAgain: true });
+
+      const [revokedSession, invalidatedToken, historyEntries] = await Promise.all([
+        prisma.accountSession.findUnique({ where: { id: activeSession.id } }),
+        prisma.accountToken.findUnique({ where: { id: resetToken.id } }),
+        prisma.passwordHistory.findMany({ where: { userId: actor.id } }),
+      ]);
+      assert.ok(revokedSession?.revokedAt, 'Expected prior session to be revoked');
+      assert.ok(invalidatedToken?.usedAt, 'Expected unused recovery token to be invalidated');
+      assert.equal(historyEntries.length, 2, 'Expected initial and new hashes in PasswordHistory');
+
+      // Reject reusing previous password from PasswordHistory
+      await assert.rejects(
+        () =>
+          adminMutate(
+            {
+              op: 'profile',
+              fullName: 'Test Owner',
+              contactNumber: '09171234567',
+              currentPassword: nextStrongPassword,
+              newPassword: initialPassword,
+              confirmPassword: initialPassword,
+            },
+            actor,
+          ),
+        /cannot reuse/i,
+      );
+
+      // Brute-force lockout after 5 consecutive incorrect current password attempts
+      for (let attempt = 1; attempt <= 5; attempt += 1) {
+        await assert.rejects(
+          () =>
+            adminMutate(
+              {
+                op: 'profile',
+                fullName: 'Test Owner',
+                contactNumber: '09171234567',
+                currentPassword: 'Wrong#Current99!',
+                newPassword: 'Lantern#Cedar73!',
+                confirmPassword: 'Lantern#Cedar73!',
+              },
+              actor,
+            ),
+          attempt < 5 ? /Current password is incorrect/i : /locked for 15 minutes/i,
+        );
+      }
+
+      await assert.rejects(
+        () =>
+          adminMutate(
+            {
+              op: 'profile',
+              fullName: 'Test Owner',
+              contactNumber: '09171234567',
+              currentPassword: nextStrongPassword,
+              newPassword: 'Lantern#Cedar73!',
+              confirmPassword: 'Lantern#Cedar73!',
+            },
+            actor,
+          ),
+        /Too many incorrect current password attempts/i,
+      );
     } finally {
       await prisma.$disconnect();
       await new Promise<void>((resolve) => server.close(() => resolve()));

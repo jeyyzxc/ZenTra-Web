@@ -14,7 +14,7 @@ const spaces = [
   {
     id: 2,
     prefix: 'The',
-    title: 'Pavilion Garden',
+    title: 'Garden Hall',
     video: '/videos/events/indoor-hall.mp4',
     poster: '/images/events/weddings/gorgeous-wedding-decor.webp',
   },

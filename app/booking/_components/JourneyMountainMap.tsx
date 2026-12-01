@@ -6,9 +6,9 @@ import type { CSSProperties } from 'react';
 import styles from './BookingJourney.module.css';
 
 type MapPhase = 'journey' | 'loading' | 'summary';
-type StepNumber = 1 | 2 | 3 | 4 | 5;
+export type StepNumber = 1 | 2 | 3 | 4 | 5;
 
-interface StepDescriptor {
+export interface StepDescriptor {
   readonly step: StepNumber;
   readonly code: string;
   readonly milestoneTitle: string;
@@ -64,6 +64,9 @@ interface JourneyMountainMapProps {
   highestUnlocked: StepNumber;
   progressPercent: number;
   selectedEventType: string;
+  customSteps?: readonly StepDescriptor[];
+  customEmotes?: readonly string[];
+  modeLabel?: string;
   onSelectStep: (step: StepNumber) => void;
 }
 
@@ -73,16 +76,36 @@ export default function JourneyMountainMap({
   highestUnlocked,
   progressPercent,
   selectedEventType,
+  customSteps,
+  customEmotes,
+  modeLabel,
   onSelectStep,
 }: JourneyMountainMapProps) {
-  const activeEmotes = EVENT_EMOTE_SETS[selectedEventType] ?? DEFAULT_EMOTES;
-  const activeSteps = selectedEventType === 'Venue Only' ? VENUE_ONLY_STEPS : BASE_STEPS;
+  const activeSteps =
+    customSteps && customSteps.length >= 2
+      ? customSteps
+      : selectedEventType === 'Venue Only'
+        ? VENUE_ONLY_STEPS
+        : BASE_STEPS;
+  const activeEmotes =
+    customEmotes && customEmotes.length >= activeSteps.length
+      ? customEmotes
+      : (EVENT_EMOTE_SETS[selectedEventType] ?? DEFAULT_EMOTES);
 
   // Completed steps remain solidly filled; ONLY the active segment from the previous step
-  // surges forward toward the current ongoing step (e.g. Step 3 -> Step 4 = 50% -> 75%).
+  // surges forward toward the current ongoing step.
   const isComplete = phase !== 'journey';
-  const surgeStartPercent = isComplete ? 100 : currentStep === 1 ? 2 : (currentStep - 2) * 25;
-  const surgeTargetPercent = isComplete ? 100 : currentStep === 1 ? 14 : (currentStep - 1) * 25;
+  const totalSegments = Math.max(1, activeSteps.length - 1);
+  const stepSpan = 100 / totalSegments;
+  const clampedStep = Math.min(currentStep, activeSteps.length);
+  const surgeStartPercent = isComplete ? 100 : clampedStep === 1 ? 2 : (clampedStep - 2) * stepSpan;
+  const surgeTargetPercent = isComplete
+    ? 100
+    : clampedStep === 1
+      ? Math.round(stepSpan * 0.56)
+      : (clampedStep - 1) * stepSpan;
+  const isThreeStepTrack = activeSteps.length === 3;
+  const headerBadgePrefix = modeLabel || selectedEventType;
 
   const surgeStyle = {
     '--surge-start': `${surgeStartPercent}%`,
@@ -98,16 +121,18 @@ export default function JourneyMountainMap({
       <div className="mb-4 flex items-center justify-end gap-2">
         <Sparkles className="h-4 w-4 text-[var(--palette-gold-ink)]" aria-hidden="true" />
         <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
-          {selectedEventType ? `${selectedEventType} · ` : ''}
+          {headerBadgePrefix ? `${headerBadgePrefix} · ` : ''}
           {progressPercent}% Complete
         </span>
       </div>
 
-      {/* Straight Glass Tube Spanning Exact Step 1 -> Step 5 Centers With Multi-Wave Flowing Water */}
+      {/* Straight Glass Tube Spanning Exact Step 1 -> Final Step Centers With Multi-Wave Flowing Water */}
       <div className="relative pt-6 pb-2">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-[2.85rem] right-[10%] left-[10%] hidden h-6 overflow-hidden rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)]/95 shadow-[inset_0_2px_6px_color-mix(in_srgb,var(--palette-ink)_14%,transparent)] md:block"
+          className={`pointer-events-none absolute top-[2.85rem] hidden h-6 overflow-hidden rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)]/95 shadow-[inset_0_2px_6px_color-mix(in_srgb,var(--palette-ink)_14%,transparent)] md:block ${
+            isThreeStepTrack ? 'right-[16.67%] left-[16.67%]' : 'right-[10%] left-[10%]'
+          }`}
         >
           {/* Water body: solidly filled up to previous step, actively surging toward the current step */}
           <div
@@ -184,8 +209,14 @@ export default function JourneyMountainMap({
           <span className="pointer-events-none absolute inset-x-3 top-0.5 h-1 rounded-full bg-[var(--palette-white)]/60" />
         </div>
 
-        {/* 5 Dynamic Event-Matched Step Nodes */}
-        <ol className="relative z-10 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-5 md:gap-0">
+        {/* Dynamic Event-Matched Step Nodes */}
+        <ol
+          className={`relative z-10 grid gap-4 md:gap-0 ${
+            isThreeStepTrack
+              ? 'grid-cols-3 md:grid-cols-3'
+              : 'grid-cols-2 sm:grid-cols-3 md:grid-cols-5'
+          }`}
+        >
           {activeSteps.map((node, index) => {
             const emoji = activeEmotes[index];
             const isCompleted = phase !== 'journey' || node.step < currentStep;

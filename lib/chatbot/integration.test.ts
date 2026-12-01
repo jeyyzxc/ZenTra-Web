@@ -810,9 +810,18 @@ test(
       assert.equal(guidedState.client.name, '');
       assert.equal(guidedState.booking.packageName, '');
 
-      // Degraded automation outage fallback + automatic email recovery queue
-      const { flushPendingInquiryFinalizations, CONCIERGE_EMAIL_WORKFLOW_NAME } =
-        await import('../../services/chatbot/pending-inquiry-queue');
+      // Degraded automation outage fallback + 7-day DB inquiry backup + auto Google Sheets & email recovery
+      const {
+        flushPendingInquiryFinalizations,
+        enqueuePendingInquiryFinalization,
+        CONCIERGE_EMAIL_WORKFLOW_NAME,
+        FALLBACK_INQUIRY_SOURCE_PAGE,
+        SYNCED_INQUIRY_SOURCE_PAGE,
+        PENDING_INQUIRY_RETENTION_MS,
+      } = await import('../../services/chatbot/pending-inquiry-queue');
+      const { buildInquiryFinalizationPayload } =
+        await import('../../services/orchestration/receptionist-turn.adapter');
+      const { extractBookingPrefillFromContext } = await import('./booking-prefill');
       const outageState = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
       const degradedAnswer = await executeReceptionistTurn(
         outageState,
@@ -829,7 +838,8 @@ test(
       assert.match(degradedAnswer.message, /Zion Classic/);
       assert.match(degradedAnswer.message, /Zion Premium/);
 
-      // Finalize inquiry during outage -> queues in EmailLog, then auto-sends once recovered
+      // Finalize inquiry during outage -> stores in BOTH Inquiry DB table & EmailLog 7-day queue,
+      // and exposes primary client info for /booking prefill even while n8n is completely offline
       outageState.client.name = 'JEROME SANCHEZ REGOYA';
       outageState.client.email = 'jerome.outage@example.test';
       outageState.client.phone = '09171234567';
@@ -861,6 +871,26 @@ test(
         assert.equal(outageSummary.widget.emailQueued, true);
       }
 
+      // Client primary details are immediately extractable for /booking even with n8n offline
+      const bookingPrefillDuringOutage = extractBookingPrefillFromContext(
+        outageSummary.context,
+        new Date('2099-01-01T02:05:00Z'),
+      );
+      assert.equal(bookingPrefillDuringOutage?.fullName, 'JEROME SANCHEZ REGOYA');
+      assert.equal(bookingPrefillDuringOutage?.email, 'jerome.outage@example.test');
+      assert.equal(bookingPrefillDuringOutage?.phone, '09171234567');
+      assert.equal(bookingPrefillDuringOutage?.eventType, 'Wedding');
+      assert.equal(bookingPrefillDuringOutage?.eventDate, '2099-12-18');
+
+      // Inquiry was stored temporarily in PostgreSQL Inquiry table during outage
+      const fallbackDbInquiry = await prisma.inquiry.findFirst({
+        where: {
+          email: 'jerome.outage@example.test',
+          sourcePage: FALLBACK_INQUIRY_SOURCE_PAGE,
+        },
+      });
+      assert.ok(fallbackDbInquiry, 'Expected inquiry stored in PostgreSQL during n8n outage');
+
       const queuedRow = await prisma.emailLog.findFirst({
         where: {
           workflowName: CONCIERGE_EMAIL_WORKFLOW_NAME,
@@ -884,6 +914,16 @@ test(
       const sentRow = await prisma.emailLog.findUnique({ where: { id: queuedRow!.id } });
       assert.equal(sentRow?.status, 'SENT');
 
+      const syncedDbInquiry = await prisma.inquiry.findUnique({
+        where: { id: fallbackDbInquiry.id },
+        include: { activity: true },
+      });
+      assert.equal(syncedDbInquiry?.sourcePage, SYNCED_INQUIRY_SOURCE_PAGE);
+      assert.ok(
+        syncedDbInquiry?.activity.some((entry) => entry.action === 'synced_to_spreadsheet'),
+        'Expected synced_to_spreadsheet activity recorded after n8n recovery',
+      );
+
       // Re-flushing must never send duplicates
       const reflushed = await flushPendingInquiryFinalizations({
         sender: async () => {
@@ -893,6 +933,51 @@ test(
       });
       assert.equal(reflushed.attempted, 0);
       assert.equal(recoveredSends, 1);
+
+      // 7-day temporary DB retention window expires unsynced items older than 1 week cleanly
+      const oldOutageState = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
+      oldOutageState.client.name = 'Expired Queue Guest';
+      oldOutageState.client.email = 'expired.queue@example.test';
+      oldOutageState.client.phone = '09171112222';
+      oldOutageState.booking.eventType = 'Debut';
+      oldOutageState.booking.packageName = 'Zion Essential';
+      oldOutageState.booking.guests = 80;
+      oldOutageState.booking.dates = ['2099-12-20'];
+      const oldPayload = await buildInquiryFinalizationPayload({
+        state: oldOutageState,
+        turnId: randomUUID(),
+      });
+      const oldQueued = await enqueuePendingInquiryFinalization(oldPayload, 'n8n offline > 7d');
+      assert.equal(oldQueued.queued, true);
+      const afterEightDays = new Date(
+        Date.now() + PENDING_INQUIRY_RETENTION_MS + 24 * 60 * 60 * 1000,
+      );
+      const expiredSweep = await flushPendingInquiryFinalizations({
+        now: afterEightDays,
+        sender: async () => ({ savedToSheet: true, emailSent: true }),
+      });
+      assert.equal(expiredSweep.expired, 1);
+      assert.equal(expiredSweep.attempted, 0);
+      const expiredLog = await prisma.emailLog.findUnique({ where: { id: oldQueued.logId! } });
+      assert.equal(expiredLog?.status, 'NOT_SENT');
+      assert.equal(expiredLog?.failureReason, 'RETENTION_WINDOW_EXPIRED_7D');
+
+      // 24-hour expired session seamlessly starts a brand-new fresh conversation on POST (no 409)
+      const agedVisitor = visitor();
+      const day1 = await agedVisitor.say('My name is Carlos Diaz and I want a Wedding');
+      assert.equal(day1.response.status, 200);
+      assert.equal(day1.payload.context?.name, 'Carlos Diaz');
+      const day1Saved = await findConversation(agedVisitor.request());
+      assert.ok(day1Saved);
+      await receptionistPool.query(
+        "UPDATE zion_receptionist_conversations SET expires_at=now()-interval '25 hours' WHERE id=$1",
+        [day1Saved.state.id],
+      );
+      const day2Fresh = await agedVisitor.say('Hello Zeni');
+      assert.equal(day2Fresh.response.status, 200);
+      assert.equal(day2Fresh.payload.sessionReset, true);
+      assert.equal(day2Fresh.payload.context?.name, undefined);
+      assert.equal(day2Fresh.payload.context?.revision, 1);
 
       // Date-first HTTP flow returns actual interactive calendar widget + inquiry prompt
       const calendarVisitor = visitor();
@@ -906,6 +991,225 @@ test(
       });
       assert.equal(formResp.payload.widget?.type, 'inquiry_form');
       assert.equal(formResp.payload.widget?.prefilledDate, '2099-12-13');
+
+      // Standalone Site Visit flow (NO inquiry form required) -> persists to DB + returns pass + Zion Map link
+      const siteVisitOnly = visitor();
+      const svStart = await siteVisitOnly.say(
+        'I just want to arrange a site visit without inquiring yet',
+      );
+      assert.equal(svStart.response.status, 200);
+      assert.equal(svStart.payload.widget?.type, 'site_visit_form');
+      assert.equal(svStart.payload.widget?.purpose, 'visit_only');
+      const svDone = await siteVisitOnly.say('Schedule site visit', {
+        type: 'submit_site_visit',
+        value: JSON.stringify({
+          name: 'Liza Mendoza',
+          email: 'liza@example.test',
+          phone: '09178889999',
+          date: '2099-12-15', // Tuesday
+          timeSlot: '2:00 PM',
+          spaces: 'Selah Hall',
+          notes: 'Touring with fiancé',
+          purpose: 'visit_only',
+        }),
+      });
+      assert.equal(svDone.response.status, 200);
+      assert.equal(svDone.payload.widget?.type, 'site_visit_summary');
+      assert.equal(svDone.payload.widget?.savedToRegistry, true);
+      assert.ok(
+        (svDone.payload.links ?? []).some((l: { href: string }) =>
+          l.href.includes('google.com/maps'),
+        ),
+        'Expected Google Maps pinpoint link on site visit confirmation',
+      );
+      const savedSiteVisitRow = await prisma.inquiry.findFirst({
+        where: { sourcePage: 'zeni_site_visit', email: 'liza@example.test' },
+      });
+      assert.ok(savedSiteVisitRow, 'Expected standalone site visit saved in Inquiry registry');
+
+      // Combined Site Visit First + Event Inquiry flow -> schedules visit AND immediately continues into Step 2 (Event Type)
+      const combinedVisitor = visitor();
+      const comboStart = await combinedVisitor.say(
+        'I want to inquire about an event and also arrange a site visit first',
+      );
+      assert.equal(comboStart.response.status, 200);
+      assert.equal(comboStart.payload.widget?.type, 'site_visit_form');
+      assert.equal(comboStart.payload.widget?.purpose, 'visit_and_inquiry');
+      const comboAfterVisit = await combinedVisitor.say('Schedule site visit & continue inquiry', {
+        type: 'submit_site_visit',
+        value: JSON.stringify({
+          name: 'Marco Villanueva',
+          email: 'marco@example.test',
+          phone: '09176667777',
+          date: '2099-12-16', // Wednesday
+          timeSlot: '10:00 AM',
+          spaces: 'All Spaces',
+          purpose: 'visit_and_inquiry',
+        }),
+      });
+      assert.equal(comboAfterVisit.response.status, 200);
+      assert.equal(comboAfterVisit.payload.widget?.type, 'event_selector');
+      assert.match(comboAfterVisit.payload.message, /ocular visit is scheduled/i);
+      assert.equal(comboAfterVisit.payload.context?.siteVisitStatus, 'scheduled');
+      assert.equal(comboAfterVisit.payload.context?.name, 'Marco Villanueva');
+
+      // Direct Event Booking inside Zeni -> returns /booking-parity booking_journey widget + persists real AdminBooking + Inquiry + Notification in DB
+      const directBooker = visitor();
+      const db1 = await directBooker.say('I want to book an event directly');
+      assert.equal(db1.response.status, 200);
+      assert.equal(db1.payload.widget?.type, 'booking_journey');
+      assert.ok(db1.payload.widget?.todayIso);
+      const sampleProofUrl = [
+        '',
+        'uploads',
+        'payment-proofs',
+        'zeni-booking',
+        'gcash-proof.png',
+      ].join('/');
+      const dbConfirm = await directBooker.say('Confirm Wedding booking (Zion Premium)', {
+        type: 'submit_direct_booking',
+        value: JSON.stringify({
+          strictBookingParity: true,
+          name: 'Sofia Navarro',
+          email: 'sofia@example.test',
+          phone: '+63 917 555 4444',
+          facebookAccount: 'facebook.com/sofia.navarro',
+          eventType: 'Wedding',
+          eventTheme: 'Enchanted',
+          budgetRange: '₱220,000 – ₱320,000',
+          packageName: 'Zion Premium',
+          guests: 100,
+          targetDate: '2099-12-18',
+          addOns: ['LED Wall & Ambient Lighting'],
+          paymentMethod: 'GCash',
+          paymentMode: 'qr',
+          paymentModeLabel: 'QR Scan',
+          senderName: 'Sofia Navarro',
+          referenceNumber: 'GCASH90123456',
+          proofFileName: 'gcash-proof.png',
+          proofUrl: sampleProofUrl,
+          notes: 'Enchanted ivory theme',
+          acceptedTerms: true,
+        }),
+      });
+      assert.equal(dbConfirm.response.status, 200);
+      assert.equal(dbConfirm.payload.widget?.type, 'booking_confirmation');
+      assert.equal(dbConfirm.payload.widget?.savedToBookingSystem, true);
+      assert.equal(dbConfirm.payload.widget?.eventTheme, 'Enchanted');
+      assert.equal(dbConfirm.payload.widget?.paymentMethod, 'GCash');
+      assert.equal(dbConfirm.payload.widget?.paymentReferenceNumber, 'GCASH90123456');
+      assert.equal(dbConfirm.payload.widget?.proofUrl, sampleProofUrl);
+      assert.match(dbConfirm.payload.widget?.bookingReference ?? '', /^ZION-BK-/);
+
+      const persistedAdminBooking = await prisma.adminBooking.findFirst({
+        where: { email: 'sofia@example.test' },
+      });
+      assert.ok(persistedAdminBooking, 'Expected direct event booking recorded in AdminBooking');
+      assert.equal(persistedAdminBooking.guests, 100);
+      assert.equal(persistedAdminBooking.totalCents, 29900000);
+      assert.equal(persistedAdminBooking.approval, 'PENDING');
+      assert.equal(persistedAdminBooking.reservation, 'REQUESTED');
+
+      const persistedBookingInquiry = await prisma.inquiry.findFirst({
+        where: { sourcePage: 'zeni_direct_booking', email: 'sofia@example.test' },
+      });
+      assert.ok(persistedBookingInquiry, 'Expected linked Inquiry record for direct event booking');
+
+      // Venue Only Unique Flow inside Zeni -> Fixed Peak rate (₱115k) + 10 excess (₱1k) + 2 carts (₱3k) = ₱119k, 50% DP = ₱59,500
+      const venueOnlyBooker = visitor();
+      const voStart = await venueOnlyBooker.say('I want to book Venue Only');
+      assert.equal(voStart.response.status, 200);
+      assert.equal(voStart.payload.widget?.type, 'booking_journey');
+      assert.equal(voStart.payload.widget?.initialEventType, 'Venue Only');
+      const voConfirm = await venueOnlyBooker.say('Confirm Venue Only booking', {
+        type: 'submit_direct_booking',
+        value: JSON.stringify({
+          strictBookingParity: true,
+          name: 'Gabriel Cruz',
+          email: 'gabriel@example.test',
+          phone: '+63 917 444 3333',
+          facebookAccount: 'facebook.com/gabriel.cruz',
+          eventType: 'Venue Only',
+          packageName: 'Venue Only',
+          guests: 110,
+          targetDate: '2099-12-19',
+          venueCartCount: 2,
+          paymentMethod: 'BPI',
+          paymentMode: 'qr',
+          paymentModeLabel: 'QR Scan',
+          senderName: 'Gabriel Cruz',
+          referenceNumber: 'BPI88776655',
+          proofFileName: 'bpi-proof.png',
+          proofUrl: sampleProofUrl,
+          acceptedTerms: true,
+        }),
+      });
+      assert.equal(voConfirm.response.status, 200);
+      assert.equal(voConfirm.payload.widget?.type, 'booking_confirmation');
+      assert.equal(voConfirm.payload.widget?.isVenueOnly, true);
+      assert.equal(voConfirm.payload.widget?.isPeakRate, true);
+      assert.equal(voConfirm.payload.widget?.venueCartCount, 2);
+      assert.equal(voConfirm.payload.widget?.estimatedTotalLabel, '₱119,000');
+      assert.equal(voConfirm.payload.widget?.downpaymentLabel, '₱59,500 (50%)');
+      const persistedVenueBooking = await prisma.adminBooking.findFirst({
+        where: { email: 'gabriel@example.test' },
+      });
+      assert.ok(persistedVenueBooking, 'Expected Venue Only booking recorded in AdminBooking');
+      assert.equal(persistedVenueBooking.totalCents, 11900000);
+
+      // 5-step /booking-parity complete inquiry submission inside Zeni
+      const fullInquiryVisitor = visitor();
+      const fullInqDone = await fullInquiryVisitor.say('Submitted Debut inquiry', {
+        type: 'submit_complete_inquiry',
+        value: JSON.stringify({
+          strictBookingParity: true,
+          name: 'Camille Soriano',
+          email: 'camille@example.test',
+          phone: '+63 917 222 1111',
+          facebookAccount: 'facebook.com/camille.soriano',
+          eventType: 'Debut',
+          packageName: 'Zion Essential',
+          guests: 100,
+          targetDate: '2099-12-22',
+          notes: 'Evening celebration',
+        }),
+      });
+      assert.equal(fullInqDone.response.status, 200);
+      assert.equal(fullInqDone.payload.widget?.type, 'inquiry_summary');
+      assert.equal(fullInqDone.payload.flowCompleted, true);
+      assert.equal(fullInqDone.payload.widget?.facebookAccount, 'facebook.com/camille.soriano');
+      assert.equal(fullInqDone.payload.widget?.eventType, 'Debut');
+      const firstInquiryTicket = fullInqDone.payload.widget?.ticketNumber;
+
+      // Starting fresh entries after a completed flow clears prior fields and issues a new inquiry ticket
+      const freshInquiryStart = await fullInquiryVisitor.say('Start a new inquiry', {
+        type: 'start_inquiry',
+        value: JSON.stringify({ newEntry: true }),
+      });
+      assert.equal(freshInquiryStart.response.status, 200);
+      assert.equal(freshInquiryStart.payload.widget?.type, 'inquiry_form');
+      assert.equal(freshInquiryStart.payload.widget?.initialName, undefined);
+      assert.equal(freshInquiryStart.payload.widget?.initialEventType, undefined);
+      assert.ok(freshInquiryStart.payload.context?.ticketNumber);
+      assert.notEqual(freshInquiryStart.payload.context?.ticketNumber, firstInquiryTicket);
+
+      const freshBookingStart = await fullInquiryVisitor.say('Start a new event booking', {
+        type: 'start_direct_booking',
+        value: JSON.stringify({ newEntry: true }),
+      });
+      assert.equal(freshBookingStart.response.status, 200);
+      assert.equal(freshBookingStart.payload.widget?.type, 'booking_journey');
+      assert.equal(freshBookingStart.payload.widget?.initialName, undefined);
+      assert.equal(freshBookingStart.payload.widget?.initialEventType, undefined);
+
+      const freshVisitStart = await fullInquiryVisitor.say('Start a new ocular visit', {
+        type: 'start_site_visit',
+        value: JSON.stringify({ newEntry: true }),
+      });
+      assert.equal(freshVisitStart.response.status, 200);
+      assert.equal(freshVisitStart.payload.widget?.type, 'site_visit_form');
+      assert.equal(freshVisitStart.payload.widget?.initialName, undefined);
+      assert.equal(freshVisitStart.payload.widget?.initialTimeSlot, undefined);
 
       await db.exec('DROP TABLE support_faq_entries CASCADE');
       const storageFailure = await ask('Parking');

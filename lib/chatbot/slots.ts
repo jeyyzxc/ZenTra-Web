@@ -71,16 +71,14 @@ export function captureSlots(
     (state.awaiting === 'name' && /^[\p{L}][\p{L}'’ .-]{1,99}$/u.test(text.trim())
       ? text.trim()
       : undefined);
+  const candidateName = name?.split(/\s+(?:and|my|email|phone|for|with|we|on)\b/i)[0]?.trim();
   if (
-    name &&
+    candidateName &&
     !/\b(interested|looking|planning|ready|sorry|fine|okay|want|would|need|book|hello|hi|yes|no)\b/i.test(
-      name,
+      candidateName,
     )
   )
-    state.client.name = name
-      .split(/\s+(?:and|my|email|phone|for|with|we|on)\b/i)[0]
-      .trim()
-      .slice(0, 100);
+    state.client.name = candidateName.slice(0, 100);
   const informationQuestion =
     /\?|^(?:what|where|when|how|why|is|are|do|does|can|could|would|should)\b/i.test(text.trim());
   const introduction =
@@ -120,14 +118,14 @@ export function captureSlots(
     (state.awaiting === 'guests' && /^\d{1,6}$/.test(text.trim()) ? text.trim() : undefined);
   if (guests && Number(guests) > 0 && Number(guests) <= 10000) changes.guests = Number(guests);
   const venue = text.match(
-    /\b(selah(?: (?:indoor )?hall)?|pavilion(?: garden)?|garden|pool(?: and grounds)?)\b/i,
+    /\b(selah(?: (?:indoor )?hall)?|garden\s+hall|pavilion(?: garden)?|garden|pool(?: and grounds)?)\b/i,
   )?.[1];
   if (venue)
     changes.venue = /selah/i.test(venue)
       ? 'Selah Hall'
       : /pool/i.test(venue)
         ? 'Pool and grounds'
-        : 'Pavilion Garden';
+        : 'Garden Hall';
   const clock = '(?:(?:[01]?\\d|2[0-3]):[0-5]\\d(?:\\s*(?:AM|PM))?|(?:1[0-2]|[1-9])\\s*(?:AM|PM))';
   const window = text.match(
     new RegExp(`\\b(${clock})\\s*(?:to|until|[-–—])\\s*(${clock})\\b`, 'i'),

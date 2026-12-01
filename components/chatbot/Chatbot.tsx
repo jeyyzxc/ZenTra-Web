@@ -1,8 +1,21 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Send, Smile, X } from 'lucide-react';
 import { useReducedMotion } from '@/components/shared/useReducedMotion';
 import { chatbotEmojiGroups, chatbotReceptionist } from '@/config/chatbot-receptionist';
+import {
+  clearConciergeBookingPrefill,
+  writeConciergeBookingPrefillFromContext,
+} from '@/lib/chatbot/booking-prefill';
+import { CONVERSATION_LIFETIME_MS, isConversationExpired } from '@/lib/chatbot/conversation';
+import {
+  compactStoredHistory,
+  isFlowContainerWidget,
+  isSilentFlowAction,
+  mergeExchangeIntoHistory,
+  shouldHideBottomSuggestions,
+  shouldShowNewEntryLauncher,
+} from '@/lib/chatbot/flow-history';
 import { containDialogFocus } from '@/lib/dialog-focus';
 import type { ChatReply, ConversationSummary, ReceptionistAction } from '@/lib/chatbot/types';
 import {
@@ -13,6 +26,7 @@ import {
 } from './ChatMessage';
 import { ChatAvatar } from './ChatAvatar';
 import { ChatLauncher } from './ChatLauncher';
+import { ChatNewEntryLauncher } from './ChatNewEntryLauncher';
 import { OPEN_CHATBOT_EVENT, type OpenChatbotDetail } from './OpenChatbotButton';
 import styles from './Chatbot.module.css';
 
@@ -20,51 +34,81 @@ type Exchange = { id: string; question: string; reply: ChatReply };
 
 const SESSION_HISTORY_KEY = 'zion:concierge-history:v2';
 
-function readStoredHistory(): { history: Exchange[]; context: ConversationSummary | null } | null {
+type StoredHistoryPayload = {
+  history: Exchange[];
+  context: ConversationSummary | null;
+  startedAt: string;
+  expiresAt: string;
+};
+
+function readStoredHistory(): StoredHistoryPayload | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.sessionStorage.getItem(SESSION_HISTORY_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as {
-      history?: Exchange[];
-      context?: ConversationSummary | null;
-    };
+    const parsed = JSON.parse(raw) as Partial<StoredHistoryPayload>;
     if (!Array.isArray(parsed.history)) return null;
-    if (parsed.context?.expiresAt && new Date(parsed.context.expiresAt).getTime() <= Date.now()) {
+    const startedAt = parsed.startedAt ?? parsed.context?.startedAt ?? null;
+    const expiresAt = parsed.expiresAt ?? parsed.context?.expiresAt ?? null;
+    if (isConversationExpired({ startedAt, expiresAt })) {
       window.sessionStorage.removeItem(SESSION_HISTORY_KEY);
+      clearConciergeBookingPrefill();
       return null;
     }
-    return { history: parsed.history.slice(-20), context: parsed.context ?? null };
+    const nowIso = new Date().toISOString();
+    const resolvedStartedAt = startedAt ?? nowIso;
+    const resolvedExpiresAt =
+      expiresAt ?? new Date(Date.parse(resolvedStartedAt) + CONVERSATION_LIFETIME_MS).toISOString();
+    return {
+      history: compactStoredHistory(parsed.history).slice(-20),
+      context: parsed.context ?? null,
+      startedAt: resolvedStartedAt,
+      expiresAt: resolvedExpiresAt,
+    };
   } catch {
     return null;
   }
 }
 
-function writeStoredHistory(history: Exchange[], context: ConversationSummary | null) {
+function writeStoredHistory(
+  history: Exchange[],
+  context: ConversationSummary | null,
+  startedAtOverride?: string,
+) {
   if (typeof window === 'undefined') return;
   try {
     if (!history.length && !context) {
       window.sessionStorage.removeItem(SESSION_HISTORY_KEY);
       return;
     }
+    const existing = readStoredHistory();
+    const now = new Date();
+    const startedAt =
+      startedAtOverride ?? context?.startedAt ?? existing?.startedAt ?? now.toISOString();
+    const expiresAt =
+      context?.expiresAt ??
+      existing?.expiresAt ??
+      new Date(Date.parse(startedAt) + CONVERSATION_LIFETIME_MS).toISOString();
+
     window.sessionStorage.setItem(
       SESSION_HISTORY_KEY,
-      JSON.stringify({ history: history.slice(-20), context }),
+      JSON.stringify({
+        history: history.slice(-20),
+        context,
+        startedAt,
+        expiresAt,
+      } satisfies StoredHistoryPayload),
     );
   } catch {
     // Ignore storage quota or private-mode errors cleanly.
   }
 }
 
-const initialSuggestions = [
-  'Start Inquiry',
-  'Event Calendar',
-  'Packages',
-  'Facilities',
-  'Visiting Hours',
-];
+const initialSuggestions = ['Book an Event', 'Arrange Ocular Visit', 'Start Inquiry', 'Packages'];
 
 const suggestionQueries: Record<string, string> = {
+  'Book an Event': 'I want to book an event directly',
+  'Book Venue Only': 'I want to book Venue Only',
   'Start Inquiry': 'I want to inquire about an event',
   'Event Calendar': 'Show me the event calendar',
   'About Us': 'Tell me about Zion Events Place',
@@ -84,9 +128,9 @@ const suggestionQueries: Record<string, string> = {
   'Rain Backup Venue': 'Is there a backup venue in case of rain?',
   'Rain Backup': 'Is there a backup venue in case of rain?',
   'Selah Hall': 'Tell me about Selah Hall',
-  'Pavilion Garden': 'Tell me about Pavilion Garden',
+  'Garden Hall': 'Tell me about Garden Hall',
   'Venue Capacity': 'What is the capacity of your venue?',
-  'Arrange Site Visit': 'What are your visiting hours and how do I arrange a site visit?',
+  'Arrange Ocular Visit': 'I just want to arrange an ocular visit',
   'Modes of Payment': 'What are your modes of payment?',
   'Payment Schedule': 'When are our payments due?',
   'Payment Due Dates': 'When are our payments due?',
@@ -128,7 +172,7 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
       'Customize Package',
       'Rain Backup Venue',
       'Payment Schedule',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
     ],
   },
   {
@@ -138,7 +182,7 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
       'Venue Capacity',
       'Styling Themes',
       'Payment Schedule',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
     ],
   },
   {
@@ -148,18 +192,18 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
       'Venue Capacity',
       'Customize Package',
       'Facilities',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
     ],
   },
   {
     trigger:
-      /\b(selah|pavilion|garden|pool|facilit\w*|space\w*|indoor|outdoor|rain|led|parking|capacity|guests|pax)\b/i,
+      /\b(selah|pavilion|garden|pool|facilit\w*|space\w*|setting\w*|indoor|outdoor|rain|led|parking|capacity|guests|pax)\b/i,
     suggestions: [
       'Selah Hall',
-      'Pavilion Garden',
+      'Garden Hall',
       'Rain Backup',
       'Venue Capacity',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
     ],
   },
   {
@@ -211,7 +255,7 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
       'Client Testimonials',
       'Rain Backup Venue',
       'Customize Package',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
       'Payment Schedule',
     ],
   },
@@ -220,7 +264,7 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
     suggestions: [
       'My Inquiry Summary',
       'Monthly Calendar',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
       'Package Prices',
       'Contact Team',
     ],
@@ -231,7 +275,7 @@ const TOPIC_SUGGESTION_RULES: readonly TopicRule[] = [
       'Package Prices',
       'Customize Package',
       'Monthly Calendar',
-      'Arrange Site Visit',
+      'Arrange Ocular Visit',
       'My Inquiry Summary',
     ],
   },
@@ -259,7 +303,7 @@ function resolveConversationSuggestions(history: Exchange[]): string[] {
     return query !== lastQuestionLower && item.trim().toLowerCase() !== lastQuestionLower;
   });
 
-  return (filtered.length ? filtered : initialSuggestions).slice(0, 4);
+  return (filtered.length ? filtered : initialSuggestions).slice(0, 2);
 }
 
 const subscribeReady = () => () => {};
@@ -281,6 +325,7 @@ export default function Chatbot() {
   const [cursorVisible, setCursorVisible] = useState(true);
   const [history, setHistory] = useState<Exchange[]>([]);
   const [pendingQuestion, setPendingQuestion] = useState('');
+  const [pendingSilent, setPendingSilent] = useState(false);
   const [error, setError] = useState('');
   const [context, setContext] = useState<ConversationSummary | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -437,51 +482,163 @@ export default function Chatbot() {
 
   useEffect(() => {
     const element = conversation.current;
-    if (open && element)
-      element.scrollTop = history.length || pendingQuestion ? element.scrollHeight : 0;
-  }, [history, pendingQuestion, open, restoring]);
-
-  async function restoreConversation(showMessage = false) {
-    const stored = readStoredHistory();
-    const response = await fetch('/api/client/chatbot', { cache: 'no-store' });
-    const payload = (await response.json()) as {
-      reply?: ChatReply;
-      error?: string;
-      retry?: {
-        question: string;
-        turnId: string;
-        action?: Pick<ReceptionistAction, 'type' | 'value'>;
-      };
-    };
-    if (!response.ok)
-      throw new Error(
-        payload.error ||
-          'Your saved details could not be restored. Please retry or contact the team.',
-      );
-    if (!payload.reply) {
-      writeStoredHistory([], null);
-      setHistory([]);
-      setContext(null);
-      setRecovery(null);
-      restored.current = true;
+    if (!open || !element) return;
+    if (!history.length && !pendingQuestion) {
+      element.scrollTop = 0;
       return;
     }
-    const nextContext = payload.reply.context ?? null;
-    setContext(nextContext);
-    setRecovery(payload.retry ?? null);
-    if (stored?.history.length) {
-      setHistory(stored.history);
-      writeStoredHistory(stored.history, nextContext);
-    } else if (showMessage && payload.reply) {
-      const initial = [{ id: crypto.randomUUID(), question: '', reply: payload.reply }];
-      setHistory(initial);
-      writeStoredHistory(initial, nextContext);
+    const latest = history[history.length - 1];
+    if (!pendingQuestion && latest && isFlowContainerWidget(latest.reply.widget)) {
+      const exchanges = element.querySelectorAll('[data-chat-exchange="true"]');
+      const lastNode = exchanges[exchanges.length - 1] as HTMLElement | undefined;
+      if (lastNode) {
+        const containerRect = element.getBoundingClientRect();
+        const nodeRect = lastNode.getBoundingClientRect();
+        element.scrollTop = Math.max(
+          0,
+          element.scrollTop + (nodeRect.top - containerRect.top) - 10,
+        );
+        return;
+      }
     }
-    restored.current = true;
-  }
+    element.scrollTop = element.scrollHeight;
+  }, [history, pendingQuestion, open, restoring]);
+
+  const resetLocalConversationToFresh = useCallback((options: { clearServer?: boolean } = {}) => {
+    activeRequest.current?.abort();
+    activeRequest.current = null;
+    setPendingQuestion('');
+    writeStoredHistory([], null);
+    clearConciergeBookingPrefill();
+    setHistory([]);
+    setQuestion('');
+    setError('');
+    setContext(null);
+    setRecovery(null);
+    retryTurn.current = null;
+    restored.current = false;
+    if (options.clearServer) {
+      void fetch('/api/client/chatbot', { method: 'DELETE', cache: 'no-store' }).catch(() => {
+        // Session may already be expired server-side; ignore network cleanup failures cleanly.
+      });
+    }
+  }, []);
+
+  const isActiveConversationExpired = useCallback(() => {
+    const stored = readStoredHistory();
+    if (
+      context &&
+      isConversationExpired({ startedAt: context.startedAt, expiresAt: context.expiresAt })
+    ) {
+      return true;
+    }
+    if (history.length > 0 && !stored) {
+      // Stored session expired and was purged by readStoredHistory().
+      return true;
+    }
+    return false;
+  }, [context, history.length]);
+
+  // Automatically start a brand-new fresh conversation once 24 hours have elapsed,
+  // including when the browser tab remains open overnight or regains focus the next day.
+  useEffect(() => {
+    if (!history.length && !context) return;
+
+    const checkExpiry = () => {
+      if (isActiveConversationExpired()) {
+        resetLocalConversationToFresh({ clearServer: true });
+      }
+    };
+
+    const stored = readStoredHistory();
+    const expiresIso = context?.expiresAt ?? stored?.expiresAt;
+    const expiresMs = expiresIso ? Date.parse(expiresIso) : NaN;
+    let timerId: number | undefined;
+    if (Number.isFinite(expiresMs)) {
+      const remainingMs = Math.max(0, expiresMs - Date.now());
+      // Cap single setTimeout delay to 24h so timers never overflow browser limits.
+      const delayMs = remainingMs === 0 ? 0 : Math.min(remainingMs + 250, CONVERSATION_LIFETIME_MS);
+      timerId = window.setTimeout(checkExpiry, delayMs);
+    }
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkExpiry();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    return () => {
+      if (timerId !== undefined) window.clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+    };
+  }, [context, history.length, isActiveConversationExpired, resetLocalConversationToFresh]);
+
+  const restoreConversation = useCallback(
+    async (showMessage = false) => {
+      const stored = readStoredHistory();
+      const response = await fetch('/api/client/chatbot', { cache: 'no-store' });
+      const payload = (await response.json()) as {
+        reply?: ChatReply;
+        sessionReset?: boolean;
+        error?: string;
+        retry?: {
+          question: string;
+          turnId: string;
+          action?: Pick<ReceptionistAction, 'type' | 'value'>;
+        };
+      };
+      if (!response.ok)
+        throw new Error(
+          payload.error ||
+            'Your saved details could not be restored. Please retry or contact the team.',
+        );
+      if (!payload.reply) {
+        writeStoredHistory([], null);
+        clearConciergeBookingPrefill();
+        setHistory([]);
+        setContext(null);
+        setRecovery(null);
+        restored.current = true;
+        return;
+      }
+      const nextContext = payload.reply.context ?? null;
+      if (
+        nextContext &&
+        isConversationExpired({
+          startedAt: nextContext.startedAt,
+          expiresAt: nextContext.expiresAt,
+        })
+      ) {
+        resetLocalConversationToFresh({ clearServer: true });
+        restored.current = true;
+        return;
+      }
+      setContext(nextContext);
+      writeConciergeBookingPrefillFromContext(nextContext);
+      setRecovery(payload.retry ?? null);
+      if (stored?.history.length) {
+        setHistory(stored.history);
+        writeStoredHistory(stored.history, nextContext, stored.startedAt);
+      } else if (showMessage && payload.reply) {
+        const initial = [{ id: crypto.randomUUID(), question: '', reply: payload.reply }];
+        setHistory(initial);
+        writeStoredHistory(initial, nextContext, nextContext?.startedAt);
+      }
+      restored.current = true;
+    },
+    [resetLocalConversationToFresh],
+  );
 
   function openConversation() {
     setOpen(true);
+    if (isActiveConversationExpired()) {
+      resetLocalConversationToFresh({ clearServer: true });
+      restored.current = true;
+      return;
+    }
     if (restored.current) return;
     setRestoring(true);
     void restoreConversation(true)
@@ -505,12 +662,24 @@ export default function Chatbot() {
       input.current?.focus();
       return;
     }
+    // If the open conversation already crossed the 24-hour boundary, seamlessly clear stale
+    // messages and start a brand-new fresh session for this message.
+    const expiredBeforeSend = isActiveConversationExpired();
+    if (expiredBeforeSend) {
+      writeStoredHistory([], null);
+      clearConciergeBookingPrefill();
+      setHistory([]);
+      setContext(null);
+      setRecovery(null);
+      retryTurn.current = null;
+    }
     const controller = new AbortController();
     activeRequest.current = controller;
     setEmojiOpen(false);
     // Clear the composer immediately on Send / Enter so the text never stays stuck while Zeni replies.
     setQuestion('');
     setPendingQuestion(submitted);
+    setPendingSilent(isSilentFlowAction(selectedAction));
     setError('');
     // Retrying a failed action from the retained composer must preserve its command.
     const commandAction = selectedAction
@@ -546,7 +715,7 @@ export default function Chatbot() {
         body: JSON.stringify({
           question: submitted,
           turnId: retryTurn.current.turnId,
-          expectedRevision: context?.revision,
+          expectedRevision: expiredBeforeSend ? undefined : context?.revision,
           action: commandAction,
         }),
         signal: controller.signal,
@@ -567,15 +736,27 @@ export default function Chatbot() {
       ) {
         throw new Error('The assistant returned an incomplete answer. Please try again.');
       }
+      const startFreshThread = expiredBeforeSend || reply.sessionReset === true;
       setHistory((previous) => {
-        const nextHistory = [
-          ...previous.slice(-19),
+        const nextHistory = mergeExchangeIntoHistory(
+          previous,
           { id: crypto.randomUUID(), question: submitted, reply },
-        ];
-        writeStoredHistory(nextHistory, reply.context ?? null);
+          { startFresh: startFreshThread, selectedAction },
+        );
+        writeStoredHistory(
+          nextHistory,
+          reply.context ?? null,
+          startFreshThread ? (reply.context?.startedAt ?? new Date().toISOString()) : undefined,
+        );
         return nextHistory;
       });
-      setContext(reply.context ?? null);
+      const nextContext = reply.context ?? null;
+      setContext(nextContext);
+      if (startFreshThread && !nextContext) {
+        clearConciergeBookingPrefill();
+      } else {
+        writeConciergeBookingPrefillFromContext(nextContext);
+      }
       retryTurn.current = null;
       setRecovery(null);
     } catch (failure) {
@@ -598,11 +779,15 @@ export default function Chatbot() {
       if (activeRequest.current === controller) {
         activeRequest.current = null;
         setPendingQuestion('');
+        setPendingSilent(false);
       }
     }
   }
 
-  const suggestions = resolveConversationSuggestions(history);
+  const showNewEntryLauncher = shouldShowNewEntryLauncher(history);
+  const latestExchangeId = history[history.length - 1]?.id ?? '';
+  const hideBottomSuggestions = shouldHideBottomSuggestions(history);
+  const suggestions = hideBottomSuggestions ? [] : resolveConversationSuggestions(history);
 
   const clearConversation = async () => {
     if (activeRequest.current || restoring || resetting) return;
@@ -617,6 +802,7 @@ export default function Chatbot() {
             : 'Your saved details could not be cleared. Please retry.',
         );
       writeStoredHistory([], null);
+      clearConciergeBookingPrefill();
       setHistory([]);
       setQuestion('');
       setError('');
@@ -670,6 +856,7 @@ export default function Chatbot() {
       setRestoring(false);
       setResetting(true);
       writeStoredHistory([], null);
+      clearConciergeBookingPrefill();
       setHistory([]);
       setQuestion('');
       setError('');
@@ -690,7 +877,7 @@ export default function Chatbot() {
 
     window.addEventListener(OPEN_CHATBOT_EVENT, handleOpenRequest);
     return () => window.removeEventListener(OPEN_CHATBOT_EVENT, handleOpenRequest);
-  }, []);
+  }, [restoreConversation]);
 
   useEffect(() => {
     if (!open || resetting || restoring || activeRequest.current) return;
@@ -802,12 +989,13 @@ export default function Chatbot() {
           )}
 
           {history.map((exchange, index) => (
-            <div key={exchange.id} className={styles.exchange}>
+            <div key={exchange.id} data-chat-exchange="true" className={styles.exchange}>
               {exchange.question && <VisitorMessage message={exchange.question} />}
               <ReceptionistMessage
                 reply={exchange.reply}
                 question={exchange.question}
                 onNavigate={() => setOpen(false)}
+                isLatest={index === history.length - 1}
                 disabled={busy || Boolean(recovery) || index !== history.length - 1}
                 onAction={(action) => {
                   void sendQuestion(action.label, action);
@@ -816,16 +1004,28 @@ export default function Chatbot() {
             </div>
           ))}
 
+          {!restoring && !pendingQuestion && !resetting && showNewEntryLauncher && (
+            <ChatNewEntryLauncher
+              key={latestExchangeId}
+              disabled={busy || Boolean(recovery)}
+              reducedMotion={reducedMotion}
+              onSelectAction={(action) => {
+                clearConciergeBookingPrefill();
+                void sendQuestion(action.label, action);
+              }}
+            />
+          )}
+
           {pendingQuestion && (
             <>
-              <VisitorMessage message={pendingQuestion} />
-              <TypingMessage />
+              {!pendingSilent && <VisitorMessage message={pendingQuestion} />}
+              <TypingMessage label={pendingSilent ? 'Saving your details…' : undefined} />
             </>
           )}
 
           {resetting && <TypingMessage label="Forgetting your saved details…" />}
 
-          {!restoring && (
+          {!restoring && !hideBottomSuggestions && suggestions.length > 0 && (
             <div className={styles.suggestions} role="group" aria-label="Suggested questions">
               {suggestions.map((suggestion) => {
                 const label = suggestionLabels[suggestion] ?? suggestion;

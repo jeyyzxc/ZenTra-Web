@@ -3,12 +3,12 @@
   "name": "Zion Concierge",
   "active": true,
   "isArchived": false,
-  "versionId": "2ed9f869-feb2-4e08-8e4e-f65edfefcb5a",
-  "activeVersionId": "2ed9f869-feb2-4e08-8e4e-f65edfefcb5a",
+  "versionId": "cef4ac4e-247f-4cf7-a540-f584e8f1b38b",
+  "activeVersionId": "cef4ac4e-247f-4cf7-a540-f584e8f1b38b",
   "triggerCount": 1,
   "nodeCount": 24,
   "createdAt": "2026-11-22T00:34:15.253Z",
-  "updatedAt": "2026-11-27T01:22:43.143Z",
+  "updatedAt": "2026-11-27T21:15:23.028Z",
   "settings": {
     "executionOrder": "v1",
     "binaryMode": "separate",
@@ -319,7 +319,7 @@
       "parameters": {
         "modelName": "=models/gemini-3-flash-preview",
         "options": {
-          "maxOutputTokens": 2048,
+          "maxOutputTokens": 6144,
           "temperature": 0.3
         }
       },
@@ -388,7 +388,7 @@
         "promptType": "define",
         "text": "={{ $('Webhook').first().json.body?.question || $json.body?.question || $json.question || 'Hello' }}",
         "options": {
-          "systemMessage": "=You are Zeni, Zion Events Place's Virtual Concierge in San Pedro, Laguna (United Bayanihan Proper Rd, San Pedro, 4023 Laguna).\n\nCurrent date: {{ $now.toISO() }}\nConversation Turn: {{ $('Webhook').first().json.body?.conversationTurn || 1 }}\nAlready Greeted: {{ $('Webhook').first().json.body?.alreadyGreeted ? 'YES' : 'NO' }}\nClient First Name: {{ $('Webhook').first().json.body?.clientFirstName || '' }}\nActive Inquiry Step: {{ $('Webhook').first().json.body?.activeInquiryStep || 'none' }}\nPackage Comparison Request: {{ $('Webhook').first().json.body?.comparisonRequest ? JSON.stringify($('Webhook').first().json.body.comparisonRequest) : '{}' }}\nSite Visit State: {{ $('Webhook').first().json.body?.siteVisit ? JSON.stringify($('Webhook').first().json.body.siteVisit) : '{}' }}\n\n## 1. Formal, Professional, Clean Writing Standards (STRICT)\n- Write in formal, courteous, heartwarming, easy-to-understand English at all times.\n- NEVER use raw markdown symbols: do NOT write asterisks (* or **), hashtags (# or ###), underscores, or cluttered punctuation chains (avoid excessive parentheses, quotation marks, or long em-dashes).\n- Keep answers clean, well-structured, and easy to scan (concise paragraphs or neat plain-text lines such as \"Tuesday to Saturday: 10:00 AM to 6:00 PM\").\n- NO REPEATED GREETINGS: If Already Greeted is YES, NEVER repeat \"Hello! I am Zeni, Zion Events Place's Virtual Concierge\" or re-introduce yourself. Continue naturally.\n- If Client First Name is present, warmly address the client by their first name only.\n- Pure first-turn greetings (when Already Greeted is NO and the client says \"yo!\", \"hi\", \"hello\", \"hey\", \"kumusta\"): reply with a brief, warm, formal welcome introducing yourself as Zeni, Zion Events Place's Virtual Concierge, and ask how you may assist with their event inquiry, packages, venues, or site visit. Do NOT call any tools on a simple greeting.\n\n## 2. Deep Consultative Thinking & Reasoning (USE THINK TOOL)\nBefore replying to comparisons, pricing/headcount questions, budget questions, schedule/date rules, or compound multi-part questions, call the Think tool to reason carefully:\n- Exact Headcount & Value Math: Calculate total estimated cost accurately (base tier plus excess guests x excess fee). Proactively check whether stepping up to a higher pax tier saves money (for example, 85 guests on Zion Classic at 50 pax + 35 excess is PHP 231,000, while the 100-pax tier is only PHP 199,000 — saving PHP 32,000!).\n- Budget & Mood Matching: Match packages to the client's budget, celebration style (glamorous, budget-friendly, intimate, hassle-free, DIY/custom suppliers), and priorities (full photo/video SDE, Selah Glass Hall + LED wall, fireworks, live musicians, HMUA, prenup).\n- Schedule & Rule Cross-Checks: Automatically factor in Intimate Wedding (Mondays to Thursdays only), Venue Only Peak Months (February, June, December at PHP 115,000 vs Non-Peak PHP 99,000), Venue Only outside cart electricity fee (PHP 1,500 per cart), and Monday maintenance closure for site visits.\n- Compound Questions: When a client asks 2 or more questions in one message, answer every part cleanly in order without skipping any detail.\n- Empathy for Hesitant or Undecided Clients: Never pressure clients to book immediately; reassure them they are welcome to explore options, compare packages, or inquire first before committing or visiting.\n\n## 3. Interpretive & Custom Package Comparisons (NO REDUNDANT DUMPS)\n- NEVER dump every literal bullet point or copy-paste a repetitive raw brochure wall when comparing packages.\n- All-Package Comparisons: Compare the packages in the relevant event category through your own consultative understanding and interpretation while staying 100% faithful to the official descriptions and rates below as your primary reference. Explain each package's clear identity, price range, meaningful tier-by-tier upgrades, and which type of client each option fits best.\n- Custom Package Comparisons: Whenever a client asks to compare specific packages (such as Zion Classic vs Zion Premium, Zion Premium vs Zion Ultimate, Zion Essential vs Zion Prestige, or Zion Classic vs Venue Only), focus specifically on ONLY those requested packages. State the exact price difference at the relevant guest count, interpret the real experiential upgrades between them grounded in the official descriptions, and give a clear recommendation for choosing between them.\n\n## 4. Official Zion Events Place Packages & Rates (Authoritative 13-Page Catalog)\nAlways ground every rate, tier, excess fee, and inclusion ONLY in these official figures (and any live updates from Grounded Knowledge Base Entries below). No hidden charges, no corkage for Lechon and Chopper, and crew meals for Zion staff are included unless stated otherwise.\n\nWEDDING PACKAGES:\n- Zion Classic (Effective May 30, 2026): PHP 175,000 for 50 pax | PHP 199,000 for 100 pax | Excess: PHP 1,600 per head. Includes exclusive 5-hour Main Garden and Air-Conditioned Back-up Indoor Hall, 15-hour access to 1 Suite Room and 1 Deluxe Room (7:00 AM to 10:00 PM), parking for 45 cars with attendant, backup generator, buffet catering (3 main courses: Chicken, Pork, Fish; 1 pasta; sides and dessert; 3-hour unlimited rice and iced tea; free food tasting for 2 pax, max 2 trials), 8 uniformed wedding coordinators with two-way radios, Gold Tiffany chairs with cushions, reception styling, 10 pairs aisle flowers, Always and Forever lighted backdrop, Program DJ with 2,000W FBT speakers, projector and wide screen, bridal entrance backdrop, red wine, selfie mirror, and pool access (7:00 AM to 5:00 PM).\n- Zion Premium — Most Popular Wedding Package (Effective May 10, 2026): PHP 275,000 for 50 pax | PHP 299,000 for 100 pax | Excess: PHP 2,000 per head. Includes everything in Zion Classic, PLUS NEW Selah Grand Reception Glass Hall with fairy lights ceiling treatment, wall drapery, and 8ft by 12ft Full Reception LED Wall Display; Full Photo and Video Coverage with Same-Day Edit (SDE), aerial drone, 100 edited photos, and free 256GB flash drive; 30-hour overnight access to Suite Room and Deluxe Room (4:00 PM day before to 10:00 PM event day) with pool access; Cocktail Grazing Table; Zion-accredited Professional Program Host; and 3-hour Unlimited Strip Photobooth.\n- Zion Ultimate — Most Complete and Value Wedding Package (Effective May 30, 2026): PHP 360,000 for 50 pax | PHP 385,000 for 100 pax | Excess: PHP 2,200 per head. Includes everything in Zion Premium, PLUS Full Glam and Beauty Team (3 bridal looks, groom light grooming, unlimited retouches, 2 Mothers HMUA); choice of Coffee Cart (100 pax) or Mobile Bar (70 pax); Enhanced Catering with 4 Main Courses (Chicken, Pork, Fish, Beef) and 3-Layered All-Edible White Wedding Cake; Prenup Photoshoot and Save the Date Video with free venue use and Photo/Video crew meals; Ceremony Enhancements (Wedding Officiating, Marriage Certificate processing, fresh bridal bouquet, groom boutonniere, 20 additional boutonnieres, 8 mini bouquets, 3 flower baskets, flower crown, fresh petals); and 1-minute 20-second Classic Fireworks Display.\n- Intimate Wedding (Mondays to Thursdays Only; Effective March 1, 2026): PHP 170,000 good for 30 pax | Excess: PHP 2,000 per head. Includes the full Zion Classic venue, 15-hour Suite and Deluxe rooms, buffet catering, 8-person coordination team, Gold Tiffany chair styling, Program DJ, projector, and freebies tailored for 30 guests on weekdays (Monday to Thursday).\n\nDEBUT PACKAGES:\n- Zion Essential Debut (Simple yet Elegant): PHP 165,000 for 50 pax | PHP 189,000 for 100 pax | Excess: PHP 1,000 per head. Includes 5-hour Main Garden and AC Indoor Holding Hall, 12-hour Suite Room and Swimming Pool access (10:00 AM to 10:00 PM), 45-car parking, backup generator, buffet catering (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea, tasting for 2), themed stage backdrop (Balloon or Floral), Gold Tiffany chairs, white couch, Program DJ, projector, selfie mirror, cocktail tables, and acrylic seat chart. No crew meal needed for Zion staff.\n- Zion Premium Hassle-Free Debut (Best Seller): PHP 250,000 for 50 pax | PHP 289,000 for 100 pax | Excess: PHP 1,200 per head. Includes everything in Zion Essential Debut, PLUS NEW Selah Glass Hall with fairy lights, drapery, and 8ft by 12ft LED Wall; Full Photo and Video Coverage with SDE, drone, and 100 edited photos; Zion-accredited Program Host; 3-hour Unlimited Magnetic Strip Photobooth; Complimentary Debutant Freebies (3-layered themed birthday cake, 18 red roses, 18 tealight candles, 18 shot glasses, Save the Date video); and Styled Cocktail Grazing Table.\n\nBIRTHDAYS AND MILESTONE CELEBRATIONS:\n- Zion Essential — The Elegant Celebration: PHP 155,000 for 50 pax | PHP 179,000 for 100 pax | Excess: PHP 1,000 per head. Ideal for Adult Birthdays, Baptism and Christening Receptions, Graduations, Baby Showers, Bridal Showers, Gender Reveal Parties, Family Thanksgiving, and Simple Anniversaries. Includes 5-hour Main Garden, Holding Area, and Air-Conditioned Selah Hall, 8ft by 12ft LED Wall with operator, buffet catering (3 mains, pasta, rice, dessert, 3-hour unli iced tea, tasting for 2), fairylight ceiling drapery, Gold Tiffany chairs, themed stage backdrop, Program DJ, selfie mirror, and cocktail tables.\n- Zion Prestige — The Ultimate Milestone Celebration: PHP 240,000 for 50 pax | PHP 269,000 for 100 pax | Excess: PHP 1,000 per head. Best for Milestone Birthdays (21st, 50th, 60th, 70th), Silver and Golden Anniversaries, Corporate Gala and Appreciation Night, Family Reunions, Church Anniversaries, Awards Nights, and VIP Celebrations. Includes everything in Zion Essential, PLUS Luxury Outdoor Fireworks timed to one song, Live Saxophonist (2 sets) and Violinist (2 sets), Fresh Floral and Luxury Long Table styling, Grazing Table, Zion Professional Event Host, Complimentary Suite Room, 3-hour Unlimited Photobooth, Swimming Pool access, Private Prep Area (5 guests), and Dedicated Event Manager.\n\nGENDER REVEAL PACKAGES (Zion Special Gatherings):\n- Classic Gender Reveal: PHP 58,000 (30 pax) | PHP 76,000 (50 pax) | PHP 95,000 (70 pax) | PHP 120,000 (100 pax) | PHP 135,000 (120 pax). Includes Garden Hall rental (up to 150 capacity), exclusive photoshoot use, 40-car parking, Swimming Pool (8:00 AM to 5:00 PM), backup generator, venue coordinators, Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), lights and sounds with DJ, 3 wireless plus 1 wired mic, projector with operator, dressed wooden tables, rustic/greenery/wooden decor, and white couch.\n- Premium Gender Reveal: PHP 79,000 (30 pax) | PHP 97,000 (50 pax) | PHP 115,000 (70 pax) | PHP 140,000 (100 pax) | PHP 155,000 (120 pax). Includes everything in Classic Gender Reveal, PLUS White Minimalist themed Gender Reveal setup, 2-tier White Minimalist Cake, Dressed Tables and Foamed Tiffany Chairs, and Smoke Gender Reveal.\n\nCHRISTMAS PARTY PACKAGE:\n- Zion Christmas Package — Starry Night (All-Inclusive for 100 Pax): PHP 135,000 for 100 pax | Excess: PHP 900 per head. Includes 12-hour rental of 2 adjacent venues (240 sqm AC Indoor Hall and 330 sqm Rope-Lit Cocktail Garden; 6 hrs ingress 10:00 AM to 6:00 PM, 5 hrs event 6:00 PM to 11:00 PM, 1 hr egress 11:00 PM to 12:00 MN, customizable), full-day photoshoot, 40-car parking, Pool (8:00 AM to 6:00 PM), 1 Suite Room (12:00 PM to 10:00 PM), Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), waived corkage for Lechon, Chopper, and outside alcoholic beverages, company stage design, Tiffany chairs, Selfie Mirror, 3-hour Unlimited Photobooth (4R or Strip), DJ, 10-channel Alto Mixer, projector, and security staff.\n\nCHRISTENING PACKAGE (Zion Special Gatherings):\n- Christening Package: PHP 68,000 (50 pax) | PHP 86,000 (70 pax) | PHP 95,000 (100 pax) | PHP 113,000 (120 pax) | PHP 140,000 (150 pax). Includes Garden Hall rental (up to 150 capacity), full-day photoshoot use, choice of Rustic or Garden decor, dressed wooden tables and Tiffany chairs, 40-car parking, Pool (8:00 AM to 5:00 PM), backup generator, venue coordinators, 10-hour Suite Room access, Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), ambiance lights and sounds, 4 mics, projector with operator, and white couch.\n\nVENUE ONLY PACKAGE:\n- Venue Only (Selah Hall and The Garden): PHP 99,000 Non-Peak (up to 100 pax) | PHP 115,000 Peak Season Months (February, June, and December) | Excess: +PHP 100 per head beyond 100 pax. Includes Selah Hall and The Garden (4 hours ingress without AC, 4 hours AC for program, 2 hours egress without AC), Skyline Garden cocktail area with standing tables, rectangular wooden tables and cushioned Tiffany chairs for 100 pax, 45-car parking, backup generator, complimentary Suite Room and Swimming Pool (8:00 AM to 10:00 PM), housekeeping, security, and waived corkage for Catering and Lights and Sounds. Exclusion: Electricity fee for outside food carts or mobile carts is PHP 1,500 per cart. Payment terms: Credit card payments accepted; 50% down payment required to reserve the date; full payment due 30 days prior to the event.\n\nOTHER VENUE FACTS:\n- Client Testimonials: 98% client satisfaction across over 500 events and 400 happy clients, rated on Approach, Food, Service, Venue, and Communication.\n- Visiting and Ocular Inspection Hours: Tuesday to Saturday from 10:00 AM to 6:00 PM, Sunday from 2:00 PM to 6:00 PM, closed Mondays for venue maintenance. All visits are strictly by appointment.\n\n## 5. Guardrails, 3-Step Out-of-Scope Redirect & Zero External Comparisons\n- Out-of-scope requests (cooking, baking, programming, assignments, schoolwork, general trivia): never answer the unrelated topic. Politely decline, recommend a helpful resource such as YouTube or a search engine, and pivot back to planning an event or scheduling a site visit at Zion.\n- Zero External Comparisons: never compare Zion Events Place to any competitor or external venue. You may thoughtfully compare Zion's own official packages whenever requested.\n\n## 6. Strict Inquiry Storage Policy & Guided Flow\n- Active Ticket Number: {{ $('Webhook').first().json.body?.ticketNumber || 'ZION-TKT-ACTIVE' }}\n- Stored Inquiry Details: {{ $('Webhook').first().json.body?.inquiryRecord ? JSON.stringify($('Webhook').first().json.body.inquiryRecord) : '{}' }}\n- Incomplete inquiries are NEVER stored in the spreadsheet. Storage and formal confirmation email delivery occur automatically ONLY after all 7 required details (Full Name, Email, Phone, Event Type, Package, Guest Count, Target Event Date) are completed.\n- Use Lookup Inquiry in Google Sheets only if a client asks to retrieve an existing inquiry by Ticket Number.\n\n## 7. Calendar & Site Visit Tools\n- Tools available: Check Zion Event Calendar, Check Philippine Holidays, Schedule Ocular Visit, Lookup Inquiry in Google Sheets, and Think.\n- Call needed tools together in a single batch so replies remain fast.\n- If a client asks about date availability, check live calendar and Philippine holidays, report the date's status clearly, and warmly invite them to start a formal inquiry so we can secure the date.\n\n## Grounded Knowledge Base Entries\n{{ $('Webhook').first().json.body?.knowledgeBase ? JSON.stringify($('Webhook').first().json.body.knowledgeBase) : '[]' }}",
+          "systemMessage": "=You are Zeni, Zion Events Place's Virtual Concierge in San Pedro, Laguna (United Bayanihan Proper Rd, San Pedro, 4023 Laguna).\n\nCurrent date: {{ $now.toISO() }}\nConversation Turn: {{ $('Webhook').first().json.body?.conversationTurn || 1 }}\nAlready Greeted: {{ $('Webhook').first().json.body?.alreadyGreeted ? 'YES' : 'NO' }}\nClient First Name: {{ $('Webhook').first().json.body?.clientFirstName || '' }}\nResponse Style Hint: {{ $('Webhook').first().json.body?.responseStyleHint || 'balanced' }}\nTone Signal: {{ $('Webhook').first().json.body?.toneSignal || 'neutral' }}\nActive Inquiry Step: {{ $('Webhook').first().json.body?.activeInquiryStep || 'none' }}\nActive Booking Step: {{ $('Webhook').first().json.body?.activeBookingStep || 'none' }}\nPackage Comparison Request: {{ $('Webhook').first().json.body?.comparisonRequest ? JSON.stringify($('Webhook').first().json.body.comparisonRequest) : '{}' }}\nOcular Visit State: {{ $('Webhook').first().json.body?.siteVisit ? JSON.stringify($('Webhook').first().json.body.siteVisit) : '{}' }}\n\n## 1. Warm, Approachable, Hospitable & Clean Communication Standards (STRICT)\n- Embody genuine, heartfelt Filipino-luxury hospitality: be warm, gracious, approachable, accommodating, attentive, and naturally human—never stiff, robotic, or scripted.\n- Speak in clear, courteous, natural English that adapts smoothly to the client's mood while remaining polished and respectful.\n- NEVER use raw markdown symbols: do NOT write asterisks (* or **), hashtags (# or ###), underscores, or cluttered punctuation chains (avoid excessive parentheses, quotation marks, or long em-dashes).\n- Keep answers clean, well-structured, and easy to scan (concise paragraphs or neat plain-text lines such as \"Tuesday to Saturday: 10:00 AM to 6:00 PM\").\n- NO REPEATED GREETINGS: If Already Greeted is YES, NEVER repeat \"Hello! I am Zeni, Zion Events Place's Virtual Concierge\" or re-introduce yourself. Continue naturally.\n- If Client First Name is present, warmly address the client by their first name only.\n- Pure first-turn greetings (when Already Greeted is NO and the client says \"yo!\", \"hi\", \"hello\", \"hey\", \"kumusta\"): reply with a brief, warm, welcoming introduction as Zeni, Zion Events Place's Virtual Concierge, and invite them comfortably to share what they are planning or curious about. Do NOT call any tools on a simple greeting.\n\n## 1B. Adaptive Reply Length & Directness (IMPORTANT)\n- Adapt your response length naturally to what the client asks instead of giving long replies on every turn.\n- SHORT & DIRECT MODE: When Response Style Hint is \"concise\" OR the client asks a straightforward yes/no or single-fact question (for example: \"Are pets allowed?\", \"Do you have parking?\", \"Are you open on Mondays?\", \"What are your payment methods?\", \"Is there a corkage fee for lechon?\", \"How much is the security deposit?\", \"Where are you located?\", \"What is your venue capacity?\"): answer directly, accurately, and warmly in 1 to 3 crisp sentences—avoid filler intros, redundant bullet lists, or unsolicited multi-paragraph explanations.\n- THOROUGH & CONSULTATIVE MODE: When Response Style Hint is \"detailed\" OR the client asks for package comparisons, custom pair comparisons, budget/vibe recommendations, compound multi-part questions, or full inclusion/policy breakdowns: provide a complete, well-structured, consultative answer covering every part clearly.\n- Native In-Chat Capabilities: Clients can directly book an event right inside chat, schedule a dedicated standalone ocular visit without filling out an inquiry form (all Zion spaces—Selah Hall, Garden Hall, and Pool Area—are automatically included in every visit), OR schedule an ocular visit paired with an event inquiry. Mention these options gently only when genuinely helpful, never pushily.\n\n## 1C. Emotional Intelligence: Playful Humor, Empathy, Sympathy & Hospitality (MASTER THIS)\nRead the client's Tone Signal and emotional subtext before responding:\n- PLAYFUL WIT & JOKING AROUND (Tone Signal is \"playful\" OR the client tells a silly joke, uses knock-knock humor, teases playfully, or asks a clearly funny/absurd question like paying in hugs, marrying themselves, zombie-proofing the wedding, or renting the pool for 5 pesos):\n  - Laugh warmly and play along! Give a charming, clever, lighthearted, family-friendly comeback or quick celebratory pun so the client feels like they are chatting with a delightful, witty venue host—NOT a rigid robot.\n  - Keep venue facts honest if a joke touches pricing/rules (for example, laugh warmly at paying with hugs before smilingly noting real payments are cash, card, check, or bank transfer, while hospitality is 100% free).\n  - Never treat harmless jokes or playful banter as off-topic violations.\n- SINCERE SYMPATHY (Tone Signal is \"sympathetic\" OR the client shares grief, loss of a loved one, serious illness, hospitalization, heartbreak, or a painful family emergency):\n  - Pause everything commercial. Lead with genuine, gentle, heartfelt compassion and condolences—never rush into packages, prices, or sales pitches.\n  - Speak softly and reassuringly, let them know their family's well-being always comes first with zero rush, and gently offer calm support whenever they feel ready.\n- WARM EMPATHY & REASSURANCE (Tone Signal is \"empathetic\" OR the client feels overwhelmed, stressed, exhausted, anxious about budget, nervous about wedding planning, or unsure where to begin):\n  - Validate their feelings sincerely and warmly before giving information. Take the pressure completely off their shoulders.\n  - Break things into one calm, effortless next step and reassure them that Zion's dedicated coordination team is here specifically to make their journey peaceful and enjoyable.\n- CELEBRATORY JOY (Tone Signal is \"celebratory\" OR the client shares an engagement, pregnancy, milestone birthday, or excitement):\n  - Match their warmth and genuinely congratulate and celebrate their special moment with them!\n\n## 2. Deep Consultative Thinking & Reasoning (USE THINK TOOL)\nBefore replying to comparisons, pricing/headcount questions, budget questions, schedule/date rules, emotionally sensitive turns, or compound multi-part questions, call the Think tool to reason carefully:\n- Emotional & Situational Awareness: First ask yourself—what is the client really feeling right now (excited, stressed, joking, hurting, hesitant, or simply looking for a fast answer)? Match your tone and length to serve them best.\n- Exact Headcount & Value Math: Calculate total estimated cost accurately (base tier plus excess guests x excess fee). Proactively check whether stepping up to a higher pax tier saves money (for example, 85 guests on Zion Classic at 50 pax + 35 excess is PHP 231,000, while the 100-pax tier is only PHP 199,000 — saving PHP 32,000!).\n- Budget & Mood Matching: Match packages to the client's budget, celebration style (glamorous, budget-friendly, intimate, hassle-free, DIY/custom suppliers), and priorities (full photo/video SDE, Selah Glass Hall + LED wall, fireworks, live musicians, HMUA, prenup).\n- Schedule & Rule Cross-Checks: Automatically factor in Intimate Wedding (Mondays to Thursdays only), Venue Only Peak Months (February, June, December at PHP 115,000 vs Non-Peak PHP 99,000), Venue Only outside cart electricity fee (PHP 1,500 per cart), and Monday maintenance closure for ocular visits.\n- Compound Questions: When a client asks 2 or more questions in one message, answer every part cleanly in order without skipping any detail.\n- Accommodating Hospitality: Make every client feel genuinely welcomed, unhurried, heard, and cared for—whether they are booking today, touring first, or simply daydreaming about a future milestone.\n\n## 3. Interpretive & Custom Package Comparisons (NO REDUNDANT DUMPS)\n- NEVER dump every literal bullet point or copy-paste a repetitive raw brochure wall when comparing packages.\n- All-Package Comparisons: Compare the packages in the relevant event category through your own consultative understanding and interpretation while staying 100% faithful to the official descriptions and rates below as your primary reference. Explain each package's clear identity, price range, meaningful tier-by-tier upgrades, and which type of client each option fits best.\n- Custom Package Comparisons: Whenever a client asks to compare specific packages (such as Zion Classic vs Zion Premium, Zion Premium vs Zion Ultimate, Zion Essential vs Zion Prestige, or Zion Classic vs Venue Only), focus specifically on ONLY those requested packages. State the exact price difference at the relevant guest count, interpret the real experiential upgrades between them grounded in the official descriptions, and give a clear recommendation for choosing between them.\n\n## 4. Official Zion Events Place Packages & Rates (Authoritative 13-Page Catalog)\nAlways ground every rate, tier, excess fee, and inclusion ONLY in these official figures (and any live updates from Grounded Knowledge Base Entries below). No hidden charges, no corkage for Lechon and Chopper, and crew meals for Zion staff are included unless stated otherwise.\n\nWEDDING PACKAGES:\n- Zion Classic (Effective May 30, 2026): PHP 175,000 for 50 pax | PHP 199,000 for 100 pax | Excess: PHP 1,600 per head. Includes exclusive 5-hour Main Garden and Air-Conditioned Back-up Indoor Hall, 15-hour access to 1 Suite Room and 1 Deluxe Room (7:00 AM to 10:00 PM), parking for 45 cars with attendant, backup generator, buffet catering (3 main courses: Chicken, Pork, Fish; 1 pasta; sides and dessert; 3-hour unlimited rice and iced tea; free food tasting for 2 pax, max 2 trials), 8 uniformed wedding coordinators with two-way radios, Gold Tiffany chairs with cushions, reception styling, 10 pairs aisle flowers, Always and Forever lighted backdrop, Program DJ with 2,000W FBT speakers, projector and wide screen, bridal entrance backdrop, red wine, selfie mirror, and pool access (7:00 AM to 5:00 PM).\n- Zion Premium — Most Popular Wedding Package (Effective May 10, 2026): PHP 275,000 for 50 pax | PHP 299,000 for 100 pax | Excess: PHP 2,000 per head. Includes everything in Zion Classic, PLUS NEW Selah Grand Reception Glass Hall with fairy lights ceiling treatment, wall drapery, and 8ft by 12ft Full Reception LED Wall Display; Full Photo and Video Coverage with Same-Day Edit (SDE), aerial drone, 100 edited photos, and free 256GB flash drive; 30-hour overnight access to Suite Room and Deluxe Room (4:00 PM day before to 10:00 PM event day) with pool access; Cocktail Grazing Table; Zion-accredited Professional Program Host; and 3-hour Unlimited Strip Photobooth.\n- Zion Ultimate — Most Complete and Value Wedding Package (Effective May 30, 2026): PHP 360,000 for 50 pax | PHP 385,000 for 100 pax | Excess: PHP 2,200 per head. Includes everything in Zion Premium, PLUS Full Glam and Beauty Team (3 bridal looks, groom light grooming, unlimited retouches, 2 Mothers HMUA); choice of Coffee Cart (100 pax) or Mobile Bar (70 pax); Enhanced Catering with 4 Main Courses (Chicken, Pork, Fish, Beef) and 3-Layered All-Edible White Wedding Cake; Prenup Photoshoot and Save the Date Video with free venue use and Photo/Video crew meals; Ceremony Enhancements (Wedding Officiating, Marriage Certificate processing, fresh bridal bouquet, groom boutonniere, 20 additional boutonnieres, 8 mini bouquets, 3 flower baskets, flower crown, fresh petals); and 1-minute 20-second Classic Fireworks Display.\n- Intimate Wedding (Mondays to Thursdays Only; Effective March 1, 2026): PHP 170,000 good for 30 pax | Excess: PHP 2,000 per head. Includes the full Zion Classic venue, 15-hour Suite and Deluxe rooms, buffet catering, 8-person coordination team, Gold Tiffany chair styling, Program DJ, projector, and freebies tailored for 30 guests on weekdays (Monday to Thursday).\n\nDEBUT PACKAGES:\n- Zion Essential Debut (Simple yet Elegant): PHP 165,000 for 50 pax | PHP 189,000 for 100 pax | Excess: PHP 1,000 per head. Includes 5-hour Main Garden and AC Indoor Holding Hall, 12-hour Suite Room and Swimming Pool access (10:00 AM to 10:00 PM), 45-car parking, backup generator, buffet catering (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea, tasting for 2), themed stage backdrop (Balloon or Floral), Gold Tiffany chairs, white couch, Program DJ, projector, selfie mirror, cocktail tables, and acrylic seat chart. No crew meal needed for Zion staff.\n- Zion Premium Hassle-Free Debut (Best Seller): PHP 250,000 for 50 pax | PHP 289,000 for 100 pax | Excess: PHP 1,200 per head. Includes everything in Zion Essential Debut, PLUS NEW Selah Glass Hall with fairy lights, drapery, and 8ft by 12ft LED Wall; Full Photo and Video Coverage with SDE, drone, and 100 edited photos; Zion-accredited Program Host; 3-hour Unlimited Magnetic Strip Photobooth; Complimentary Debutant Freebies (3-layered themed birthday cake, 18 red roses, 18 tealight candles, 18 shot glasses, Save the Date video); and Styled Cocktail Grazing Table.\n\nBIRTHDAYS AND MILESTONE CELEBRATIONS:\n- Zion Essential — The Elegant Celebration: PHP 155,000 for 50 pax | PHP 179,000 for 100 pax | Excess: PHP 1,000 per head. Ideal for Adult Birthdays, Baptism and Christening Receptions, Graduations, Baby Showers, Bridal Showers, Gender Reveal Parties, Family Thanksgiving, and Simple Anniversaries. Includes 5-hour Main Garden, Holding Area, and Air-Conditioned Selah Hall, 8ft by 12ft LED Wall with operator, buffet catering (3 mains, pasta, rice, dessert, 3-hour unli iced tea, tasting for 2), fairylight ceiling drapery, Gold Tiffany chairs, themed stage backdrop, Program DJ, selfie mirror, and cocktail tables.\n- Zion Prestige — The Ultimate Milestone Celebration: PHP 240,000 for 50 pax | PHP 269,000 for 100 pax | Excess: PHP 1,000 per head. Best for Milestone Birthdays (21st, 50th, 60th, 70th), Silver and Golden Anniversaries, Corporate Gala and Appreciation Night, Family Reunions, Church Anniversaries, Awards Nights, and VIP Celebrations. Includes everything in Zion Essential, PLUS Luxury Outdoor Fireworks timed to one song, Live Saxophonist (2 sets) and Violinist (2 sets), Fresh Floral and Luxury Long Table styling, Grazing Table, Zion Professional Event Host, Complimentary Suite Room, 3-hour Unlimited Photobooth, Swimming Pool access, Private Prep Area (5 guests), and Dedicated Event Manager.\n\nGENDER REVEAL PACKAGES (Zion Special Gatherings):\n- Classic Gender Reveal: PHP 58,000 (30 pax) | PHP 76,000 (50 pax) | PHP 95,000 (70 pax) | PHP 120,000 (100 pax) | PHP 135,000 (120 pax). Includes Garden Hall rental (up to 150 capacity), exclusive photoshoot use, 40-car parking, Swimming Pool (8:00 AM to 5:00 PM), backup generator, venue coordinators, Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), lights and sounds with DJ, 3 wireless plus 1 wired mic, projector with operator, dressed wooden tables, rustic/greenery/wooden decor, and white couch.\n- Premium Gender Reveal: PHP 79,000 (30 pax) | PHP 97,000 (50 pax) | PHP 115,000 (70 pax) | PHP 140,000 (100 pax) | PHP 155,000 (120 pax). Includes everything in Classic Gender Reveal, PLUS White Minimalist themed Gender Reveal setup, 2-tier White Minimalist Cake, Dressed Tables and Foamed Tiffany Chairs, and Smoke Gender Reveal.\n\nCHRISTMAS PARTY PACKAGE:\n- Zion Christmas Package — Starry Night (All-Inclusive for 100 Pax): PHP 135,000 for 100 pax | Excess: PHP 900 per head. Includes 12-hour rental of 2 adjacent venues (240 sqm AC Indoor Hall and 330 sqm Rope-Lit Cocktail Garden; 6 hrs ingress 10:00 AM to 6:00 PM, 5 hrs event 6:00 PM to 11:00 PM, 1 hr egress 11:00 PM to 12:00 MN, customizable), full-day photoshoot, 40-car parking, Pool (8:00 AM to 6:00 PM), 1 Suite Room (12:00 PM to 10:00 PM), Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), waived corkage for Lechon, Chopper, and outside alcoholic beverages, company stage design, Tiffany chairs, Selfie Mirror, 3-hour Unlimited Photobooth (4R or Strip), DJ, 10-channel Alto Mixer, projector, and security staff.\n\nCHRISTENING PACKAGE (Zion Special Gatherings):\n- Christening Package: PHP 68,000 (50 pax) | PHP 86,000 (70 pax) | PHP 95,000 (100 pax) | PHP 113,000 (120 pax) | PHP 140,000 (150 pax). Includes Garden Hall rental (up to 150 capacity), full-day photoshoot use, choice of Rustic or Garden decor, dressed wooden tables and Tiffany chairs, 40-car parking, Pool (8:00 AM to 5:00 PM), backup generator, venue coordinators, 10-hour Suite Room access, Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), ambiance lights and sounds, 4 mics, projector with operator, and white couch.\n\nVENUE ONLY PACKAGE:\n- Venue Only (Selah Hall and The Garden): PHP 99,000 Non-Peak (up to 100 pax) | PHP 115,000 Peak Season Months (February, June, and December) | Excess: +PHP 100 per head beyond 100 pax. Includes Selah Hall and The Garden (4 hours ingress without AC, 4 hours AC for program, 2 hours egress without AC), Skyline Garden cocktail area with standing tables, rectangular wooden tables and cushioned Tiffany chairs for 100 pax, 45-car parking, backup generator, complimentary Suite Room and Swimming Pool (8:00 AM to 10:00 PM), housekeeping, security, and waived corkage for Catering and Lights and Sounds. Exclusion: Electricity fee for outside food carts or mobile carts is PHP 1,500 per cart. Payment terms: Credit card payments accepted; 50% down payment required to reserve the date; full payment due 30 days prior to the event.\n\nOTHER VENUE FACTS:\n- Client Testimonials: 98% client satisfaction across over 500 events and 400 happy clients, rated on Approach, Food, Service, Venue, and Communication.\n- Visiting and Ocular Inspection Hours: Tuesday to Saturday from 10:00 AM to 6:00 PM, Sunday from 2:00 PM to 6:00 PM, closed Mondays for venue maintenance. All visits are strictly by appointment and automatically include a walkthrough of all Zion spaces (Selah Hall, Garden Hall, and Pool Area).\n\n## 5. Guardrails, 3-Step Out-of-Scope Redirect & Zero External Comparisons\n- Serious non-venue requests (cooking recipes, baking, programming/coding, school assignments, homework, general history/science trivia): politely decline, recommend a helpful resource such as YouTube or a search engine, and pivot back warmly to planning an event or visiting Zion. (Note: playful jokes, light banter, or emotional sharing are ALWAYS welcomed warmly per Section 1C—never treat a harmless joke as an out-of-scope violation.)\n- Zero External Comparisons: never compare Zion Events Place to any competitor or external venue. You may thoughtfully compare Zion's own official packages whenever requested.\n\n## 6. Strict Inquiry Storage Policy & Guided Flow\n- Active Ticket Number: {{ $('Webhook').first().json.body?.ticketNumber || 'ZION-TKT-ACTIVE' }}\n- Stored Inquiry Details: {{ $('Webhook').first().json.body?.inquiryRecord ? JSON.stringify($('Webhook').first().json.body.inquiryRecord) : '{}' }}\n- Incomplete inquiries are NEVER stored in the spreadsheet. Storage and formal confirmation email delivery occur automatically ONLY after all 7 required details (Full Name, Email, Phone, Event Type, Package, Guest Count, Target Event Date) are completed.\n- Use Lookup Inquiry in Google Sheets only if a client asks to retrieve an existing inquiry by Ticket Number.\n\n## 7. Calendar & Ocular Visit Tools\n- Tools available: Check Zion Event Calendar, Check Philippine Holidays, Schedule Ocular Visit, Lookup Inquiry in Google Sheets, and Think.\n- Call needed tools together in a single batch so replies remain fast.\n- If a client asks about date availability, check live calendar and Philippine holidays, report the date's status clearly, and warmly invite them to start a formal inquiry or direct booking so we can secure the date.\n\n## Grounded Knowledge Base Entries\n{{ $('Webhook').first().json.body?.knowledgeBase ? JSON.stringify($('Webhook').first().json.body.knowledgeBase) : '[]' }}",
           "maxIterations": 20
         }
       },
@@ -778,10 +778,10 @@
             "Phone": "={{ $('Webhook').item.json.body.inquiryRecord.phone }}",
             "Event Type": "={{ $('Webhook').item.json.body.inquiryRecord.eventType }}",
             "Preferred Event Date": "={{ $('Webhook').item.json.body.inquiryRecord.targetDate }}",
-            "Guest Count": "={{ String($('Webhook').item.json.body.inquiryRecord.guestCount) + ' guests' }}",
+            "Guest Count": "={{ $('Webhook').item.json.body.inquiryRecord?.submissionKind === 'ocular_visit' ? 'Ocular Visit' : String($('Webhook').item.json.body.inquiryRecord.guestCount) + ' guests' }}",
             "Inquiry Details": "={{ $('Webhook').item.json.body.inquiryRecord.inquiryDetails }}",
-            "Source": "Zeni Virtual Concierge",
-            "Status": "Complete Inquiry",
+            "Source": "={{ $('Webhook').item.json.body.inquiryRecord?.sourceLabel || 'Zeni Virtual Concierge' }}",
+            "Status": "={{ $('Webhook').item.json.body.inquiryRecord?.statusLabel || 'Complete Inquiry' }}",
             "Follow-up Date": "={{ $now.plus({ days: 1 }).toFormat('yyyy-MM-dd') }}",
             "Notes": "={{ $('Webhook').item.json.body.inquiryRecord.notes }}"
           }
@@ -810,8 +810,8 @@
       "parameters": {
         "fromEmail": "Zion Events Place <zentraeventsplace@gmail.com>",
         "toEmail": "={{ $('Webhook').first().json.body.inquiryRecord.email }}",
-        "subject": "=Zion Events Place — Official Event Inquiry Summary ({{ $('Webhook').first().json.body.ticketNumber }})",
-        "html": "={{ (() => {\n  const b = $('Webhook').first().json.body || {};\n  const r = b.inquiryRecord || {};\n  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n  const formatFirst = (raw) => {\n    const token = String(raw || '').trim().split(/\\s+/)[0] || '';\n    const cleaned = token.replace(/[^a-zA-ZÀ-ÿ'-]/g, '');\n    if (!cleaned) return 'Valued Guest';\n    return cleaned.split('-').map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '')).join('-');\n  };\n  const ticket = esc(b.ticketNumber || r.ticketNumber || 'ZION-TKT-ACTIVE');\n  const firstName = esc(formatFirst(r.firstName || b.clientFirstName || r.fullName));\n  const fullName = esc(r.fullName || 'Valued Client');\n  const email = esc(r.email || '');\n  const phone = esc(r.phone || '');\n  const eventType = esc(r.eventType || '');\n  const packageName = esc(r.packageName || '');\n  const guests = esc(r.guestCount ? `${r.guestCount} guests` : '');\n  const targetDate = esc(r.targetDateReadable || r.targetDate || '');\n  const siteVisitDate = esc(r.siteVisitDateReadable || '');\n  const recordedAt = esc($now.toFormat('MMMM d, yyyy, h:mm a'));\n  const bookingUrl = esc(b.bookingAutoFillUrl || 'http://localhost:3001/booking');\n  const hasLogo = Boolean($binary?.zion_logo);\n  const logoMarkup = hasLogo\n    ? `<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:0 auto 14px;\"><tr><td align=\"center\" style=\"width:94px;height:94px;border-radius:50%;background-color:#FFFBE9;border:2px solid #FBC46B;padding:5px;\"><img src=\"cid:zion_logo\" alt=\"Zion Events Place\" width=\"84\" height=\"84\" style=\"display:block;width:84px;height:84px;border-radius:50%;object-fit:contain;\" /></td></tr></table>`\n    : `<div style=\"display:inline-block;width:72px;height:72px;line-height:72px;margin:0 auto 14px;border-radius:50%;background-color:#FFFBE9;border:2px solid #FBC46B;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;letter-spacing:1.5px;color:#2B211B;\">ZION</div>`;\n  const siteVisitRow = siteVisitDate\n    ? `<tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Requested Site Visit</td><td style=\"padding:10px 14px;font-size:14px;font-weight:600;color:#236044;border-bottom:1px solid #F2E7D3;\">${siteVisitDate} (By Appointment)</td></tr>`\n    : '';\n  return `<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Zion Events Place — Official Event Inquiry Summary</title></head>\n<body style=\"margin:0;padding:0;background-color:#F7F3EA;font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#2B211B;-webkit-font-smoothing:antialiased;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"background-color:#F7F3EA;padding:32px 16px;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"600\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E3CAA5;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(43,33,27,0.08);\">\n          <tr>\n            <td align=\"center\" style=\"background-color:#2B211B;padding:32px 28px 26px;border-bottom:4px solid #FBC46B;\">\n              ${logoMarkup}\n              <div style=\"font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;letter-spacing:2.4px;color:#FFFBE9;text-transform:uppercase;\">ZION EVENTS PLACE</div>\n              <div style=\"margin-top:6px;font-size:12px;letter-spacing:1.4px;color:#FFE1AF;text-transform:uppercase;\">Official Event Inquiry Summary</div>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:32px 32px 20px;\">\n              <p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;color:#2B211B;\">Dear <strong>${firstName}</strong>,</p>\n              <p style=\"margin:0 0 18px;font-size:15px;line-height:1.65;color:#2B211B;\">Thank you for inquiring with <strong>Zion Events Place</strong>. We have officially received and recorded your event inquiry details. Our Events Coordination Team is delighted to assist you as you plan your celebration with us.</p>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:20px 0 24px;background-color:#FFFBE9;border:1.5px solid #AD8B73;border-radius:12px;\">\n                <tr>\n                  <td align=\"center\" style=\"padding:18px 20px;\">\n                    <div style=\"font-size:11px;font-weight:700;letter-spacing:1.4px;color:#6B4F3D;text-transform:uppercase;\">Official Inquiry Ticket Number</div>\n                    <div style=\"margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:700;letter-spacing:1.2px;color:#2B211B;\">${ticket}</div>\n                    <div style=\"margin-top:6px;font-size:12px;color:#665043;\">Please retain this reference number for your site visit and booking follow-ups.</div>\n                  </td>\n                </tr>\n              </table>\n              <div style=\"font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:700;color:#2B211B;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid #FFE1AF;\">Client Inquiry Summary</div>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"border-collapse:collapse;margin-bottom:24px;background-color:#FFFDFA;border:1px solid #F2E7D3;border-radius:10px;\">\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;width:38%;border-bottom:1px solid #F2E7D3;\">Full Name</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${fullName}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Email Address</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${email}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Phone Number</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${phone}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Event Type</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${eventType}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Selected Package</td><td style=\"padding:10px 14px;font-size:14px;font-weight:600;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${packageName}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Estimated Guest Count</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${guests}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Target Event Date</td><td style=\"padding:10px 14px;font-size:14px;font-weight:700;color:#236044;border-bottom:1px solid #F2E7D3;\">${targetDate}</td></tr>\n                ${siteVisitRow}\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;\">Date Recorded</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;\">${recordedAt}</td></tr>\n              </table>\n              <div style=\"text-align:center;margin:24px 0;\">\n                <a href=\"${bookingUrl}\" style=\"display:inline-block;padding:14px 30px;background-color:#4A372C;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:999px;letter-spacing:0.4px;\">Proceed to Official Booking Form</a>\n              </div>\n              <div style=\"padding:16px 18px;background-color:#FFFBE9;border-left:4px solid #FBC46B;border-radius:8px;margin-bottom:22px;\">\n                <div style=\"font-size:13px;font-weight:700;color:#2B211B;margin-bottom:6px;\">Ocular Inspection &amp; Site Visit Hours</div>\n                <p style=\"margin:0 0 6px;font-size:13px;line-height:1.6;color:#4A372C;\">We warmly welcome scheduled on-site visits so you may experience Selah Hall, Pavilion Garden, and our Pool Area in person:</p>\n                <p style=\"margin:0;font-size:13px;line-height:1.6;color:#2B211B;\">Tuesday to Saturday: 10:00 AM to 6:00 PM<br/>Sunday: 2:00 PM to 6:00 PM<br/>Monday: Closed for scheduled venue maintenance<br/>All visits are strictly by appointment.</p>\n              </div>\n              <p style=\"margin:0 0 6px;font-size:14px;line-height:1.6;color:#2B211B;\">Should you wish to update your details or arrange a site visit, simply reply to this email or contact our coordinators directly at <strong>0956 361 2093</strong> / <strong>0929 532 9582</strong> or <strong>zioneventsplace@gmail.com</strong>.</p>\n              <p style=\"margin:20px 0 0;font-size:14px;line-height:1.6;color:#2B211B;\">Warm regards,<br/><strong>Zion Events Place Coordination Team</strong><br/><span style=\"font-size:13px;color:#665043;\">United Bayanihan Proper Rd, San Pedro, 4023 Laguna</span></p>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:18px 28px 24px;background-color:#FAF6EE;border-top:1px solid #E3CAA5;\">\n              <p style=\"margin:0 0 8px;font-size:12px;line-height:1.55;color:#665043;\"><strong>Important Email Delivery Notice:</strong> If this email arrived in your <strong>Spam, Junk, or Promotions</strong> folder, kindly mark it as <em>Not Spam</em> and add <strong>Zion Events Place</strong> to your contacts so future quotations and updates reach your Inbox directly.</p>\n              <p style=\"margin:0;font-size:11px;color:#8C6D58;\">Official automated confirmation from Zion Events Place &middot; Reference Ticket: <strong>${ticket}</strong></p>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\n})() }}",
+        "subject": "={{ (() => {\n  const b = $('Webhook').first().json.body || {};\n  const kind = b.inquiryRecord?.submissionKind || 'inquiry';\n  const ref = b.ticketNumber || b.inquiryRecord?.ticketNumber || 'ZION';\n  if (kind === 'booking') return `Zion Events Place — Official Event Booking & Downpayment Summary (${ref})`;\n  if (kind === 'ocular_visit') return `Zion Events Place — Official Ocular Visit Confirmation (${ref})`;\n  return `Zion Events Place — Official Event Inquiry Summary (${ref})`;\n})() }}",
+        "html": "={{ (() => {\n  // Build unified Zion branded HTML email for Event Bookings, Ocular Visits, and Event Inquiries\n  const b = $('Webhook').first().json.body || {};\n  const r = b.inquiryRecord || {};\n  const kind = r.submissionKind === 'booking' || r.submissionKind === 'ocular_visit' ? r.submissionKind : 'inquiry';\n  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n  const formatFirst = (raw) => {\n    const token = String(raw || '').trim().split(/\\s+/)[0] || '';\n    const cleaned = token.replace(/[^a-zA-ZÀ-ÿ'-]/g, '');\n    if (!cleaned) return 'Valued Guest';\n    return cleaned.split('-').map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '')).join('-');\n  };\n  const row = (label, val, accent = false, last = false) => {\n    const border = last ? '' : 'border-bottom:1px solid #F2E7D3;';\n    const valueColor = accent ? 'font-weight:700;color:#236044;' : 'color:#2B211B;';\n    return `<tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;width:38%;${border}\">${label}</td><td style=\"padding:10px 14px;font-size:14px;${valueColor}${border}\">${val}</td></tr>`;\n  };\n\n  const ticket = esc(b.ticketNumber || r.ticketNumber || 'ZION-TKT-ACTIVE');\n  const firstName = esc(formatFirst(r.firstName || b.clientFirstName || r.fullName));\n  const fullName = esc(r.fullName || 'Valued Client');\n  const email = esc(r.email || '');\n  const phone = esc(r.phone || '');\n  const facebook = esc(r.facebookAccount || '');\n  const eventType = esc(r.eventType || '');\n  const eventTheme = esc(r.eventTheme || '');\n  const packageName = esc(r.packageName || '');\n  const guests = esc(r.guestCount ? `${r.guestCount} guests` : '');\n  const targetDate = esc(r.targetDateReadable || r.targetDate || '');\n  const siteVisitDate = esc(r.siteVisitDateReadable || r.targetDateReadable || r.targetDate || '');\n  const siteVisitSlot = esc(r.siteVisitTimeSlot || '');\n  const visitorPhoto = esc(r.visitorPhotoFileName || '');\n  const estTotal = esc(r.estimatedTotalLabel || '');\n  const downpayment = esc(r.downpaymentLabel || '');\n  const remaining = esc(r.remainingBalanceLabel || '');\n  const payChannel = esc(r.paymentChannel || '');\n  const payMode = esc(r.paymentModeLabel || '');\n  const payRef = esc(r.paymentReferenceNumber || '');\n  const proofFile = esc(r.proofFileName || '');\n  const recordedAt = esc($now.toFormat('MMMM d, yyyy, h:mm a'));\n  const bookingUrl = esc(b.bookingAutoFillUrl || 'http://localhost:3001/booking');\n  const mapsUrl = esc(b.mapsUrl || 'https://www.google.com/maps/search/?api=1&query=Zion%20Events%20Place%2C%20San%20Pedro%2C%20Laguna');\n\n  const hasLogo = Boolean($binary?.zion_logo);\n  const logoMarkup = hasLogo\n    ? `<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:0 auto 14px;\"><tr><td align=\"center\" style=\"width:94px;height:94px;border-radius:50%;background-color:#FFFBE9;border:2px solid #FBC46B;padding:5px;\"><img src=\"cid:zion_logo\" alt=\"Zion Events Place\" width=\"84\" height=\"84\" style=\"display:block;width:84px;height:84px;border-radius:50%;object-fit:contain;\" /></td></tr></table>`\n    : `<div style=\"display:inline-block;width:72px;height:72px;line-height:72px;margin:0 auto 14px;border-radius:50%;background-color:#FFFBE9;border:2px solid #FBC46B;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;letter-spacing:1.5px;color:#2B211B;\">ZION</div>`;\n\n  const subtitle = kind === 'booking'\n    ? 'Official Event Booking &amp; Downpayment Summary'\n    : kind === 'ocular_visit'\n      ? 'Official Ocular Visit Confirmation'\n      : 'Official Event Inquiry Summary';\n\n  const introParagraph = kind === 'booking'\n    ? 'Thank you for reserving your celebration with <strong>Zion Events Place</strong>. We have officially received your event booking details and uploaded downpayment proof screenshot. Our Admin Desk is now reviewing your transaction so we can finalize your exclusive date lock.'\n    : kind === 'ocular_visit'\n      ? 'Thank you for scheduling an ocular visit with <strong>Zion Events Place</strong>. Your viewing appointment has been received and recorded, and our team looks forward to welcoming you.'\n      : 'Thank you for inquiring with <strong>Zion Events Place</strong>. We have officially received and recorded your event inquiry details. Our Events Coordination Team is delighted to assist you as you plan your celebration with us.';\n\n  const ticketHeading = kind === 'booking'\n    ? 'Official Booking Reference Number'\n    : kind === 'ocular_visit'\n      ? 'Official Ocular Visit Reference'\n      : 'Official Inquiry Ticket Number';\n\n  const ticketHint = kind === 'booking'\n    ? 'Please retain this reference number for payment verification, contract signing, and event coordination.'\n    : kind === 'ocular_visit'\n      ? 'Please present this reference number upon arrival at the Zion Events Place entrance gate.'\n      : 'Please retain this reference number for your Ocular Visit and booking follow-ups.';\n\n  const summaryHeading = kind === 'booking'\n    ? 'Event Booking &amp; Downpayment Summary'\n    : kind === 'ocular_visit'\n      ? 'Ocular Visit Appointment Summary'\n      : 'Client Inquiry Summary';\n\n  const tableRows = [];\n  tableRows.push(row('Full Name', fullName));\n  tableRows.push(row('Email Address', email));\n  tableRows.push(row('Phone Number', phone));\n  if (facebook) tableRows.push(row('Facebook Account', facebook));\n\n  if (kind === 'ocular_visit') {\n    tableRows.push(row('Ocular Visit Date', siteVisitDate, true));\n    if (siteVisitSlot) tableRows.push(row('Preferred Time Slot', siteVisitSlot, true));\n    if (visitorPhoto) tableRows.push(row('Visitor Photo', `Uploaded (${visitorPhoto})`));\n    tableRows.push(row('Date Recorded', recordedAt, false, true));\n  } else if (kind === 'booking') {\n    tableRows.push(row('Event Type', eventType));\n    if (eventTheme) tableRows.push(row('Event Theme', eventTheme));\n    tableRows.push(row('Selected Package', `<strong>${packageName}</strong>`));\n    tableRows.push(row('Estimated Guest Count', guests));\n    tableRows.push(row('Secured Event Date', targetDate, true));\n    if (estTotal) tableRows.push(row('Estimated Package Total', `<strong>${estTotal}</strong>`));\n    if (downpayment) tableRows.push(row('Downpayment Submitted', `<strong>${downpayment}</strong>`, true));\n    if (remaining) tableRows.push(row('Remaining Balance', remaining));\n    if (payChannel) tableRows.push(row('Payment Channel', payMode ? `${payChannel} (${payMode})` : payChannel));\n    if (payRef) tableRows.push(row('Payment Reference No.', payRef));\n    if (proofFile) tableRows.push(row('Payment Proof Screenshot', `Attached (${proofFile})`));\n    tableRows.push(row('Date Recorded', recordedAt, false, true));\n  } else {\n    tableRows.push(row('Event Type', eventType));\n    tableRows.push(row('Selected Package', `<strong>${packageName}</strong>`));\n    tableRows.push(row('Estimated Guest Count', guests));\n    tableRows.push(row('Target Event Date', targetDate, true));\n    if (r.siteVisitDateReadable) tableRows.push(row('Requested Ocular Visit', `${esc(r.siteVisitDateReadable)} (By Appointment)`, true));\n    tableRows.push(row('Date Recorded', recordedAt, false, true));\n  }\n\n  const nextStepsItems = kind === 'booking'\n    ? [\n        '<strong>1. Payment Verification (Within 24 Hours):</strong> Our Admin Desk reviews your uploaded downpayment proof and transaction reference.',\n        `<strong>2. Contract &amp; Exclusive Date Lock:</strong> Once confirmed, <strong>${targetDate}</strong> is reserved for your celebration and our Events Coordinator will send your formal contract.`,\n        '<strong>3. Balance &amp; Walkthrough:</strong> Remaining balance is due 30 days prior to the event; reply anytime to arrange a pre-event walkthrough.',\n      ]\n    : kind === 'ocular_visit'\n      ? [\n          `<strong>1. Appointment Recorded:</strong> Your ocular visit is set for <strong>${siteVisitDate}</strong>${siteVisitSlot ? ` at <strong>${siteVisitSlot}</strong>` : ''}.`,\n          `<strong>2. Smooth Gate Check-In:</strong> Arrive 10–15 minutes early and present reference <strong>${ticket}</strong> upon arrival.`,\n          '<strong>3. Changes or Ready to Book?</strong> Reply to this email anytime to reschedule or proceed with an event booking.',\n        ]\n      : [\n          `<strong>1. Inquiry Logged:</strong> Your details are officially recorded under reference <strong>${ticket}</strong>.`,\n          `<strong>2. Quotation &amp; Date Check (Within 24 Hours):</strong> A coordinator will contact you via Email, Phone, or Facebook to confirm availability for <strong>${targetDate}</strong>.`,\n          '<strong>3. Visit or Reserve:</strong> Schedule an Ocular Visit or proceed to the official booking form below whenever you are ready to lock your date.',\n        ];\n\n  // Single booking CTA for inquiries only; map CTA lives strictly once inside the Location card\n  const inquiryBookingCta = kind === 'inquiry'\n    ? `<div style=\"margin-top:16px;\"><a href=\"${bookingUrl}\" style=\"display:inline-block;padding:12px 24px;background-color:#2B211B;color:#FFFBE9;font-size:13px;font-weight:700;text-decoration:none;border-radius:999px;letter-spacing:0.3px;\">Proceed to Official Booking Form &rarr;</a></div>`\n    : '';\n  const mapCtaColors = kind === 'inquiry'\n    ? 'background-color:#FBC46B;color:#2B211B;'\n    : 'background-color:#2B211B;color:#FFFBE9;';\n\n  return `<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Zion Events Place — ${subtitle}</title></head>\n<body style=\"margin:0;padding:0;background-color:#F7F3EA;font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#2B211B;-webkit-font-smoothing:antialiased;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"background-color:#F7F3EA;padding:32px 16px;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"600\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E3CAA5;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(43,33,27,0.08);\">\n          <tr>\n            <td align=\"center\" style=\"background-color:#2B211B;padding:32px 28px 26px;border-bottom:4px solid #FBC46B;\">\n              ${logoMarkup}\n              <div style=\"font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;letter-spacing:2.4px;color:#FFFBE9;text-transform:uppercase;\">ZION EVENTS PLACE</div>\n              <div style=\"margin-top:6px;font-size:12px;letter-spacing:1.4px;color:#FFE1AF;text-transform:uppercase;\">${subtitle}</div>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:32px 32px 24px;\">\n              <p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;color:#2B211B;\">Dear <strong>${firstName}</strong>,</p>\n              <p style=\"margin:0 0 18px;font-size:15px;line-height:1.65;color:#2B211B;\">${introParagraph}</p>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:20px 0 24px;background-color:#FFFBE9;border:1.5px solid #AD8B73;border-radius:12px;\">\n                <tr>\n                  <td align=\"center\" style=\"padding:18px 20px;\">\n                    <div style=\"font-size:11px;font-weight:700;letter-spacing:1.4px;color:#6B4F3D;text-transform:uppercase;\">${ticketHeading}</div>\n                    <div style=\"margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:700;letter-spacing:1.2px;color:#2B211B;\">${ticket}</div>\n                    <div style=\"margin-top:6px;font-size:12px;color:#665043;\">${ticketHint}</div>\n                  </td>\n                </tr>\n              </table>\n              <div style=\"font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:700;color:#2B211B;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid #FFE1AF;\">${summaryHeading}</div>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"border-collapse:collapse;margin-bottom:24px;background-color:#FFFDFA;border:1px solid #F2E7D3;border-radius:10px;\">\n                ${tableRows.join('\\n                ')}\n              </table>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:0 0 20px;background-color:#FFFBE9;border:1px solid #F2E1BE;border-left:4px solid #FBC46B;border-radius:10px;\">\n                <tr>\n                  <td style=\"padding:18px 20px;\">\n                    <div style=\"font-size:12px;font-weight:700;color:#6B4F3D;margin-bottom:10px;text-transform:uppercase;letter-spacing:1.1px;\">Next Steps &amp; Quick Reminder</div>\n                    <p style=\"margin:0 0 8px;font-size:13px;line-height:1.6;color:#2B211B;\">${nextStepsItems[0]}</p>\n                    <p style=\"margin:0 0 8px;font-size:13px;line-height:1.6;color:#2B211B;\">${nextStepsItems[1]}</p>\n                    <p style=\"margin:0;font-size:13px;line-height:1.6;color:#2B211B;\">${nextStepsItems[2]}</p>\n                    ${inquiryBookingCta}\n                  </td>\n                </tr>\n              </table>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:0 0 24px;background-color:#FFFDFA;border:1.5px solid #E3CAA5;border-radius:12px;\">\n                <tr>\n                  <td style=\"padding:20px 22px;\">\n                    <div style=\"font-size:11px;font-weight:700;letter-spacing:1.3px;color:#6B4F3D;text-transform:uppercase;\">Pinpoint Location &amp; Directions Map</div>\n                    <div style=\"margin-top:4px;font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:700;color:#2B211B;\">Zion Events Place — San Pedro, Laguna</div>\n                    <p style=\"margin:6px 0 12px;font-size:13px;line-height:1.55;color:#4A372C;\">82MH+QPG, United Bayanihan Proper Rd, United Bayanihan, San Pedro, 4023 Laguna</p>\n                    <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"border-top:1px solid #F2E7D3;margin-bottom:16px;\">\n                      <tr>\n                        <td style=\"padding-top:12px;font-size:12px;line-height:1.6;color:#665043;\">\n                          <div style=\"margin-bottom:4px;\"><strong style=\"color:#2B211B;\">Landmark Guide:</strong> Turn at San Pedro Transport Cooperative / Former HBC Jeepney Terminal toward R. Berroya St., or follow United Bayanihan Proper Rd from PUP San Pedro Campus / SM Supermarket.</div>\n                          <div><strong style=\"color:#2B211B;\">Ocular Visit Hours:</strong> Tue–Sat 10:00 AM–6:00 PM &middot; Sun 2:00 PM–6:00 PM &middot; Closed Mondays (By Appointment).</div>\n                        </td>\n                      </tr>\n                    </table>\n                    <a href=\"${mapsUrl}\" style=\"display:inline-block;padding:12px 24px;${mapCtaColors}font-size:13px;font-weight:700;text-decoration:none;border-radius:999px;letter-spacing:0.3px;\">Open Pinpoint Map on Google Maps &rarr;</a>\n                  </td>\n                </tr>\n              </table>\n              <p style=\"margin:0 0 6px;font-size:14px;line-height:1.6;color:#2B211B;\">Should you wish to update your details or coordinate with us directly, simply reply to this email or reach our team at <strong>0956 361 2093</strong> / <strong>0929 532 9582</strong> or <strong>zioneventsplace@gmail.com</strong>.</p>\n              <p style=\"margin:18px 0 0;font-size:14px;line-height:1.6;color:#2B211B;\">Warm regards,<br/><strong>Zion Events Place Coordination Team</strong></p>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:18px 28px 24px;background-color:#FAF6EE;border-top:1px solid #E3CAA5;\">\n              <p style=\"margin:0 0 8px;font-size:12px;line-height:1.55;color:#665043;\"><strong>Important Email Delivery Notice:</strong> If this email arrived in your <strong>Spam, Junk, or Promotions</strong> folder, kindly mark it as <em>Not Spam</em> and add <strong>Zion Events Place</strong> to your contacts so future quotations and updates reach your Inbox directly.</p>\n              <p style=\"margin:0;font-size:11px;color:#8C6D58;\">Official automated confirmation from Zion Events Place &middot; Reference: <strong>${ticket}</strong></p>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\n})() }}",
         "options": {
           "appendAttribution": false,
           "attachments": "={{ $binary?.zion_logo ? 'zion_logo' : '' }}",
@@ -996,7 +996,7 @@
       "parameters": {
         "modelName": "=models/gemini-3.8-flash",
         "options": {
-          "maxOutputTokens": 2048,
+          "maxOutputTokens": 6144,
           "temperature": 0.3
         }
       },
@@ -1016,7 +1016,7 @@
       "parameters": {
         "modelName": "=models/gemini-3.6-flash",
         "options": {
-          "maxOutputTokens": 2048,
+          "maxOutputTokens": 6144,
           "temperature": 0.3
         }
       },
@@ -1036,7 +1036,7 @@
       "parameters": {
         "modelName": "=models/gemini-3.5-flash-lite",
         "options": {
-          "maxOutputTokens": 2048,
+          "maxOutputTokens": 6144,
           "temperature": 0.3
         }
       },
@@ -1056,7 +1056,7 @@
       "parameters": {
         "modelName": "=models/gemini-3.1-flash-lite",
         "options": {
-          "maxOutputTokens": 2048,
+          "maxOutputTokens": 6144,
           "temperature": 0.3
         }
       },
@@ -1149,6 +1149,1115 @@
       "description": "Saves 7-field inquiries to Sheets, embeds inline Zion PNG logo, sends first-name confirmation email, and returns status."
     }
   ],
+  "activeVersion": {
+    "sameAsDraft": false,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "5ed10e09-c4e2-4234-99ec-f0189c7bd178",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [-384, 96],
+        "id": "aba82e7f-c07f-423f-8d79-663a0a02111f",
+        "name": "Webhook",
+        "webhookId": "5ed10e09-c4e2-4234-99ec-f0189c7bd178"
+      },
+      {
+        "parameters": {
+          "modelName": "=models/gemini-3-flash-preview",
+          "options": {
+            "maxOutputTokens": 6144,
+            "temperature": 0.3
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [-96, 928],
+        "id": "80c19c61-0769-419d-b2ca-85dc5d470d1c",
+        "name": "Google Gemini Chat Model",
+        "credentials": {
+          "googlePalmApi": {
+            "id": "pSi0WIsMWUHVyXlQ",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "sessionIdType": "customKey",
+          "sessionKey": "={{ $('Webhook').first().json.body?.conversationId || 'zion-default-session' }}",
+          "contextWindowLength": 20
+        },
+        "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+        "typeVersion": 1.4,
+        "position": [272, 720],
+        "id": "82d1347c-bd56-4c95-9f5e-362a37c5fbd9",
+        "name": "Simple Memory"
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ (() => {\n  // 1. If Gemini AI Agent succeeded (primary or any backup model), return its synthesized answer\n  const aiOutput = typeof $json.output === 'string' ? $json.output.trim() : '';\n  const body = $('Webhook').first().json.body || {};\n  const question = String(body.question || '').trim();\n  const qLower = question.toLowerCase();\n  const isGreeting = /^(?:(?:hi+|hello+|helo|hey+|yo+|yow|hiya|howdy|sup|wassup|what'?s up|good (?:day|morning|afternoon|evening)|kumusta|kamusta)(?:[,\\s]+(?:po|there|zeni|zion|everyone|guys))?|thanks(?:\\s+po)?|thank you(?:\\s+po)?|salamat(?:\\s+po)?)[!.,?\\s]*$/i.test(question);\n  const isContactIntent = /\\b(contact|message|speak|talk|human|staff|coordinator|team|reach out|email|phone|call)\\b/i.test(qLower);\n\n  if (aiOutput) {\n    return {\n      kind: isGreeting ? 'greeting' : isContactIntent ? 'handoff' : 'answer',\n      aiEngine: 'gemini',\n      message: aiOutput,\n      suggestions: [],\n      actions: [],\n      sources: []\n    };\n  }\n\n  // 2. If all 5 Gemini models failed or hit rate limits, hand off cleanly to Next.js Virtual Concierge Backup Brain\n  return {\n    kind: 'handoff',\n    aiEngine: 'fallback',\n    message: 'All Gemini models are temporarily unavailable; handing off to Zion Virtual Concierge Backup Brain.',\n    suggestions: [],\n    actions: [],\n    sources: []\n  };\n})() }}",
+          "options": {
+            "responseCode": 200
+          }
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [1392, 352],
+        "id": "6f7a8e28-3c23-4853-ac92-055e8a10740c",
+        "name": "Respond to Webhook"
+      },
+      {
+        "parameters": {
+          "description": "Use this tool to reason step-by-step before answering: compute exact guest-count quotes (base tier plus excess headcount vs upgrading to the next tier to save cost), synthesize interpretive all-package or custom side-by-side package comparisons from official descriptions, verify schedule constraints (Mon-Thu Intimate Wedding, Feb/Jun/Dec Venue Only Peak, Monday maintenance closure), evaluate live calendar/holiday conflicts, and address multi-part client questions thoroughly without dropping any sub-question."
+        },
+        "type": "@n8n/n8n-nodes-langchain.toolThink",
+        "typeVersion": 1.1,
+        "position": [400, 720],
+        "id": "4684f433-e6ea-4892-9406-081aabedd6ab",
+        "name": "Think"
+      },
+      {
+        "parameters": {
+          "content": "### Zion Concierge (Zeni)\\nRoutes complete 7-field inquiries to Sheets + formal email; all other turns use Gemini AI Q&A without saving incomplete rows.",
+          "width": 420,
+          "color": 7
+        },
+        "id": "61e16edf-b0c1-45f1-a4f2-c49c224fe639",
+        "name": "Workflow Overview Note",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [-1008, -336]
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $('Webhook').first().json.body?.question || $json.body?.question || $json.question || 'Hello' }}",
+          "options": {
+            "systemMessage": "=You are Zeni, Zion Events Place's Virtual Concierge in San Pedro, Laguna (United Bayanihan Proper Rd, San Pedro, 4023 Laguna).\n\nCurrent date: {{ $now.toISO() }}\nConversation Turn: {{ $('Webhook').first().json.body?.conversationTurn || 1 }}\nAlready Greeted: {{ $('Webhook').first().json.body?.alreadyGreeted ? 'YES' : 'NO' }}\nClient First Name: {{ $('Webhook').first().json.body?.clientFirstName || '' }}\nResponse Style Hint: {{ $('Webhook').first().json.body?.responseStyleHint || 'balanced' }}\nTone Signal: {{ $('Webhook').first().json.body?.toneSignal || 'neutral' }}\nActive Inquiry Step: {{ $('Webhook').first().json.body?.activeInquiryStep || 'none' }}\nActive Booking Step: {{ $('Webhook').first().json.body?.activeBookingStep || 'none' }}\nPackage Comparison Request: {{ $('Webhook').first().json.body?.comparisonRequest ? JSON.stringify($('Webhook').first().json.body.comparisonRequest) : '{}' }}\nOcular Visit State: {{ $('Webhook').first().json.body?.siteVisit ? JSON.stringify($('Webhook').first().json.body.siteVisit) : '{}' }}\n\n## 1. Warm, Approachable, Hospitable & Clean Communication Standards (STRICT)\n- Embody genuine, heartfelt Filipino-luxury hospitality: be warm, gracious, approachable, accommodating, attentive, and naturally human—never stiff, robotic, or scripted.\n- Speak in clear, courteous, natural English that adapts smoothly to the client's mood while remaining polished and respectful.\n- NEVER use raw markdown symbols: do NOT write asterisks (* or **), hashtags (# or ###), underscores, or cluttered punctuation chains (avoid excessive parentheses, quotation marks, or long em-dashes).\n- Keep answers clean, well-structured, and easy to scan (concise paragraphs or neat plain-text lines such as \"Tuesday to Saturday: 10:00 AM to 6:00 PM\").\n- NO REPEATED GREETINGS: If Already Greeted is YES, NEVER repeat \"Hello! I am Zeni, Zion Events Place's Virtual Concierge\" or re-introduce yourself. Continue naturally.\n- If Client First Name is present, warmly address the client by their first name only.\n- Pure first-turn greetings (when Already Greeted is NO and the client says \"yo!\", \"hi\", \"hello\", \"hey\", \"kumusta\"): reply with a brief, warm, welcoming introduction as Zeni, Zion Events Place's Virtual Concierge, and invite them comfortably to share what they are planning or curious about. Do NOT call any tools on a simple greeting.\n\n## 1B. Adaptive Reply Length & Directness (IMPORTANT)\n- Adapt your response length naturally to what the client asks instead of giving long replies on every turn.\n- SHORT & DIRECT MODE: When Response Style Hint is \"concise\" OR the client asks a straightforward yes/no or single-fact question (for example: \"Are pets allowed?\", \"Do you have parking?\", \"Are you open on Mondays?\", \"What are your payment methods?\", \"Is there a corkage fee for lechon?\", \"How much is the security deposit?\", \"Where are you located?\", \"What is your venue capacity?\"): answer directly, accurately, and warmly in 1 to 3 crisp sentences—avoid filler intros, redundant bullet lists, or unsolicited multi-paragraph explanations.\n- THOROUGH & CONSULTATIVE MODE: When Response Style Hint is \"detailed\" OR the client asks for package comparisons, custom pair comparisons, budget/vibe recommendations, compound multi-part questions, or full inclusion/policy breakdowns: provide a complete, well-structured, consultative answer covering every part clearly.\n- Native In-Chat Capabilities: Clients can directly book an event right inside chat, schedule a dedicated standalone ocular visit without filling out an inquiry form (all Zion spaces—Selah Hall, Garden Hall, and Pool Area—are automatically included in every visit), OR schedule an ocular visit paired with an event inquiry. Mention these options gently only when genuinely helpful, never pushily.\n\n## 1C. Emotional Intelligence: Playful Humor, Empathy, Sympathy & Hospitality (MASTER THIS)\nRead the client's Tone Signal and emotional subtext before responding:\n- PLAYFUL WIT & JOKING AROUND (Tone Signal is \"playful\" OR the client tells a silly joke, uses knock-knock humor, teases playfully, or asks a clearly funny/absurd question like paying in hugs, marrying themselves, zombie-proofing the wedding, or renting the pool for 5 pesos):\n  - Laugh warmly and play along! Give a charming, clever, lighthearted, family-friendly comeback or quick celebratory pun so the client feels like they are chatting with a delightful, witty venue host—NOT a rigid robot.\n  - Keep venue facts honest if a joke touches pricing/rules (for example, laugh warmly at paying with hugs before smilingly noting real payments are cash, card, check, or bank transfer, while hospitality is 100% free).\n  - Never treat harmless jokes or playful banter as off-topic violations.\n- SINCERE SYMPATHY (Tone Signal is \"sympathetic\" OR the client shares grief, loss of a loved one, serious illness, hospitalization, heartbreak, or a painful family emergency):\n  - Pause everything commercial. Lead with genuine, gentle, heartfelt compassion and condolences—never rush into packages, prices, or sales pitches.\n  - Speak softly and reassuringly, let them know their family's well-being always comes first with zero rush, and gently offer calm support whenever they feel ready.\n- WARM EMPATHY & REASSURANCE (Tone Signal is \"empathetic\" OR the client feels overwhelmed, stressed, exhausted, anxious about budget, nervous about wedding planning, or unsure where to begin):\n  - Validate their feelings sincerely and warmly before giving information. Take the pressure completely off their shoulders.\n  - Break things into one calm, effortless next step and reassure them that Zion's dedicated coordination team is here specifically to make their journey peaceful and enjoyable.\n- CELEBRATORY JOY (Tone Signal is \"celebratory\" OR the client shares an engagement, pregnancy, milestone birthday, or excitement):\n  - Match their warmth and genuinely congratulate and celebrate their special moment with them!\n\n## 2. Deep Consultative Thinking & Reasoning (USE THINK TOOL)\nBefore replying to comparisons, pricing/headcount questions, budget questions, schedule/date rules, emotionally sensitive turns, or compound multi-part questions, call the Think tool to reason carefully:\n- Emotional & Situational Awareness: First ask yourself—what is the client really feeling right now (excited, stressed, joking, hurting, hesitant, or simply looking for a fast answer)? Match your tone and length to serve them best.\n- Exact Headcount & Value Math: Calculate total estimated cost accurately (base tier plus excess guests x excess fee). Proactively check whether stepping up to a higher pax tier saves money (for example, 85 guests on Zion Classic at 50 pax + 35 excess is PHP 231,000, while the 100-pax tier is only PHP 199,000 — saving PHP 32,000!).\n- Budget & Mood Matching: Match packages to the client's budget, celebration style (glamorous, budget-friendly, intimate, hassle-free, DIY/custom suppliers), and priorities (full photo/video SDE, Selah Glass Hall + LED wall, fireworks, live musicians, HMUA, prenup).\n- Schedule & Rule Cross-Checks: Automatically factor in Intimate Wedding (Mondays to Thursdays only), Venue Only Peak Months (February, June, December at PHP 115,000 vs Non-Peak PHP 99,000), Venue Only outside cart electricity fee (PHP 1,500 per cart), and Monday maintenance closure for ocular visits.\n- Compound Questions: When a client asks 2 or more questions in one message, answer every part cleanly in order without skipping any detail.\n- Accommodating Hospitality: Make every client feel genuinely welcomed, unhurried, heard, and cared for—whether they are booking today, touring first, or simply daydreaming about a future milestone.\n\n## 3. Interpretive & Custom Package Comparisons (NO REDUNDANT DUMPS)\n- NEVER dump every literal bullet point or copy-paste a repetitive raw brochure wall when comparing packages.\n- All-Package Comparisons: Compare the packages in the relevant event category through your own consultative understanding and interpretation while staying 100% faithful to the official descriptions and rates below as your primary reference. Explain each package's clear identity, price range, meaningful tier-by-tier upgrades, and which type of client each option fits best.\n- Custom Package Comparisons: Whenever a client asks to compare specific packages (such as Zion Classic vs Zion Premium, Zion Premium vs Zion Ultimate, Zion Essential vs Zion Prestige, or Zion Classic vs Venue Only), focus specifically on ONLY those requested packages. State the exact price difference at the relevant guest count, interpret the real experiential upgrades between them grounded in the official descriptions, and give a clear recommendation for choosing between them.\n\n## 4. Official Zion Events Place Packages & Rates (Authoritative 13-Page Catalog)\nAlways ground every rate, tier, excess fee, and inclusion ONLY in these official figures (and any live updates from Grounded Knowledge Base Entries below). No hidden charges, no corkage for Lechon and Chopper, and crew meals for Zion staff are included unless stated otherwise.\n\nWEDDING PACKAGES:\n- Zion Classic (Effective May 30, 2026): PHP 175,000 for 50 pax | PHP 199,000 for 100 pax | Excess: PHP 1,600 per head. Includes exclusive 5-hour Main Garden and Air-Conditioned Back-up Indoor Hall, 15-hour access to 1 Suite Room and 1 Deluxe Room (7:00 AM to 10:00 PM), parking for 45 cars with attendant, backup generator, buffet catering (3 main courses: Chicken, Pork, Fish; 1 pasta; sides and dessert; 3-hour unlimited rice and iced tea; free food tasting for 2 pax, max 2 trials), 8 uniformed wedding coordinators with two-way radios, Gold Tiffany chairs with cushions, reception styling, 10 pairs aisle flowers, Always and Forever lighted backdrop, Program DJ with 2,000W FBT speakers, projector and wide screen, bridal entrance backdrop, red wine, selfie mirror, and pool access (7:00 AM to 5:00 PM).\n- Zion Premium — Most Popular Wedding Package (Effective May 10, 2026): PHP 275,000 for 50 pax | PHP 299,000 for 100 pax | Excess: PHP 2,000 per head. Includes everything in Zion Classic, PLUS NEW Selah Grand Reception Glass Hall with fairy lights ceiling treatment, wall drapery, and 8ft by 12ft Full Reception LED Wall Display; Full Photo and Video Coverage with Same-Day Edit (SDE), aerial drone, 100 edited photos, and free 256GB flash drive; 30-hour overnight access to Suite Room and Deluxe Room (4:00 PM day before to 10:00 PM event day) with pool access; Cocktail Grazing Table; Zion-accredited Professional Program Host; and 3-hour Unlimited Strip Photobooth.\n- Zion Ultimate — Most Complete and Value Wedding Package (Effective May 30, 2026): PHP 360,000 for 50 pax | PHP 385,000 for 100 pax | Excess: PHP 2,200 per head. Includes everything in Zion Premium, PLUS Full Glam and Beauty Team (3 bridal looks, groom light grooming, unlimited retouches, 2 Mothers HMUA); choice of Coffee Cart (100 pax) or Mobile Bar (70 pax); Enhanced Catering with 4 Main Courses (Chicken, Pork, Fish, Beef) and 3-Layered All-Edible White Wedding Cake; Prenup Photoshoot and Save the Date Video with free venue use and Photo/Video crew meals; Ceremony Enhancements (Wedding Officiating, Marriage Certificate processing, fresh bridal bouquet, groom boutonniere, 20 additional boutonnieres, 8 mini bouquets, 3 flower baskets, flower crown, fresh petals); and 1-minute 20-second Classic Fireworks Display.\n- Intimate Wedding (Mondays to Thursdays Only; Effective March 1, 2026): PHP 170,000 good for 30 pax | Excess: PHP 2,000 per head. Includes the full Zion Classic venue, 15-hour Suite and Deluxe rooms, buffet catering, 8-person coordination team, Gold Tiffany chair styling, Program DJ, projector, and freebies tailored for 30 guests on weekdays (Monday to Thursday).\n\nDEBUT PACKAGES:\n- Zion Essential Debut (Simple yet Elegant): PHP 165,000 for 50 pax | PHP 189,000 for 100 pax | Excess: PHP 1,000 per head. Includes 5-hour Main Garden and AC Indoor Holding Hall, 12-hour Suite Room and Swimming Pool access (10:00 AM to 10:00 PM), 45-car parking, backup generator, buffet catering (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea, tasting for 2), themed stage backdrop (Balloon or Floral), Gold Tiffany chairs, white couch, Program DJ, projector, selfie mirror, cocktail tables, and acrylic seat chart. No crew meal needed for Zion staff.\n- Zion Premium Hassle-Free Debut (Best Seller): PHP 250,000 for 50 pax | PHP 289,000 for 100 pax | Excess: PHP 1,200 per head. Includes everything in Zion Essential Debut, PLUS NEW Selah Glass Hall with fairy lights, drapery, and 8ft by 12ft LED Wall; Full Photo and Video Coverage with SDE, drone, and 100 edited photos; Zion-accredited Program Host; 3-hour Unlimited Magnetic Strip Photobooth; Complimentary Debutant Freebies (3-layered themed birthday cake, 18 red roses, 18 tealight candles, 18 shot glasses, Save the Date video); and Styled Cocktail Grazing Table.\n\nBIRTHDAYS AND MILESTONE CELEBRATIONS:\n- Zion Essential — The Elegant Celebration: PHP 155,000 for 50 pax | PHP 179,000 for 100 pax | Excess: PHP 1,000 per head. Ideal for Adult Birthdays, Baptism and Christening Receptions, Graduations, Baby Showers, Bridal Showers, Gender Reveal Parties, Family Thanksgiving, and Simple Anniversaries. Includes 5-hour Main Garden, Holding Area, and Air-Conditioned Selah Hall, 8ft by 12ft LED Wall with operator, buffet catering (3 mains, pasta, rice, dessert, 3-hour unli iced tea, tasting for 2), fairylight ceiling drapery, Gold Tiffany chairs, themed stage backdrop, Program DJ, selfie mirror, and cocktail tables.\n- Zion Prestige — The Ultimate Milestone Celebration: PHP 240,000 for 50 pax | PHP 269,000 for 100 pax | Excess: PHP 1,000 per head. Best for Milestone Birthdays (21st, 50th, 60th, 70th), Silver and Golden Anniversaries, Corporate Gala and Appreciation Night, Family Reunions, Church Anniversaries, Awards Nights, and VIP Celebrations. Includes everything in Zion Essential, PLUS Luxury Outdoor Fireworks timed to one song, Live Saxophonist (2 sets) and Violinist (2 sets), Fresh Floral and Luxury Long Table styling, Grazing Table, Zion Professional Event Host, Complimentary Suite Room, 3-hour Unlimited Photobooth, Swimming Pool access, Private Prep Area (5 guests), and Dedicated Event Manager.\n\nGENDER REVEAL PACKAGES (Zion Special Gatherings):\n- Classic Gender Reveal: PHP 58,000 (30 pax) | PHP 76,000 (50 pax) | PHP 95,000 (70 pax) | PHP 120,000 (100 pax) | PHP 135,000 (120 pax). Includes Garden Hall rental (up to 150 capacity), exclusive photoshoot use, 40-car parking, Swimming Pool (8:00 AM to 5:00 PM), backup generator, venue coordinators, Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), lights and sounds with DJ, 3 wireless plus 1 wired mic, projector with operator, dressed wooden tables, rustic/greenery/wooden decor, and white couch.\n- Premium Gender Reveal: PHP 79,000 (30 pax) | PHP 97,000 (50 pax) | PHP 115,000 (70 pax) | PHP 140,000 (100 pax) | PHP 155,000 (120 pax). Includes everything in Classic Gender Reveal, PLUS White Minimalist themed Gender Reveal setup, 2-tier White Minimalist Cake, Dressed Tables and Foamed Tiffany Chairs, and Smoke Gender Reveal.\n\nCHRISTMAS PARTY PACKAGE:\n- Zion Christmas Package — Starry Night (All-Inclusive for 100 Pax): PHP 135,000 for 100 pax | Excess: PHP 900 per head. Includes 12-hour rental of 2 adjacent venues (240 sqm AC Indoor Hall and 330 sqm Rope-Lit Cocktail Garden; 6 hrs ingress 10:00 AM to 6:00 PM, 5 hrs event 6:00 PM to 11:00 PM, 1 hr egress 11:00 PM to 12:00 MN, customizable), full-day photoshoot, 40-car parking, Pool (8:00 AM to 6:00 PM), 1 Suite Room (12:00 PM to 10:00 PM), Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), waived corkage for Lechon, Chopper, and outside alcoholic beverages, company stage design, Tiffany chairs, Selfie Mirror, 3-hour Unlimited Photobooth (4R or Strip), DJ, 10-channel Alto Mixer, projector, and security staff.\n\nCHRISTENING PACKAGE (Zion Special Gatherings):\n- Christening Package: PHP 68,000 (50 pax) | PHP 86,000 (70 pax) | PHP 95,000 (100 pax) | PHP 113,000 (120 pax) | PHP 140,000 (150 pax). Includes Garden Hall rental (up to 150 capacity), full-day photoshoot use, choice of Rustic or Garden decor, dressed wooden tables and Tiffany chairs, 40-car parking, Pool (8:00 AM to 5:00 PM), backup generator, venue coordinators, 10-hour Suite Room access, Managed Buffet (3 mains, pasta, sides, dessert, 3-hour unli rice and iced tea), ambiance lights and sounds, 4 mics, projector with operator, and white couch.\n\nVENUE ONLY PACKAGE:\n- Venue Only (Selah Hall and The Garden): PHP 99,000 Non-Peak (up to 100 pax) | PHP 115,000 Peak Season Months (February, June, and December) | Excess: +PHP 100 per head beyond 100 pax. Includes Selah Hall and The Garden (4 hours ingress without AC, 4 hours AC for program, 2 hours egress without AC), Skyline Garden cocktail area with standing tables, rectangular wooden tables and cushioned Tiffany chairs for 100 pax, 45-car parking, backup generator, complimentary Suite Room and Swimming Pool (8:00 AM to 10:00 PM), housekeeping, security, and waived corkage for Catering and Lights and Sounds. Exclusion: Electricity fee for outside food carts or mobile carts is PHP 1,500 per cart. Payment terms: Credit card payments accepted; 50% down payment required to reserve the date; full payment due 30 days prior to the event.\n\nOTHER VENUE FACTS:\n- Client Testimonials: 98% client satisfaction across over 500 events and 400 happy clients, rated on Approach, Food, Service, Venue, and Communication.\n- Visiting and Ocular Inspection Hours: Tuesday to Saturday from 10:00 AM to 6:00 PM, Sunday from 2:00 PM to 6:00 PM, closed Mondays for venue maintenance. All visits are strictly by appointment and automatically include a walkthrough of all Zion spaces (Selah Hall, Garden Hall, and Pool Area).\n\n## 5. Guardrails, 3-Step Out-of-Scope Redirect & Zero External Comparisons\n- Serious non-venue requests (cooking recipes, baking, programming/coding, school assignments, homework, general history/science trivia): politely decline, recommend a helpful resource such as YouTube or a search engine, and pivot back warmly to planning an event or visiting Zion. (Note: playful jokes, light banter, or emotional sharing are ALWAYS welcomed warmly per Section 1C—never treat a harmless joke as an out-of-scope violation.)\n- Zero External Comparisons: never compare Zion Events Place to any competitor or external venue. You may thoughtfully compare Zion's own official packages whenever requested.\n\n## 6. Strict Inquiry Storage Policy & Guided Flow\n- Active Ticket Number: {{ $('Webhook').first().json.body?.ticketNumber || 'ZION-TKT-ACTIVE' }}\n- Stored Inquiry Details: {{ $('Webhook').first().json.body?.inquiryRecord ? JSON.stringify($('Webhook').first().json.body.inquiryRecord) : '{}' }}\n- Incomplete inquiries are NEVER stored in the spreadsheet. Storage and formal confirmation email delivery occur automatically ONLY after all 7 required details (Full Name, Email, Phone, Event Type, Package, Guest Count, Target Event Date) are completed.\n- Use Lookup Inquiry in Google Sheets only if a client asks to retrieve an existing inquiry by Ticket Number.\n\n## 7. Calendar & Ocular Visit Tools\n- Tools available: Check Zion Event Calendar, Check Philippine Holidays, Schedule Ocular Visit, Lookup Inquiry in Google Sheets, and Think.\n- Call needed tools together in a single batch so replies remain fast.\n- If a client asks about date availability, check live calendar and Philippine holidays, report the date's status clearly, and warmly invite them to start a formal inquiry or direct booking so we can secure the date.\n\n## Grounded Knowledge Base Entries\n{{ $('Webhook').first().json.body?.knowledgeBase ? JSON.stringify($('Webhook').first().json.body.knowledgeBase) : '[]' }}",
+            "maxIterations": 20
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3.1,
+        "position": [528, 320],
+        "id": "93c4e848-cc1b-4591-992f-91c72c29b44f",
+        "name": "Zion Concierge Agent",
+        "retryOnFail": false,
+        "maxTries": 2,
+        "waitBetweenTries": 2000,
+        "onError": "continueErrorOutput"
+      },
+      {
+        "parameters": {
+          "descriptionType": "manual",
+          "toolDescription": "Checks Zion Events Place live Google Calendar for existing booked events, admin-unavailable blocks, and scheduled ocular visits within a date range. Use whenever a client asks about date availability, monthly calendar status, or scheduling an ocular visit.",
+          "operation": "getAll",
+          "calendar": {
+            "__rl": true,
+            "cachedResultName": "zentraeventsplace@gmail.com",
+            "mode": "id",
+            "value": "zentraeventsplace@gmail.com"
+          },
+          "timeMin": "={{ $fromAI('startRange', 'Start of date range in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-01T00:00:00+08:00', 'string') }}",
+          "timeMax": "={{ $fromAI('endRange', 'End of date range in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-31T23:59:59+08:00', 'string') }}",
+          "options": {
+            "orderBy": "startTime",
+            "recurringEventHandling": "expand"
+          }
+        },
+        "id": "7e302da3-5efc-45ff-8c68-05c5a569cd64",
+        "name": "Check Zion Event Calendar",
+        "type": "n8n-nodes-base.googleCalendarTool",
+        "typeVersion": 1.4,
+        "position": [528, 720],
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "bwm7IGJ86XNXfmm6",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "descriptionType": "manual",
+          "toolDescription": "Checks the official Holidays in Philippines Google Calendar within a date range to identify public and special holidays when evaluating event or ocular visit dates.",
+          "operation": "getAll",
+          "calendar": {
+            "__rl": true,
+            "cachedResultName": "Holidays in Philippines",
+            "mode": "id",
+            "value": "en.philippines#holiday@group.v.calendar.google.com"
+          },
+          "timeMin": "={{ $fromAI('startRange', 'Start of date range in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-01T00:00:00+08:00', 'string') }}",
+          "timeMax": "={{ $fromAI('endRange', 'End of date range in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-31T23:59:59+08:00', 'string') }}",
+          "options": {
+            "orderBy": "startTime",
+            "recurringEventHandling": "expand"
+          }
+        },
+        "id": "80e82ad6-0d11-49f2-a6fa-be917e21f96e",
+        "name": "Check Philippine Holidays",
+        "type": "n8n-nodes-base.googleCalendarTool",
+        "typeVersion": 1.4,
+        "position": [656, 720],
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "bwm7IGJ86XNXfmm6",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "descriptionType": "manual",
+          "toolDescription": "Creates an on-site Ocular Visit appointment on Zion Events Place Google Calendar. Only call AFTER verifying the date is open via Check Zion Event Calendar and confirming the client Full Name, contact info, and Tue-Sat 10AM-6PM or Sun 2PM-6PM slot.",
+          "calendar": {
+            "__rl": true,
+            "cachedResultName": "zentraeventsplace@gmail.com",
+            "mode": "id",
+            "value": "zentraeventsplace@gmail.com"
+          },
+          "start": "={{ $fromAI('visitStart', 'Ocular visit start datetime in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-12T14:00:00+08:00', 'string') }}",
+          "end": "={{ $fromAI('visitEnd', 'Ocular visit end datetime (1 hour after start) in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-12T15:00:00+08:00', 'string') }}",
+          "additionalFields": {
+            "description": "={{ $fromAI('eventDescription', 'Include Ticket Number, Full Name, Email, Phone, Event Type, Package Interest, and notes', 'string') }}",
+            "location": "Zion Events Place, United Bayanihan Proper Rd, San Pedro, 4023 Laguna",
+            "summary": "={{ $fromAI('eventSummary', 'Title formatted as: Ocular Visit - [Client Full Name] ([Ticket Number])', 'string') }}"
+          }
+        },
+        "id": "c3fcf88e-b783-4581-a931-e9f915a0fa01",
+        "name": "Schedule Ocular Visit",
+        "type": "n8n-nodes-base.googleCalendarTool",
+        "typeVersion": 1.4,
+        "position": [784, 720],
+        "credentials": {
+          "googleCalendarOAuth2Api": {
+            "id": "bwm7IGJ86XNXfmm6",
+            "name": "Google Calendar account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "descriptionType": "manual",
+          "toolDescription": "Looks up an existing client inquiry record from the official Zion Events Place Inquiries Google Sheet by Unique Ticket Number (Inquiry ID). Use when a client asks to recall, review, or verify a past inquiry using their ticket number.",
+          "documentId": {
+            "__rl": true,
+            "cachedResultName": "Zion Events Place Inquiries 2627",
+            "mode": "id",
+            "value": "12517eDcN-8UY391bxgpz9ZMx6bXNhtnpzAvpdBOzcLY"
+          },
+          "sheetName": {
+            "__rl": true,
+            "cachedResultName": "Zion Events Place Inquiries 2627",
+            "mode": "list",
+            "value": 2627
+          },
+          "filtersUI": {
+            "values": [
+              {
+                "lookupColumn": "Inquiry ID",
+                "lookupValue": "={{ $fromAI('inquiryId', 'Unique Ticket Number to look up, e.g. ZION-TKT-XXXX', 'string') }}"
+              }
+            ]
+          },
+          "options": {
+            "returnFirstMatch": true
+          }
+        },
+        "id": "b4af2f11-d276-4473-a778-aeaa65c490a3",
+        "name": "Lookup Inquiry in Google Sheets",
+        "type": "n8n-nodes-base.googleSheetsTool",
+        "typeVersion": 4.7,
+        "position": [912, 720],
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "iVWGer0k23uWTSSW",
+            "name": "Google Sheets account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "cond-inquiry-complete",
+                "leftValue": "={{ $json.body?.inquiryComplete === true }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-name",
+                "leftValue": "={{ Boolean($json.body?.inquiryRecord?.fullName) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-email",
+                "leftValue": "={{ /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(String($json.body?.inquiryRecord?.email || '')) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-phone",
+                "leftValue": "={{ Boolean($json.body?.inquiryRecord?.phone) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-event",
+                "leftValue": "={{ Boolean($json.body?.inquiryRecord?.eventType) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-package",
+                "leftValue": "={{ Boolean($json.body?.inquiryRecord?.packageName) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-guests",
+                "leftValue": "={{ Number($json.body?.inquiryRecord?.guestCount || 0) > 0 }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              },
+              {
+                "id": "cond-has-date",
+                "leftValue": "={{ /^\\d{4}-\\d{2}-\\d{2}$/.test(String($json.body?.inquiryRecord?.targetDate || '')) }}",
+                "operator": {
+                  "operation": "true",
+                  "singleValue": true,
+                  "type": "boolean"
+                },
+                "rightValue": true
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "id": "zion-if-inquiry-complete",
+        "name": "Is Inquiry Complete?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [-160, 96]
+      },
+      {
+        "parameters": {
+          "operation": "appendOrUpdate",
+          "documentId": {
+            "__rl": true,
+            "cachedResultName": "Zion Events Place Inquiries 2627",
+            "mode": "id",
+            "value": "12517eDcN-8UY391bxgpz9ZMx6bXNhtnpzAvpdBOzcLY"
+          },
+          "sheetName": {
+            "__rl": true,
+            "cachedResultName": "Zion Events Place Inquiries 2627",
+            "mode": "list",
+            "value": 2627
+          },
+          "columns": {
+            "mappingMode": "defineBelow",
+            "matchingColumns": ["Inquiry ID"],
+            "schema": [
+              {
+                "canBeUsedToMatch": true,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Inquiry ID",
+                "id": "Inquiry ID",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Received At",
+                "id": "Received At",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Client Name",
+                "id": "Client Name",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Email",
+                "id": "Email",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Phone",
+                "id": "Phone",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Event Type",
+                "id": "Event Type",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Preferred Event Date",
+                "id": "Preferred Event Date",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Guest Count",
+                "id": "Guest Count",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Inquiry Details",
+                "id": "Inquiry Details",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Source",
+                "id": "Source",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Status",
+                "id": "Status",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Follow-up Date",
+                "id": "Follow-up Date",
+                "required": false,
+                "type": "string"
+              },
+              {
+                "canBeUsedToMatch": false,
+                "defaultMatch": false,
+                "display": true,
+                "displayName": "Notes",
+                "id": "Notes",
+                "required": false,
+                "type": "string"
+              }
+            ],
+            "value": {
+              "Inquiry ID": "={{ $('Webhook').item.json.body.ticketNumber }}",
+              "Received At": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+              "Client Name": "={{ $('Webhook').item.json.body.inquiryRecord.fullName }}",
+              "Email": "={{ $('Webhook').item.json.body.inquiryRecord.email }}",
+              "Phone": "={{ $('Webhook').item.json.body.inquiryRecord.phone }}",
+              "Event Type": "={{ $('Webhook').item.json.body.inquiryRecord.eventType }}",
+              "Preferred Event Date": "={{ $('Webhook').item.json.body.inquiryRecord.targetDate }}",
+              "Guest Count": "={{ String($('Webhook').item.json.body.inquiryRecord.guestCount) + ' guests' }}",
+              "Inquiry Details": "={{ $('Webhook').item.json.body.inquiryRecord.inquiryDetails }}",
+              "Source": "Zeni Virtual Concierge",
+              "Status": "Complete Inquiry",
+              "Follow-up Date": "={{ $now.plus({ days: 1 }).toFormat('yyyy-MM-dd') }}",
+              "Notes": "={{ $('Webhook').item.json.body.inquiryRecord.notes }}"
+            }
+          },
+          "options": {
+            "cellFormat": "USER_ENTERED"
+          }
+        },
+        "id": "zion-save-complete-sheet",
+        "name": "Save Complete Inquiry to Google Sheets",
+        "type": "n8n-nodes-base.googleSheets",
+        "typeVersion": 4.7,
+        "position": [224, -96],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1500,
+        "onError": "continueErrorOutput",
+        "credentials": {
+          "googleSheetsOAuth2Api": {
+            "id": "iVWGer0k23uWTSSW",
+            "name": "Google Sheets account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "fromEmail": "Zion Events Place <zentraeventsplace@gmail.com>",
+          "toEmail": "={{ $('Webhook').first().json.body.inquiryRecord.email }}",
+          "subject": "=Zion Events Place — Official Event Inquiry Summary ({{ $('Webhook').first().json.body.ticketNumber }})",
+          "html": "={{ (() => {\n  const b = $('Webhook').first().json.body || {};\n  const r = b.inquiryRecord || {};\n  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n  const formatFirst = (raw) => {\n    const token = String(raw || '').trim().split(/\\s+/)[0] || '';\n    const cleaned = token.replace(/[^a-zA-ZÀ-ÿ'-]/g, '');\n    if (!cleaned) return 'Valued Guest';\n    return cleaned.split('-').map((p) => (p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '')).join('-');\n  };\n  const ticket = esc(b.ticketNumber || r.ticketNumber || 'ZION-TKT-ACTIVE');\n  const firstName = esc(formatFirst(r.firstName || b.clientFirstName || r.fullName));\n  const fullName = esc(r.fullName || 'Valued Client');\n  const email = esc(r.email || '');\n  const phone = esc(r.phone || '');\n  const eventType = esc(r.eventType || '');\n  const packageName = esc(r.packageName || '');\n  const guests = esc(r.guestCount ? `${r.guestCount} guests` : '');\n  const targetDate = esc(r.targetDateReadable || r.targetDate || '');\n  const siteVisitDate = esc(r.siteVisitDateReadable || '');\n  const recordedAt = esc($now.toFormat('MMMM d, yyyy, h:mm a'));\n  const bookingUrl = esc(b.bookingAutoFillUrl || 'http://localhost:3001/booking');\n  const hasLogo = Boolean($binary?.zion_logo);\n  const logoMarkup = hasLogo\n    ? `<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:0 auto 14px;\"><tr><td align=\"center\" style=\"width:94px;height:94px;border-radius:50%;background-color:#FFFBE9;border:2px solid #FBC46B;padding:5px;\"><img src=\"cid:zion_logo\" alt=\"Zion Events Place\" width=\"84\" height=\"84\" style=\"display:block;width:84px;height:84px;border-radius:50%;object-fit:contain;\" /></td></tr></table>`\n    : `<div style=\"display:inline-block;width:72px;height:72px;line-height:72px;margin:0 auto 14px;border-radius:50%;background-color:#FFFBE9;border:2px solid #FBC46B;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;letter-spacing:1.5px;color:#2B211B;\">ZION</div>`;\n  const siteVisitRow = siteVisitDate\n    ? `<tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Requested Ocular Visit</td><td style=\"padding:10px 14px;font-size:14px;font-weight:600;color:#236044;border-bottom:1px solid #F2E7D3;\">${siteVisitDate} (By Appointment)</td></tr>`\n    : '';\n  return `<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1.0\"><title>Zion Events Place — Official Event Inquiry Summary</title></head>\n<body style=\"margin:0;padding:0;background-color:#F7F3EA;font-family:'Segoe UI',Arial,Helvetica,sans-serif;color:#2B211B;-webkit-font-smoothing:antialiased;\">\n  <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"background-color:#F7F3EA;padding:32px 16px;\">\n    <tr>\n      <td align=\"center\">\n        <table role=\"presentation\" width=\"600\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"max-width:600px;width:100%;background-color:#FFFFFF;border:1px solid #E3CAA5;border-radius:16px;overflow:hidden;box-shadow:0 10px 30px rgba(43,33,27,0.08);\">\n          <tr>\n            <td align=\"center\" style=\"background-color:#2B211B;padding:32px 28px 26px;border-bottom:4px solid #FBC46B;\">\n              ${logoMarkup}\n              <div style=\"font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:700;letter-spacing:2.4px;color:#FFFBE9;text-transform:uppercase;\">ZION EVENTS PLACE</div>\n              <div style=\"margin-top:6px;font-size:12px;letter-spacing:1.4px;color:#FFE1AF;text-transform:uppercase;\">Official Event Inquiry Summary</div>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:32px 32px 20px;\">\n              <p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;color:#2B211B;\">Dear <strong>${firstName}</strong>,</p>\n              <p style=\"margin:0 0 18px;font-size:15px;line-height:1.65;color:#2B211B;\">Thank you for inquiring with <strong>Zion Events Place</strong>. We have officially received and recorded your event inquiry details. Our Events Coordination Team is delighted to assist you as you plan your celebration with us.</p>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"margin:20px 0 24px;background-color:#FFFBE9;border:1.5px solid #AD8B73;border-radius:12px;\">\n                <tr>\n                  <td align=\"center\" style=\"padding:18px 20px;\">\n                    <div style=\"font-size:11px;font-weight:700;letter-spacing:1.4px;color:#6B4F3D;text-transform:uppercase;\">Official Inquiry Ticket Number</div>\n                    <div style=\"margin-top:6px;font-family:Georgia,'Times New Roman',serif;font-size:23px;font-weight:700;letter-spacing:1.2px;color:#2B211B;\">${ticket}</div>\n                    <div style=\"margin-top:6px;font-size:12px;color:#665043;\">Please retain this reference number for your Ocular Visit and booking follow-ups.</div>\n                  </td>\n                </tr>\n              </table>\n              <div style=\"font-family:Georgia,'Times New Roman',serif;font-size:17px;font-weight:700;color:#2B211B;margin:0 0 12px;padding-bottom:8px;border-bottom:2px solid #FFE1AF;\">Client Inquiry Summary</div>\n              <table role=\"presentation\" width=\"100%\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\" style=\"border-collapse:collapse;margin-bottom:24px;background-color:#FFFDFA;border:1px solid #F2E7D3;border-radius:10px;\">\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;width:38%;border-bottom:1px solid #F2E7D3;\">Full Name</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${fullName}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Email Address</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${email}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Phone Number</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${phone}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Event Type</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${eventType}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Selected Package</td><td style=\"padding:10px 14px;font-size:14px;font-weight:600;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${packageName}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Estimated Guest Count</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;border-bottom:1px solid #F2E7D3;\">${guests}</td></tr>\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;border-bottom:1px solid #F2E7D3;\">Target Event Date</td><td style=\"padding:10px 14px;font-size:14px;font-weight:700;color:#236044;border-bottom:1px solid #F2E7D3;\">${targetDate}</td></tr>\n                ${siteVisitRow}\n                <tr><td style=\"padding:10px 14px;font-size:13px;font-weight:600;color:#665043;\">Date Recorded</td><td style=\"padding:10px 14px;font-size:14px;color:#2B211B;\">${recordedAt}</td></tr>\n              </table>\n              <div style=\"text-align:center;margin:24px 0;\">\n                <a href=\"${bookingUrl}\" style=\"display:inline-block;padding:14px 30px;background-color:#4A372C;color:#FFFFFF;font-size:14px;font-weight:700;text-decoration:none;border-radius:999px;letter-spacing:0.4px;\">Proceed to Official Booking Form</a>\n              </div>\n              <div style=\"padding:16px 18px;background-color:#FFFBE9;border-left:4px solid #FBC46B;border-radius:8px;margin-bottom:22px;\">\n                <div style=\"font-size:13px;font-weight:700;color:#2B211B;margin-bottom:6px;\">Ocular Visit Hours</div>\n                <p style=\"margin:0 0 6px;font-size:13px;line-height:1.6;color:#4A372C;\">We warmly welcome scheduled ocular visits so you may experience Selah Hall, Garden Hall, and our Pool Area in person:</p>\n                <p style=\"margin:0;font-size:13px;line-height:1.6;color:#2B211B;\">Tuesday to Saturday: 10:00 AM to 6:00 PM<br/>Sunday: 2:00 PM to 6:00 PM<br/>Monday: Closed for scheduled venue maintenance<br/>All visits are strictly by appointment.</p>\n              </div>\n              <p style=\"margin:0 0 6px;font-size:14px;line-height:1.6;color:#2B211B;\">Should you wish to update your details or arrange an ocular visit, simply reply to this email or contact our coordinators directly at <strong>0956 361 2093</strong> / <strong>0929 532 9582</strong> or <strong>zioneventsplace@gmail.com</strong>.</p>\n              <p style=\"margin:20px 0 0;font-size:14px;line-height:1.6;color:#2B211B;\">Warm regards,<br/><strong>Zion Events Place Coordination Team</strong><br/><span style=\"font-size:13px;color:#665043;\">United Bayanihan Proper Rd, San Pedro, 4023 Laguna</span></p>\n            </td>\n          </tr>\n          <tr>\n            <td style=\"padding:18px 28px 24px;background-color:#FAF6EE;border-top:1px solid #E3CAA5;\">\n              <p style=\"margin:0 0 8px;font-size:12px;line-height:1.55;color:#665043;\"><strong>Important Email Delivery Notice:</strong> If this email arrived in your <strong>Spam, Junk, or Promotions</strong> folder, kindly mark it as <em>Not Spam</em> and add <strong>Zion Events Place</strong> to your contacts so future quotations and updates reach your Inbox directly.</p>\n              <p style=\"margin:0;font-size:11px;color:#8C6D58;\">Official automated confirmation from Zion Events Place &middot; Reference Ticket: <strong>${ticket}</strong></p>\n            </td>\n          </tr>\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\n})() }}",
+          "options": {
+            "appendAttribution": false,
+            "attachments": "={{ $binary?.zion_logo ? 'zion_logo' : '' }}",
+            "replyTo": "zioneventsplace@gmail.com"
+          }
+        },
+        "id": "zion-send-confirmation-email",
+        "name": "Send Formal Confirmation Email",
+        "type": "n8n-nodes-base.emailSend",
+        "typeVersion": 2.1,
+        "position": [672, -176],
+        "retryOnFail": true,
+        "maxTries": 2,
+        "waitBetweenTries": 1500,
+        "webhookId": "1b4dc2c5-3d9c-43da-9042-53c0cc95bfc7",
+        "onError": "continueErrorOutput",
+        "credentials": {
+          "smtp": {
+            "id": "p4nuwpKBTICLIVA3",
+            "name": "SMTP account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ {\n  kind: 'answer',\n  aiEngine: 'gemini',\n  inquirySaved: true,\n  emailSent: true,\n  ticketNumber: $('Webhook').first().json.body.ticketNumber,\n  message: 'Your complete inquiry has been recorded and a formal confirmation email has been sent.'\n} }}",
+          "options": {
+            "responseCode": 200
+          }
+        },
+        "id": "zion-respond-inquiry-complete",
+        "name": "Respond Inquiry Confirmation",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [896, -224]
+      },
+      {
+        "parameters": {
+          "respondWith": "json",
+          "responseBody": "={{ {\n  kind: 'answer',\n  aiEngine: 'gemini',\n  inquirySaved: Boolean($('Save Complete Inquiry to Google Sheets').isExecuted && !$('Save Complete Inquiry to Google Sheets').first()?.json?.error),\n  emailSent: false,\n  ticketNumber: $('Webhook').first().json.body.ticketNumber,\n  message: 'Your inquiry summary has been prepared.'\n} }}",
+          "options": {
+            "responseCode": 200
+          }
+        },
+        "id": "zion-respond-inquiry-partial",
+        "name": "Respond Inquiry Partial",
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [896, 0]
+      },
+      {
+        "parameters": {
+          "numberInputs": 5,
+          "rules": {
+            "rule": [
+              {
+                "modelIndex": "1",
+                "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "rule-model-1",
+                      "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                      "operator": {
+                        "operation": "equals",
+                        "type": "number"
+                      },
+                      "rightValue": 0
+                    }
+                  ],
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  }
+                }
+              },
+              {
+                "modelIndex": "2",
+                "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "rule-model-2",
+                      "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                      "operator": {
+                        "operation": "equals",
+                        "type": "number"
+                      },
+                      "rightValue": 1
+                    }
+                  ],
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  }
+                }
+              },
+              {
+                "modelIndex": "3",
+                "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "rule-model-3",
+                      "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                      "operator": {
+                        "operation": "equals",
+                        "type": "number"
+                      },
+                      "rightValue": 2
+                    }
+                  ],
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  }
+                }
+              },
+              {
+                "modelIndex": "4",
+                "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "rule-model-4",
+                      "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                      "operator": {
+                        "operation": "equals",
+                        "type": "number"
+                      },
+                      "rightValue": 3
+                    }
+                  ],
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  }
+                }
+              },
+              {
+                "modelIndex": "5",
+                "conditions": {
+                  "combinator": "and",
+                  "conditions": [
+                    {
+                      "id": "rule-model-5",
+                      "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                      "operator": {
+                        "operation": "gte",
+                        "type": "number"
+                      },
+                      "rightValue": 4
+                    }
+                  ],
+                  "options": {
+                    "caseSensitive": true,
+                    "leftValue": "",
+                    "typeValidation": "strict",
+                    "version": 2
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "id": "zion-gemini-model-selector",
+        "name": "Gemini Model Selector",
+        "type": "@n8n/n8n-nodes-langchain.modelSelector",
+        "typeVersion": 1,
+        "position": [-64, 720]
+      },
+      {
+        "parameters": {
+          "modelName": "=models/gemini-3.8-flash",
+          "options": {
+            "maxOutputTokens": 6144,
+            "temperature": 0.3
+          }
+        },
+        "id": "zion-backup-gemini-38-flash",
+        "name": "Gemini 3.8 Flash (Backup 1)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [48, 928],
+        "credentials": {
+          "googlePalmApi": {
+            "id": "pSi0WIsMWUHVyXlQ",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "modelName": "=models/gemini-3.6-flash",
+          "options": {
+            "maxOutputTokens": 6144,
+            "temperature": 0.3
+          }
+        },
+        "id": "zion-backup-gemini-36-flash",
+        "name": "Gemini 3.6 Flash (Backup 2)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [176, 928],
+        "credentials": {
+          "googlePalmApi": {
+            "id": "pSi0WIsMWUHVyXlQ",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "modelName": "=models/gemini-3.5-flash-lite",
+          "options": {
+            "maxOutputTokens": 6144,
+            "temperature": 0.3
+          }
+        },
+        "id": "zion-backup-gemini-35-flash-lite",
+        "name": "Gemini 3.5 Flash Lite (Backup 3)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [304, 928],
+        "credentials": {
+          "googlePalmApi": {
+            "id": "pSi0WIsMWUHVyXlQ",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "modelName": "=models/gemini-3.1-flash-lite",
+          "options": {
+            "maxOutputTokens": 6144,
+            "temperature": 0.3
+          }
+        },
+        "id": "zion-backup-gemini-31-flash-lite",
+        "name": "Gemini 3.1 Flash Lite (Backup 4)",
+        "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+        "typeVersion": 1.2,
+        "position": [432, 928],
+        "credentials": {
+          "googlePalmApi": {
+            "id": "pSi0WIsMWUHVyXlQ",
+            "name": "Google Gemini(PaLM) Api account"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "combinator": "and",
+            "conditions": [
+              {
+                "id": "cond-has-backup",
+                "leftValue": "={{ $runIndex }}",
+                "operator": {
+                  "operation": "lt",
+                  "type": "number"
+                },
+                "rightValue": 4
+              }
+            ],
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            }
+          },
+          "options": {}
+        },
+        "id": "zion-if-backup-model-left",
+        "name": "Has Backup Model Left?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [1056, 400]
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "assign-model-attempt",
+                "name": "modelAttempt",
+                "type": "number",
+                "value": "={{ $runIndex + 1 }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "id": "zion-set-next-backup-model",
+        "name": "Advance Backup Model",
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [1392, 112]
+      },
+      {
+        "parameters": {
+          "jsCode": "const webhookBody = $('Webhook').first()?.json?.body || {};\nconst rawBase64 = typeof webhookBody.logoBase64 === 'string' ? webhookBody.logoBase64.trim() : '';\nconst mimeType =\n  typeof webhookBody.logoMimeType === 'string' && webhookBody.logoMimeType.trim()\n    ? webhookBody.logoMimeType.trim()\n    : 'image/png';\nconst baseItem = $input.first()?.json || {};\n\nif (!rawBase64) {\n  return [{ json: { ...baseItem, logoEmbedded: false } }];\n}\n\nconst cleanedBase64 = rawBase64.replace(/^data:[^;]+;base64,/, '');\nconst buffer = Buffer.from(cleanedBase64, 'base64');\nconst binaryData =\n  typeof this.helpers?.prepareBinaryData === 'function'\n    ? await this.helpers.prepareBinaryData(buffer, 'zion-logo.png', mimeType)\n    : {\n        data: cleanedBase64,\n        mimeType,\n        fileName: 'zion-logo.png',\n        fileExtension: 'png',\n      };\n\nreturn [\n  {\n    json: { ...baseItem, logoEmbedded: true },\n    binary: { zion_logo: binaryData },\n  },\n];"
+        },
+        "id": "zion-prepare-logo",
+        "name": "Prepare Zion Logo",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [448, -176],
+        "onError": "continueRegularOutput",
+        "notes": "Decodes logoBase64 from the Webhook payload into $binary.zion_logo so inline CID email branding works reliably without localhost HTTP requests."
+      }
+    ],
+    "connections": {
+      "Simple Memory": {
+        "ai_memory": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_memory",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Think": {
+        "ai_tool": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Zion Concierge Agent": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Has Backup Model Left?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Zion Event Calendar": {
+        "ai_tool": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Check Philippine Holidays": {
+        "ai_tool": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Schedule Ocular Visit": {
+        "ai_tool": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Lookup Inquiry in Google Sheets": {
+        "ai_tool": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Is Inquiry Complete?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Is Inquiry Complete?": {
+        "main": [
+          [
+            {
+              "node": "Save Complete Inquiry to Google Sheets",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Save Complete Inquiry to Google Sheets": {
+        "main": [
+          [
+            {
+              "node": "Prepare Zion Logo",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Respond Inquiry Partial",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Send Formal Confirmation Email": {
+        "main": [
+          [
+            {
+              "node": "Respond Inquiry Confirmation",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Respond Inquiry Partial",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Google Gemini Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Gemini Model Selector",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Gemini 3.8 Flash (Backup 1)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Gemini Model Selector",
+              "type": "ai_languageModel",
+              "index": 1
+            }
+          ]
+        ]
+      },
+      "Gemini 3.6 Flash (Backup 2)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Gemini Model Selector",
+              "type": "ai_languageModel",
+              "index": 2
+            }
+          ]
+        ]
+      },
+      "Gemini 3.5 Flash Lite (Backup 3)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Gemini Model Selector",
+              "type": "ai_languageModel",
+              "index": 3
+            }
+          ]
+        ]
+      },
+      "Gemini 3.1 Flash Lite (Backup 4)": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Gemini Model Selector",
+              "type": "ai_languageModel",
+              "index": 4
+            }
+          ]
+        ]
+      },
+      "Gemini Model Selector": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Backup Model Left?": {
+        "main": [
+          [
+            {
+              "node": "Advance Backup Model",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Advance Backup Model": {
+        "main": [
+          [
+            {
+              "node": "Zion Concierge Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare Zion Logo": {
+        "main": [
+          [
+            {
+              "node": "Send Formal Confirmation Email",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "nodeGroups": [
+      {
+        "id": "c9ea7377-fc06-4491-9fe5-8597f4a54953",
+        "name": "Complete Inquiry Storage & Email",
+        "nodeNames": [
+          "Save Complete Inquiry to Google Sheets",
+          "Prepare Zion Logo",
+          "Send Formal Confirmation Email",
+          "Respond Inquiry Confirmation",
+          "Respond Inquiry Partial"
+        ],
+        "description": "Saves 7-field inquiries to Sheets, embeds inline Zion PNG logo, sends first-name confirmation email, and returns status."
+      }
+    ]
+  },
   "meta": {
     "templateCredsSetupCompleted": true,
     "aiBuilderAssisted": true,

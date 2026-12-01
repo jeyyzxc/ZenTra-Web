@@ -103,12 +103,18 @@ export async function POST(request: Request) {
         fingerprint: hashSession(
           JSON.stringify({ question: command.question, action: command.action }),
         ),
-        expectedRevision: input.expectedRevision,
+        // When a brand-new or auto-rotated (24h expired) session was just created, do not
+        // reject the visitor's message with 409 due to a stale client revision from yesterday.
+        expectedRevision: session.created ? undefined : input.expectedRevision,
         recovery: command,
       },
       (state) => executeReceptionistTurn(state, command, sources, settings),
     );
-    return Response.json(currentEvidence(result, sources), {
+    const verifiedReply = currentEvidence(result, sources);
+    const responsePayload: ChatReply = session.expiredPrevious
+      ? { ...verifiedReply, sessionReset: true }
+      : verifiedReply;
+    return Response.json(responsePayload, {
       headers: {
         ...headers,
         ...(session.created ? { 'Set-Cookie': sessionCookie(session.token) } : {}),
@@ -128,16 +134,18 @@ export async function GET(request: Request) {
       throw new ChatRequestError('Please use Zeni on the Zion website.', 403);
     const saved = await findConversation(request);
     triggerPendingInquiryFlushIfDue();
-    if (!saved)
+    if (!saved) {
+      const hadExpiredSessionCookie = Boolean(sessionToken(request));
       return Response.json(
-        { reply: null },
+        { reply: null, ...(hadExpiredSessionCookie ? { sessionReset: true } : {}) },
         {
           headers: {
             ...headers,
-            ...(sessionToken(request) ? { 'Set-Cookie': sessionCookie('', 0) } : {}),
+            ...(hadExpiredSessionCookie ? { 'Set-Cookie': sessionCookie('', 0) } : {}),
           },
         },
       );
+    }
     const state = saved.state;
     const snapshot = operationalSnapshot(state);
     const staleAvailability = snapshot.stale && state.booking.intent === 'availability_check';

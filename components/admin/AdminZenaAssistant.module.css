@@ -1,0 +1,1199 @@
+.triggerWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Logo-only circular launcher in the admin toolbar */
+.triggerBtn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    transform var(--motion-normal) var(--motion-ease),
+    background-color var(--motion-normal) var(--motion-ease),
+    border-color var(--motion-normal) var(--motion-ease),
+    box-shadow var(--motion-normal) var(--motion-ease);
+}
+
+.triggerBtn:hover,
+.triggerBtn[aria-expanded='true'] {
+  background: var(--admin-surface-subtle);
+  border-color: var(--admin-divider);
+  transform: translateY(-1px) scale(1.04);
+  box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--chat-border) 36%, transparent);
+}
+
+.triggerBtn:active {
+  transform: scale(0.96);
+}
+
+.triggerBtn:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--admin-focus-halo);
+}
+
+.triggerBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.triggerPortrait {
+  display: block;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px color-mix(in srgb, var(--chat-border) 28%, transparent));
+}
+
+/* ==========================================================================
+   Floating Rounded Dialog — Exact Zeni Visual Architecture
+   ========================================================================== */
+.dialog {
+  --zenti-page: var(--chat-surface-page);
+  --zenti-card: var(--chat-surface-card);
+  --zenti-bubble: var(--chat-surface-input);
+  --zenti-pill: var(--chat-surface-pill);
+  --zenti-border: var(--chat-border);
+  --zenti-ink: var(--chat-ink);
+  --zenti-muted: var(--chat-muted);
+  --zenti-widget-bg: var(--palette-white);
+  --zenti-widget-subtle: var(--palette-paper);
+  --zenti-accent: var(--palette-booklet-cover);
+  --zenti-accent-hover: var(--palette-client-button-hover);
+  --zenti-accent-ink: var(--palette-ink);
+  --zenti-gold-line: color-mix(in srgb, var(--palette-gold) 38%, transparent);
+  --zenti-pill-border: color-mix(in srgb, var(--palette-gold-ink) 42%, transparent);
+
+  position: fixed;
+  z-index: 10000;
+  inset: auto var(--space-4) var(--space-4) auto;
+  width: min(32rem, calc(100% - var(--space-6)));
+  height: min(42rem, calc(100dvh - var(--space-6)));
+  max-width: none;
+  max-height: calc(100dvh - var(--space-6));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  border: 2px solid var(--zenti-border);
+  border-radius: 28px;
+  background: var(--zenti-page);
+  color: var(--zenti-ink);
+  box-shadow: 0 16px 48px color-mix(in srgb, var(--zenti-border) 24%, transparent);
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-body);
+  line-height: var(--line-body);
+}
+
+:global([data-admin-theme='dark']) .dialog {
+  --zenti-page: var(--admin-surface-page);
+  --zenti-card: var(--admin-surface-card);
+  --zenti-bubble: var(--admin-surface-subtle);
+  --zenti-pill: var(--admin-surface-card);
+  --zenti-border: var(--admin-divider);
+  --zenti-ink: var(--admin-ink);
+  --zenti-muted: var(--admin-muted);
+  --zenti-widget-bg: var(--admin-surface-card);
+  --zenti-widget-subtle: var(--admin-surface-page);
+  --zenti-accent: var(--admin-action);
+  --zenti-accent-hover: var(--admin-action-hover);
+  --zenti-accent-ink: var(--admin-on-action);
+  --zenti-gold-line: var(--admin-divider);
+  --zenti-pill-border: var(--admin-border);
+}
+
+.dialog:not([open]) {
+  display: none;
+}
+
+.dialog[open] {
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.dialog::backdrop {
+  background: color-mix(in srgb, var(--palette-night) 24%, transparent);
+}
+
+.dialog button {
+  min-height: 34px;
+  min-width: 0;
+}
+
+.dialog button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ==========================================================================
+   Header — Matches Zeni Concierge Header
+   ========================================================================== */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1.5px solid color-mix(in srgb, var(--zenti-border) 18%, transparent);
+  background: var(--zenti-card);
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.identityText {
+  min-width: 0;
+}
+
+.identityTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.identityTitle {
+  width: fit-content;
+  margin: 0;
+  font-family: var(--font-zion-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--zenti-ink);
+}
+
+.modeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  border: 1px solid var(--zenti-gold-line);
+  background: var(--zenti-pill);
+  color: var(--zenti-muted);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-semibold);
+  line-height: 1.25;
+}
+
+.identitySub {
+  margin: 2px 0 0;
+  font-size: var(--type-small);
+  font-weight: 500;
+  color: var(--zenti-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.iconBtn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  border: 0;
+  background: transparent;
+  color: var(--zenti-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-normal) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
+}
+
+.iconBtn:hover,
+.iconBtn:focus-visible {
+  background: var(--zenti-page);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--zenti-border) 18%, transparent);
+  transform: scale(1.05);
+}
+
+.iconBtn:active {
+  transform: scale(0.95);
+}
+
+.iconBtn:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Framed Circular Avatars — Matches Zeni ChatAvatar
+   ========================================================================== */
+.avatarFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border: 1.5px solid var(--zenti-border);
+  border-radius: 50%;
+  background: var(--zenti-card);
+  color: var(--zenti-ink);
+}
+
+.headerProfile {
+  width: 48px;
+  height: 48px;
+}
+
+.avatarImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: translateY(2px) scale(1.04);
+  transform-origin: 50% 60%;
+}
+
+.visitorAvatar {
+  background: var(--zenti-pill);
+}
+
+.visitorIcon {
+  color: var(--zenti-ink);
+}
+
+.messageAvatar {
+  margin-bottom: 2px;
+}
+
+/* ==========================================================================
+   Live Operational Pulse Strip — Styled in Zeni Editorial Pills
+   ========================================================================== */
+.pulseStrip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px var(--space-4);
+  border-bottom: 1px solid color-mix(in srgb, var(--zenti-border) 16%, transparent);
+  background: var(--zenti-page);
+}
+
+.pulseTile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 6px 8px;
+  min-height: 44px;
+  border-radius: 14px;
+  border: 1.5px solid var(--zenti-gold-line);
+  background: var(--zenti-card);
+  color: var(--zenti-ink);
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px -4px color-mix(in srgb, var(--palette-ink) 22%, transparent);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.pulseTile:hover:not(:disabled) {
+  background: var(--zenti-accent);
+  border-color: var(--palette-gold-ink);
+  color: var(--zenti-accent-ink);
+  transform: translateY(-1px);
+}
+
+.pulseTile:hover:not(:disabled) .pulseCount,
+.pulseTile:hover:not(:disabled) .pulseLabel {
+  color: var(--zenti-accent-ink);
+}
+
+.pulseTile:focus-visible {
+  outline: 3px solid var(--admin-focus);
+  outline-offset: 2px;
+}
+
+.pulseCount {
+  font-family: var(--font-zion-serif);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--zenti-ink);
+  line-height: 1.1;
+}
+
+.pulseLabel {
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--zenti-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* ==========================================================================
+   Conversation Scroll Feed — Matches Zeni
+   ========================================================================== */
+.log {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  background: var(--zenti-page);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.log::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.exchange {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* ==========================================================================
+   Message Turns, Sender Labels & Speech Bubbles with Curved Tails
+   ========================================================================== */
+.assistantTurn,
+.visitorTurn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.senderLabel {
+  font-size: var(--type-small);
+  font-weight: 600;
+  line-height: 1.15;
+  color: var(--zenti-ink);
+  padding-inline: 48px;
+}
+
+.assistantTurn .senderLabel {
+  align-self: flex-start;
+  text-align: left;
+}
+
+.visitorTurn .senderLabel {
+  align-self: flex-end;
+  text-align: right;
+}
+
+.messageRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.assistantTurn .messageRow {
+  justify-content: flex-start;
+}
+
+.visitorTurn .messageRow {
+  justify-content: flex-end;
+}
+
+.bubbleWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 86%;
+  min-width: 0;
+}
+
+.bubbleWrapperWide {
+  width: 100%;
+  max-width: 94%;
+}
+
+.incomingBubble,
+.outgoingBubble {
+  position: relative;
+  min-width: 0;
+  padding: 11px 15px;
+  border-radius: 22px;
+  background: var(--zenti-bubble);
+  color: var(--zenti-ink);
+  font-size: var(--type-small);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--zenti-border) 12%, transparent));
+}
+
+.incomingBubbleWidget {
+  padding: 12px 13px;
+}
+
+.incomingBubble::after,
+.outgoingBubble::after,
+.pendingBubble::after {
+  position: absolute;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  background: var(--zenti-bubble);
+  content: '';
+  pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 H13 V6 C13 13 15.8 17.5 20 19.6 C14.2 20.4 9.2 18.6 6.2 15.6 C3.5 18 1.5 19.6 0 20 Z' fill='black'/%3E%3C/svg%3E")
+    no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M0 0 H13 V6 C13 13 15.8 17.5 20 19.6 C14.2 20.4 9.2 18.6 6.2 15.6 C3.5 18 1.5 19.6 0 20 Z' fill='black'/%3E%3C/svg%3E")
+    no-repeat center / contain;
+}
+
+.incomingBubble::after,
+.pendingBubble::after {
+  left: -7px;
+  transform: scaleX(-1);
+}
+
+.outgoingBubble::after {
+  right: -7px;
+}
+
+.incomingBubble p,
+.outgoingBubble p {
+  margin: 0;
+  color: var(--zenti-ink);
+}
+
+.incomingBubble p + p {
+  margin-top: var(--space-2);
+}
+
+.welcome {
+  font-weight: var(--weight-semibold);
+}
+
+.messageText {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.formattedBody {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.formattedList,
+.formattedOrderedList {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: var(--space-1);
+  line-height: 1.5;
+}
+
+.formattedList {
+  list-style: disc;
+}
+
+.formattedOrderedList {
+  list-style: decimal;
+}
+
+/* Zeni Bouncing Typing Indicator */
+.pendingBubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 18px;
+  border-radius: 22px;
+  background: var(--zenti-bubble);
+  color: var(--zenti-ink);
+  width: fit-content;
+  filter: drop-shadow(0 1px 2px color-mix(in srgb, var(--zenti-border) 12%, transparent));
+}
+
+.typingDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.typingDots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--zenti-border);
+  animation: zenti-typing-bounce calc(var(--motion-slow) * 2) var(--motion-ease) infinite;
+}
+
+.typingDots span:nth-child(2) {
+  animation-delay: var(--motion-fast);
+}
+
+.typingDots span:nth-child(3) {
+  animation-delay: calc(var(--motion-fast) * 2);
+}
+
+@keyframes zenti-typing-bounce {
+  0%,
+  100% {
+    transform: none;
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.degradedBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--zenti-gold-line);
+  background: var(--zenti-card);
+  color: var(--zenti-muted);
+  font-size: var(--type-caption);
+  line-height: 1.45;
+  margin-bottom: 8px;
+}
+
+.degradedBanner > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.executedPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--palette-success-soft);
+  color: var(--palette-success);
+  font-size: var(--type-caption);
+  font-weight: var(--weight-semibold);
+  margin-bottom: 8px;
+}
+
+:global([data-admin-theme='dark']) .executedPill {
+  background: var(--palette-success-dark);
+  color: var(--palette-success-light);
+}
+
+/* ==========================================================================
+   Operational Booking Cards — Zeni Editorial Widget Aesthetic
+   ========================================================================== */
+.cardsList {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+  margin-top: var(--space-3);
+}
+
+.bookingCard {
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid var(--zenti-gold-line);
+  background: var(--zenti-widget-bg);
+  color: var(--zenti-ink);
+  overflow: hidden;
+  box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--palette-ink) 28%, transparent);
+}
+
+.widgetTopAccent {
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    var(--palette-gold),
+    var(--palette-booklet-cover),
+    var(--palette-gold)
+  );
+}
+
+.bookingCardInner {
+  padding: 12px 13px;
+  display: grid;
+  gap: 10px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cardRef {
+  font-size: var(--type-caption);
+  font-weight: 700;
+  color: var(--palette-gold-ink);
+  letter-spacing: 0.4px;
+}
+
+:global([data-admin-theme='dark']) .cardRef {
+  color: var(--admin-accent-ink);
+}
+
+.cardClient {
+  font-family: var(--font-zion-serif);
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: var(--zenti-ink);
+  line-height: 1.25;
+}
+
+.cardBadges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--zenti-card);
+  border: 1px solid var(--zenti-gold-line);
+  color: var(--zenti-ink);
+  font-size: var(--type-caption);
+  font-weight: 600;
+}
+
+.badgeAlert {
+  background: var(--palette-danger-soft);
+  color: var(--palette-danger);
+  border-color: color-mix(in srgb, var(--palette-danger) 42%, transparent);
+}
+
+:global([data-admin-theme='dark']) .badgeAlert {
+  background: var(--palette-danger-dark);
+  color: var(--palette-danger-light);
+}
+
+.cardMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--zenti-widget-subtle);
+  border: 1px solid var(--zenti-gold-line);
+  font-size: var(--type-caption);
+}
+
+.metaLabel {
+  color: var(--zenti-muted);
+  display: block;
+}
+
+.metaValue {
+  color: var(--zenti-ink);
+  font-weight: 600;
+}
+
+.cardHint {
+  margin: 0;
+  font-size: var(--type-caption);
+  color: var(--zenti-muted);
+  line-height: 1.45;
+}
+
+.actionGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.replyActions {
+  margin-top: var(--space-2);
+}
+
+.actionGrid > *:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.actionBtn,
+.actionLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 18px;
+  border: 1.5px solid var(--zenti-pill-border);
+  background: var(--zenti-widget-bg);
+  color: var(--zenti-ink);
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 2px 6px -4px color-mix(in srgb, var(--palette-ink) 24%, transparent);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.actionBtn:hover:not(:disabled),
+.actionLink:hover {
+  background: var(--zenti-pill);
+  border-color: var(--palette-gold-ink);
+  transform: translateY(-1px);
+}
+
+.actionPrimary {
+  background: var(--zenti-accent);
+  border-color: var(--zenti-accent);
+  color: var(--zenti-accent-ink);
+  font-weight: 700;
+}
+
+.actionPrimary:hover:not(:disabled) {
+  background: var(--zenti-accent-hover);
+  border-color: var(--palette-gold-ink);
+  color: var(--zenti-accent-ink);
+}
+
+/* ==========================================================================
+   Inline Audited Action Confirmation Form — Editorial Card Style
+   ========================================================================== */
+.inlineForm {
+  width: 100%;
+  border-radius: 18px;
+  border: 1.5px solid var(--zenti-gold-line);
+  background: var(--zenti-widget-bg);
+  overflow: hidden;
+  box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--palette-ink) 28%, transparent);
+}
+
+.inlineFormInner {
+  padding: 13px;
+  display: grid;
+  gap: 10px;
+}
+
+.inlineFormTitle {
+  margin: 0;
+  font-family: var(--font-zion-serif);
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: var(--zenti-ink);
+}
+
+.inlineFormField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--type-caption);
+  color: var(--zenti-muted);
+  font-weight: 600;
+}
+
+.inlineFormField input,
+.inlineFormField textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1.5px solid var(--zenti-gold-line);
+  background: var(--zenti-widget-subtle);
+  color: var(--zenti-ink);
+  font-size: var(--type-small);
+  font-weight: 400;
+}
+
+.inlineFormField textarea {
+  min-height: 68px;
+  resize: vertical;
+}
+
+.inlineFormActions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+/* ==========================================================================
+   Suggestion Pills — Exact Zeni 2-Column Pill Grid inside Feed
+   ========================================================================== */
+.suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.suggestions > button:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.suggestionChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: 34px;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1.5px solid var(--zenti-pill-border);
+  border-radius: 18px;
+  background: var(--zenti-pill);
+  color: var(--zenti-ink);
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-caption);
+  line-height: 1.25;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px -4px color-mix(in srgb, var(--palette-ink) 26%, transparent);
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease),
+    box-shadow var(--motion-fast) var(--motion-ease);
+}
+
+.suggestionChip:hover:not(:disabled) {
+  background: var(--zenti-accent);
+  border-color: var(--palette-gold-ink);
+  color: var(--zenti-accent-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -10px color-mix(in srgb, var(--palette-ink) 38%, transparent);
+}
+
+.suggestionChip:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+/* ==========================================================================
+   Composer Footer — Matches Zeni Emoji Button + Pill Input Bar + Send Circle
+   ========================================================================== */
+.composer {
+  position: relative;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
+  background: var(--zenti-page);
+}
+
+.composer form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.composerRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.smileyButton {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid var(--zenti-border);
+  background: var(--zenti-pill);
+  color: var(--zenti-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.smileyButton:hover:not(:disabled) {
+  background: var(--zenti-accent);
+  color: var(--zenti-accent-ink);
+  transform: translateY(-1px);
+}
+
+.inputBar {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 14px;
+  border: 1.5px solid var(--zenti-border);
+  border-radius: 9999px;
+  background: var(--zenti-bubble);
+  transition: border-color var(--motion-fast) var(--motion-ease);
+}
+
+.inputBar:focus-within {
+  border-color: var(--admin-focus);
+  box-shadow: 0 0 0 1px var(--admin-focus);
+}
+
+.composerInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 5rem;
+  padding-block: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--zenti-ink);
+  font-family: var(--font-zion-sans);
+  font-size: var(--type-small);
+  line-height: 1.35;
+  resize: none;
+  outline: none;
+  box-shadow: none;
+}
+
+.composerInput:focus,
+.composerInput:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.composerInput::placeholder {
+  color: var(--zenti-muted);
+  opacity: 0.9;
+}
+
+.sendBtn {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  border: 1.5px solid var(--zenti-border);
+  background: var(--zenti-accent);
+  color: var(--zenti-accent-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.sendBtn:hover:not(:disabled) {
+  background: var(--zenti-accent-hover);
+  transform: translateY(-1px);
+}
+
+.sendBtn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.errorBox {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  border: 1px solid var(--admin-danger);
+  background: var(--admin-danger-soft);
+  color: var(--admin-danger);
+  font-size: var(--type-caption);
+}
+
+/* Floating Emoji Picker — Exact Zeni Popover */
+.emojiPicker {
+  position: absolute;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(100% + var(--space-1));
+  z-index: 20;
+  display: grid;
+  gap: var(--space-3);
+  max-height: 14.5rem;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--zenti-gold-line) transparent;
+  border: 1.5px solid var(--zenti-border);
+  border-radius: 20px;
+  background: var(--zenti-card);
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--zenti-border) 22%, transparent);
+}
+
+.emojiGroup {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.emojiGroupTitle {
+  margin: 0;
+  font-size: var(--type-caption);
+  font-weight: var(--weight-semibold);
+  color: var(--zenti-muted);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.emojiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--layout-touch-target), 1fr));
+  gap: 2px;
+}
+
+.emojiButton {
+  display: grid;
+  place-items: center;
+  width: var(--layout-touch-target);
+  height: var(--layout-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    transform var(--motion-fast) var(--motion-ease);
+}
+
+.emojiButton:hover,
+.emojiButton:focus-visible {
+  background: var(--zenti-pill);
+  transform: scale(1.12);
+}
+
+.emojiButton:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
+   Responsive & Reduced Motion
+   ========================================================================== */
+@media (max-width: 36rem) {
+  .dialog {
+    inset: auto var(--space-3) var(--space-3) auto;
+    width: min(24.5rem, calc(100% - var(--space-6)));
+    border-radius: 24px;
+  }
+
+  .header,
+  .pulseStrip,
+  .log,
+  .composer {
+    padding-inline: min(var(--space-3), 4vw);
+  }
+
+  .pulseStrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .bubbleWrapper {
+    max-width: 88%;
+  }
+
+  .bubbleWrapperWide {
+    max-width: 96%;
+  }
+}
+
+@media (max-height: 32rem) {
+  .dialog[open] {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .header,
+  .pulseStrip,
+  .composer {
+    flex-shrink: 0;
+  }
+
+  .log {
+    flex-shrink: 0;
+    min-height: calc(var(--space-12) * 4);
+    overflow-y: visible;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .triggerBtn,
+  .iconBtn,
+  .pulseTile,
+  .actionBtn,
+  .actionLink,
+  .suggestionChip,
+  .smileyButton,
+  .emojiButton,
+  .sendBtn {
+    transition: none;
+    transform: none;
+  }
+
+  .triggerBtn:hover,
+  .iconBtn:hover,
+  .pulseTile:hover,
+  .actionBtn:hover,
+  .actionLink:hover,
+  .suggestionChip:hover,
+  .smileyButton:hover,
+  .emojiButton:hover,
+  .sendBtn:hover {
+    transform: none;
+  }
+
+  .log,
+  .emojiPicker {
+    scroll-behavior: auto;
+  }
+
+  .typingDots span {
+    animation: none;
+  }
+}

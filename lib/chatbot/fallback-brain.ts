@@ -5,7 +5,6 @@ import {
   formatOfficialPackagePriceTextPhp,
   formatPhpCode,
   getOfficialPackagesForBookingEvent,
-  OFFICIAL_PACKAGES,
   type OfficialPackageDefinition,
 } from '@/config/official-packages';
 import { publicFacilities } from '@/config/public-facilities';
@@ -18,7 +17,13 @@ import {
   isMonthlyCalendarStatusRequest,
   isOcularVisitRequest,
 } from './concierge-enhancements';
-import { extractFirstName, sanitizeConciergeText } from './format-reply';
+import {
+  classifyReplyVerbosity,
+  detectConversationTone,
+  extractFirstName,
+  sanitizeConciergeText,
+  truncateAtCompleteSentence,
+} from './format-reply';
 import {
   buildIntelligentPackageComparison,
   detectEventCategoryFromQuestion,
@@ -28,10 +33,10 @@ import { answerVisitor } from './retrieval';
 import type { ChatReply, ChatSource } from './types';
 
 export const DEGRADED_AUTOMATION_NOTICE =
-  'Notice: Our automated AI and email service is temporarily experiencing technical issues, so I am currently assisting you in backup mode. Please rest assured that I can still answer your questions, compare packages, check calendar availability, and record your full event inquiry right here.';
+  'Notice: Our automated AI and email service is temporarily experiencing technical issues, so I am currently assisting you in backup mode. Please rest assured that I can still answer your questions accurately, compare packages, check calendar availability, record your inquiry safely in our database (with automatic sync once service returns), and pre-fill your details for the booking page.';
 
 export const DEGRADED_AUTOMATION_SHORT_NOTICE =
-  'Backup mode active: Our automated AI and email service is temporarily having issues, but I am still right here to assist with all your questions, comparisons, and event inquiries.';
+  'Backup mode active: Our automated AI and email service is temporarily having issues, but I am still right here to assist accurately, save your inquiry safely in our database, and carry your details to the booking page.';
 
 function formatClientNamePrefix(state: ReceptionistConversation): string {
   const first = extractFirstName(state.client.name);
@@ -107,7 +112,7 @@ function buildQuoteOrBudgetReasoning(
       kind: 'answer',
       message,
       sources: [],
-      suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Site Visit', 'Payment Schedule'],
+      suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Ocular Visit', 'Payment Schedule'],
       actions: [
         {
           type: 'start_inquiry',
@@ -158,7 +163,12 @@ function buildQuoteOrBudgetReasoning(
         kind: 'answer',
         message: lines.join('\n'),
         sources: [],
-        suggestions: ['Start Inquiry', 'Event Calendar', 'Customize Package', 'Arrange Site Visit'],
+        suggestions: [
+          'Start Inquiry',
+          'Event Calendar',
+          'Customize Package',
+          'Arrange Ocular Visit',
+        ],
         actions: [
           {
             type: 'start_inquiry',
@@ -174,9 +184,9 @@ function buildQuoteOrBudgetReasoning(
     if (lowest) {
       return {
         kind: 'answer',
-        message: `${firstName ? `${firstName}, ` : ''}our most accessible ${eventType} option for ${headcount} guests is ${lowest.pkg.name} at ${formatPhpCode(lowest.quote.estimatedTotal)} (or Venue Only starting at PHP 99,000 Non-Peak if you prefer bringing your own caterer). Our coordinators are also happy to explore a tailored Custom Proposal during a site visit.`,
+        message: `${firstName ? `${firstName}, ` : ''}our most accessible ${eventType} option for ${headcount} guests is ${lowest.pkg.name} at ${formatPhpCode(lowest.quote.estimatedTotal)} (or Venue Only starting at PHP 99,000 Non-Peak if you prefer bringing your own caterer). Our coordinators are also happy to explore a tailored Custom Proposal during an ocular visit.`,
         sources: [],
-        suggestions: ['Start Inquiry', 'Venue Only', 'Arrange Site Visit', 'Contact Team'],
+        suggestions: ['Start Inquiry', 'Venue Only', 'Arrange Ocular Visit', 'Contact Team'],
         actions: [{ type: 'start_inquiry', label: 'Start Event Inquiry' }],
         context: conversationSummary(state),
       };
@@ -186,51 +196,166 @@ function buildQuoteOrBudgetReasoning(
   return null;
 }
 
+const FAQ_GENERIC_STOPWORDS = new Set([
+  'what',
+  'where',
+  'when',
+  'how',
+  'why',
+  'who',
+  'which',
+  'are',
+  'the',
+  'for',
+  'your',
+  'you',
+  'can',
+  'could',
+  'would',
+  'should',
+  'will',
+  'does',
+  'did',
+  'with',
+  'from',
+  'about',
+  'have',
+  'has',
+  'zion',
+  'events',
+  'event',
+  'place',
+  'please',
+  'tell',
+  'more',
+  'this',
+  'that',
+  'they',
+  'them',
+  'there',
+  'here',
+  'some',
+  'also',
+  'just',
+  'really',
+  'very',
+  'our',
+  'wedding',
+  'weddings',
+  'debut',
+  'debuts',
+  'birthday',
+  'birthdays',
+  'party',
+  'celebration',
+  'venue',
+  'package',
+  'packages',
+  'guest',
+  'guests',
+  'pax',
+  'people',
+  'bring',
+  'allowed',
+  'allow',
+  'offer',
+  'offers',
+  'provide',
+  'provides',
+  'include',
+  'included',
+  'inclusions',
+  'need',
+  'want',
+  'book',
+  'booking',
+  'date',
+  'dates',
+  'time',
+  'day',
+  'days',
+  'hour',
+  'hours',
+  'cost',
+  'price',
+  'prices',
+  'rate',
+  'rates',
+  'fee',
+  'fees',
+  'free',
+  'make',
+  'get',
+  'use',
+  'available',
+  'service',
+  'services',
+  'option',
+  'options',
+  'during',
+  'before',
+  'after',
+  'inside',
+  'outside',
+  'own',
+]);
+
+function normalizeFaqToken(word: string): string {
+  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (word.length > 4 && word.endsWith('es')) return word.slice(0, -2);
+  if (word.length > 3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  return word;
+}
+
+function tokenizeStrictWords(text: string): Set<string> {
+  const words = text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+  const result = new Set<string>();
+  for (const w of words) {
+    if (w.length < 3) continue;
+    result.add(w);
+    result.add(normalizeFaqToken(w));
+  }
+  return result;
+}
+
 function scoreLocalFaqMatches(
   question: string,
 ): Array<{ title: string; answer: string; score: number }> {
   const qLower = question.toLowerCase();
-  const stopWords = new Set([
-    'what',
-    'where',
-    'when',
-    'how',
-    'why',
-    'are',
-    'the',
-    'for',
-    'your',
-    'you',
-    'can',
-    'does',
-    'with',
-    'from',
-    'about',
-    'have',
-    'zion',
-    'events',
-    'place',
-    'please',
-    'tell',
-    'more',
-  ]);
-  const tokens = (qLower.match(/[a-z0-9]+/g) ?? []).filter(
-    (w) => w.length >= 3 && !stopWords.has(w),
-  );
-  if (!tokens.length) return [];
+  const specificTokens = [
+    ...new Set(
+      (qLower.match(/[a-z0-9]+/g) ?? [])
+        .filter((w) => w.length >= 3 && !FAQ_GENERIC_STOPWORDS.has(w))
+        .map((w) => normalizeFaqToken(w)),
+    ),
+  ];
+  // Never match an FAQ on generic filler words alone; prevents unrelated answers/hallucination.
+  if (!specificTokens.length) return [];
 
   const allFaqs = [...publicFaqs, ...faqPageEntries];
   const scored: Array<{ title: string; answer: string; score: number }> = [];
 
   for (const faq of allFaqs) {
-    const qHay = `${faq.question} ${(faq.tags ?? []).join(' ')}`.toLowerCase();
-    const aHay = faq.answer.toLowerCase();
+    const qWordSet = tokenizeStrictWords(`${faq.question} ${(faq.tags ?? []).join(' ')}`);
+    const aWordSet = tokenizeStrictWords(faq.answer);
     let score = 0;
-    for (const token of tokens) {
-      if (qHay.includes(token)) score += 3;
-      else if (aHay.includes(token)) score += 1;
+    let questionMatches = 0;
+    let totalMatched = 0;
+    for (const token of specificTokens) {
+      if (qWordSet.has(token)) {
+        score += 4;
+        questionMatches += 1;
+        totalMatched += 1;
+      } else if (aWordSet.has(token)) {
+        score += 1;
+        totalMatched += 1;
+      }
     }
-    if (score >= 3) {
+    const coverage = totalMatched / specificTokens.length;
+    const isReliableSingle = specificTokens.length === 1 && questionMatches === 1;
+    const isReliableMulti =
+      specificTokens.length >= 2 && questionMatches >= 1 && coverage >= 0.6 && score >= 5;
+    if (isReliableSingle || isReliableMulti) {
       scored.push({ title: faq.question, answer: faq.answer, score });
     }
   }
@@ -250,7 +375,11 @@ function buildMultiTopicSynthesizedAnswer(
       'Pets: Yes, pets are warmly welcome to join your celebration; we simply ask that they wear diapers during the event.',
     );
   }
-  if (/\b(parking|cars?|vehicles?)\b/i.test(q)) {
+  if (
+    /\b(parking|car\s*park|park\s+(?:cars?|vehicles?)|how\s+many\s+(?:cars|vehicles)|vehicles?\s+(?:can\s+park|fit|parking))\b/i.test(
+      q,
+    )
+  ) {
     parts.push(
       'Parking: Zion Events Place provides secured on-site parking for up to 45 vehicles with parking attendants on duty.',
     );
@@ -273,7 +402,11 @@ function buildMultiTopicSynthesizedAnswer(
       'Corkage & Outside Items: There is no corkage fee for lechon, chopper, or alcoholic beverages (outside general dishes are not permitted, and outside food/mobile carts incur an electricity fee depending on load or PHP 1,500 per cart on Venue Only).',
     );
   }
-  if (
+  if (/\bmonday\b/i.test(q) && /\b(open|close|closed|visit|ocular|available)\b/i.test(q)) {
+    parts.push(
+      'Monday Hours: No, Zion Events Place is closed on Mondays for venue maintenance. Visiting hours are Tuesday to Saturday (10:00 AM to 6:00 PM) and Sunday (2:00 PM to 6:00 PM), strictly by appointment.',
+    );
+  } else if (
     /\b(visiting\s+hours|ocular\s+hours|open\s+hours|when\s+are\s+you\s+open|schedule\s+a\s+visit)\b/i.test(
       q,
     )
@@ -282,10 +415,20 @@ function buildMultiTopicSynthesizedAnswer(
       'Visiting Hours: Tuesday to Saturday from 10:00 AM to 6:00 PM, and Sunday from 2:00 PM to 6:00 PM (closed Mondays for venue maintenance). All visits are strictly by appointment.',
     );
   }
-  if (/\b(where\s+are\s+you|location|address|directions?|located|saan)\b/i.test(q)) {
-    parts.push(`Location: ${BRAND.address.full} — just minutes from SLEX in San Pedro, Laguna.`);
+  if (
+    /\b(where\s+are\s+you|where\s+is\s+zion|location|address|directions?|map|google\s*maps?|waze|pin\s*point|pinpoint|route|landmarks?|how\s+(?:do\s+i|to)\s+(?:get|go|commute|drive|reach)|located|saan)\b/i.test(
+      q,
+    )
+  ) {
+    parts.push(
+      `Location & Directions: ${BRAND.address.full} — just minutes from SLEX in San Pedro, Laguna.\n${BRAND.directions.map((step) => `• ${step}`).join('\n')}\nYou may tap Open Zion Map below for our exact Google Maps pinpoint, or open Contact Map & Guide to view the map on our Contact Us page.`,
+    );
   }
-  if (/\b(contact|phone|number|email|reach\s+out)\b/i.test(q)) {
+  if (
+    /\b(contact\s+(?:info|details|us|team|zion|number)|(?:phone|mobile|telephone)\s+number|email\s+address|how\s+(?:do\s+i|to|can\s+i)\s+(?:contact|reach|call|message)|reach\s+out)\b/i.test(
+      q,
+    )
+  ) {
     parts.push(
       `Contact Team: You may reach our coordinators at 0956 361 2093 / 0929 532 9582 or ${BRAND.contact.email}.`,
     );
@@ -346,7 +489,11 @@ function buildMultiTopicSynthesizedAnswer(
 
   if (parts.length === 1) {
     const prefix = formatClientNamePrefix(state);
-    return `${prefix}${parts[0].replace(/^[A-Za-z &]+:\s*/, '')} Would you like to check available dates or explore our packages as well?`;
+    const directAnswer = parts[0].replace(/^[A-Za-z &]+:\s*/, '');
+    if (classifyReplyVerbosity(question) === 'concise') {
+      return `${prefix}${directAnswer}`;
+    }
+    return `${prefix}${directAnswer} Would you like to check available dates or explore our packages as well?`;
   }
 
   return null;
@@ -376,7 +523,7 @@ function buildNamedPackageOverview(
     kind: 'answer',
     message: lines.join('\n'),
     sources: [],
-    suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Site Visit', 'Payment Schedule'],
+    suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Ocular Visit', 'Payment Schedule'],
     actions: [
       {
         type: 'start_inquiry',
@@ -467,9 +614,103 @@ export function buildFallbackConciergeReply(input: {
   ) {
     return finalize({
       kind: 'greeting',
-      message: `You are most welcome${firstName ? `, ${firstName}` : ''}. It is always a pleasure to assist you. Please let me know anytime if you have more questions or would like to arrange a site visit.`,
+      message: `You are most welcome${firstName ? `, ${firstName}` : ''}. It is always a pleasure to assist you. Please let me know anytime if you have more questions or would like to arrange an ocular visit.`,
       sources: [],
-      suggestions: ['Start Inquiry', 'Arrange Site Visit', 'Event Calendar', 'Packages'],
+      suggestions: ['Start Inquiry', 'Arrange Ocular Visit', 'Event Calendar', 'Packages'],
+      actions: [],
+    });
+  }
+
+  // 1B. Emotional intelligence: sincere sympathy, calming empathy, playful wit, & joyful warmth
+  const tone = detectConversationTone(question);
+  const hasSubstantiveVenueQuery =
+    /\b(package\w*|rates?|prices?|pricing|how much|compare|calendar|availab\w*|park\w*|pet\w*|corkage|payment|hours?|address|location|direction\w*|ocular|facilities|selah|pavilion|pool)\b/i.test(
+      qLower,
+    );
+
+  if (tone === 'sympathetic') {
+    const isBereavement =
+      /\b(passed\s+away|died|death|funeral|memorial|condolence|grieving|mourning|lost\s+(?:my|our)\s+(?:mom|mother|dad|father|parent|grandma|grandpa|lola|lolo|sibling|brother|sister|partner|spouse|child|baby|friend|pet))\b/i.test(
+        qLower,
+      );
+    const mentionsReschedule =
+      /\b(reschedul\w*|cancel\w*|postpon\w*|rebook\w*|move\s+(?:the\s+)?date)\b/i.test(qLower);
+    const opening = isBereavement
+      ? `${firstName ? `${firstName}, I` : 'I'} am so truly sorry for your loss. Losing someone you love is deeply painful, and my heartfelt thoughts are with you and your family during this difficult time.`
+      : `${firstName ? `${firstName}, I` : 'I'} am truly sorry to hear what you and your loved ones are going through right now. Your family's health and peace of mind always come first, far ahead of any event timeline.`;
+    const reschedNote = mentionsReschedule
+      ? '\n\nJust for your peace of mind whenever you are ready: Zion allows a one-time free rebooking within 6 months with at least 45 days’ notice, and our admin team will gladly walk through your options with care.'
+      : '';
+    return finalize({
+      kind: 'answer',
+      message: `${opening}\n\nPlease take things gently and at your own pace—there is zero rush here. Whenever you feel ready, whether weeks or months from now, I will be right here to support you quietly and warmly.${reschedNote}`,
+      sources: [],
+      suggestions: ['Rescheduling Policy', 'Event Calendar', 'Arrange Ocular Visit'],
+      actions: [],
+    });
+  }
+
+  if (tone === 'empathetic' && !hasSubstantiveVenueQuery) {
+    const isBudgetWorry = /\b(budget|afford|cost|money|expensive|price)\b/i.test(qLower);
+    const msg = isBudgetWorry
+      ? `Take a deep breath${firstName ? `, ${firstName}` : ''}—it is completely normal to feel overwhelmed when balancing a meaningful celebration with a real budget. You do not have to figure everything out all at once.\n\nLet us take this just one simple step at a time. Share a rough guest count or target budget whenever you feel ready, and I will calmly help you find the best-value option at Zion with zero pressure.`
+      : `Take a deep breath${firstName ? `, ${firstName}` : ''}—planning a big milestone is a lot to carry, and it is completely understandable to feel overwhelmed right now. You do not have to juggle every detail alone.\n\nLet us take this just one simple step at a time. Share just one thing on your mind—your target month, rough guest count, or even a relaxed walk around the venue—and I will gently guide you from there.`;
+    return finalize({
+      kind: 'answer',
+      message: msg,
+      sources: [],
+      suggestions: ['Packages', 'Arrange Ocular Visit', 'Event Calendar', 'Start Inquiry'],
+      actions: [],
+    });
+  }
+
+  const isExplicitJokeOrTease =
+    /\b(knock\s+knock|tell\s+(?:me\s+)?a(?:\s+\w+){0,2}\s+joke|got\s+any\s+jokes?|wedding\s+joke|joke\s+(?:for\s+me|lang|only)?|accept\s+(?:hugs|kisses|smiles|exposure|love|kidney|soul)|pay\s+(?:with|in)\s+(?:hugs|kisses|smiles|exposure|love|monopoly|good\s+vibes)|(?:rent|book)\s+.*(?:for\s+)?(?:1|5|10|20|50)\s*pesos?|marry\s+myself|will\s+you\s+marry\s+me|are\s+you\s+single|do\s+you\s+(?:sleep|eat|have\s+a\s+boyfriend|have\s+a\s+crush)|crash\s+(?:the|my)\s+wedding|runaway\s+(?:bride|groom)|zombie\s+apocalypse|alien\s+invasion|why\s+did\s+the\s+(?:bride|groom|cake|wedding|chicken))\b/i.test(
+      qLower,
+    );
+
+  if (tone === 'playful' && (isExplicitJokeOrTease || !hasSubstantiveVenueQuery)) {
+    let playfulMsg: string;
+    if (
+      /\b(hugs|kisses|smiles|exposure|love|kidney|soul|monopoly|good\s+vibes|(?:1|5|10|20|50)\s*pesos?)\b/i.test(
+        qLower,
+      )
+    ) {
+      playfulMsg = `Haha, if hugs and good vibes counted as downpayment${firstName ? `, ${firstName}` : ''}, our team in San Pedro, Laguna would be the richest and happiest crew around! Hugs are always free on the house, though official reservations do still use PHP via Cash, GCash, Maya, or Bank Transfer (and a PHP 5,000 pencil-booking deposit if you want to hold a date while deciding).\n\nWhenever you are ready to talk real numbers or take a relaxed tour of Zion, I am right here!`;
+    } else if (/\bknock\s+knock\b/i.test(qLower)) {
+      playfulMsg = `Ooh, I love a good knock-knock joke${firstName ? `, ${firstName}` : ''}! Who's there?`;
+    } else if (
+      /\b(tell\s+(?:me\s+)?a(?:\s+\w+){0,2}\s+joke|got\s+any\s+jokes?|wedding\s+joke)\b/i.test(
+        qLower,
+      )
+    ) {
+      playfulMsg = `Challenge accepted${firstName ? `, ${firstName}` : ''}! Why did the wedding cake burst into tears? Because it was in tiers! Haha—I promise our event coordination at Zion is much smoother than my dad jokes.\n\nWhenever you are ready to explore packages, peek at open dates, or arrange a visit, just let me know!`;
+    } else if (
+      /\b(will\s+you\s+marry\s+me|marry\s+myself|are\s+you\s+single|boyfriend|crush|do\s+you\s+(?:sleep|eat))\b/i.test(
+        qLower,
+      )
+    ) {
+      playfulMsg = `Haha, flattered${firstName ? `, ${firstName}` : ''}! I am happily devoted to hosting unforgettable celebrations at Zion Events Place—plus I run on pure hospitality and zero sleep so I never miss a message.\n\nNow, whose big day are we actually celebrating? I would love to help you explore packages or check our calendar!`;
+    } else if (/\b(zombie|alien|runaway|crash)\b/i.test(qLower)) {
+      playfulMsg = `Haha, love that imagination${firstName ? `, ${firstName}` : ''}! Our 24-hour guarded gated estate with CCTV and backup generator keeps celebrations remarkably peaceful—though I admit our standard contract does not cover zombie apocalypses just yet.\n\nIf you are planning a slightly calmer celebration (or want to scout the grounds on an ocular visit), I am happy to help!`;
+    } else {
+      playfulMsg = `Haha, you got me there${firstName ? `, ${firstName}` : ''}! I love keeping planning light and fun—celebrations should feel joyful, never stiff.\n\nWhenever you feel like exploring packages, checking open dates, or dropping by Zion for a tour, just say the word!`;
+    }
+    return finalize({
+      kind: 'answer',
+      message: playfulMsg,
+      sources: [],
+      suggestions: ['Packages', 'Event Calendar', 'Arrange Ocular Visit', 'Book an Event'],
+      actions: [],
+    });
+  }
+
+  if (tone === 'celebratory' && !hasSubstantiveVenueQuery) {
+    return finalize({
+      kind: 'answer',
+      message: `Warmest congratulations${firstName ? `, ${firstName}` : ''}! What a wonderful milestone—I am genuinely thrilled for you and your loved ones.\n\nWhenever you are ready to dream up the celebration, I can walk you through our packages, check open dates on our live calendar, or arrange a relaxed visit to tour Zion in person.`,
+      sources: [],
+      suggestions: ['Packages', 'Event Calendar', 'Arrange Ocular Visit', 'Book an Event'],
       actions: [],
     });
   }
@@ -501,7 +742,7 @@ export function buildFallbackConciergeReply(input: {
       kind: 'answer',
       message: comparison.message,
       sources: [],
-      suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Site Visit', 'Customize Package'],
+      suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Ocular Visit', 'Customize Package'],
       actions: comparison.actions,
     });
   }
@@ -543,9 +784,14 @@ export function buildFallbackConciergeReply(input: {
     return finalize(buildNamedPackageOverview(namedPkg, state));
   }
 
-  // 7. Facility inquiries (Selah Hall, Pavilion Garden, Pool)
+  // 7. Facility inquiries (Selah Hall, Garden Hall, Pool)
+  const asksUnverifiedSpecificFeature =
+    /\b(helipad|helicopter|elevator|wheelchair|ramp|halal|kosher|vegan|vegetarian|karaoke|videoke|drone|priest|pastor|bridal\s+car|valet|shuttle|hotel|airport|babysit\w*|daycare|wi-?fi|internet|livestream|live\s*stream|firework\w*\s+from\s+outside|outside\s+firework\w*)\b/i.test(
+      qLower,
+    );
   if (
-    /\b(selah\s*hall|pavilion\s*garden|main\s*garden|swimming\s*pool|pool\s*area|facilit\w*|spaces?|amenities)\b/i.test(
+    !asksUnverifiedSpecificFeature &&
+    /\b(selah\s*hall|garden\s*hall|pavilion\s*garden|main\s*garden|swimming\s*pool|pool\s*area|facilit\w*|spaces?|settings?|amenities)\b/i.test(
       qLower,
     ) &&
     !/\b(pet|parking|corkage|payment|cancel|reschedul)\b/i.test(qLower)
@@ -557,18 +803,29 @@ export function buildFallbackConciergeReply(input: {
       kind: 'answer',
       message: `${firstName ? `${firstName}, ` : ''}Zion Events Place offers three signature spaces plus Venue Only rental:\n\n${spaceSummaries.join('\n')}\n\nWould you like to schedule an ocular visit to view these spaces in person?`,
       sources: [],
-      suggestions: ['Arrange Site Visit', 'Packages', 'Event Calendar', 'Start Inquiry'],
+      suggestions: ['Arrange Ocular Visit', 'Packages', 'Event Calendar', 'Start Inquiry'],
       actions: [{ type: 'start_inquiry', label: 'Start Event Inquiry' }],
     });
   }
 
   // 8. Category-level package overview (e.g., "wedding packages", "debut packages")
-  if (
+  // Do not dump the full package catalog when the client is asking a narrow yes/no question
+  // about a specific unverified feature/inclusion (e.g. "Is a bridal car included?").
+  const asksBroadPackageCatalog =
     /\b(package\w*|rates?|prices?|pricing|offers?|inclusions?)\b/i.test(qLower) &&
     !/\b(payment\s+schedule|mode\w*\s+of\s+payment|due\s+date|cancel|reschedul|deposit)\b/i.test(
       qLower,
-    )
-  ) {
+    ) &&
+    !asksUnverifiedSpecificFeature &&
+    (!/^(?:is|are|do\s+you\s+(?:offer|provide|include|have)|does\s+(?:the|your)\s+package)\b/i.test(
+      qLower,
+    ) ||
+      (/\b(what\s+(?:are\s+)?(?:your\s+)?packages?|wedding|debut|birthday|christening|gender\s*reveal|christmas|venue\s*only|rates?|prices?|pricing|packages?)\b/i.test(
+        qLower,
+      ) &&
+        !/\b(included\s+in|include\s+(?:a|an|the))\b/i.test(qLower)));
+
+  if (asksBroadPackageCatalog) {
     const eventType = detectEventCategoryFromQuestion(question, state.booking.eventType);
     const list = getOfficialPackagesForBookingEvent(eventType, { includeVenueOnly: false });
     const summaryLines = list.map(
@@ -578,7 +835,7 @@ export function buildFallbackConciergeReply(input: {
       kind: 'answer',
       message: `${firstName ? `${firstName}, here` : 'Here'} are our official ${eventType} packages at Zion Events Place:\n\n${summaryLines.join('\n')}\n\nYou may ask me to compare any two tiers, compute an estimate for your guest count, or start a guided inquiry right here.`,
       sources: [],
-      suggestions: ['Start Inquiry', 'Event Calendar', 'Customize Package', 'Arrange Site Visit'],
+      suggestions: ['Start Inquiry', 'Event Calendar', 'Customize Package', 'Arrange Ocular Visit'],
       actions: [
         {
           type: 'start_inquiry',
@@ -596,7 +853,7 @@ export function buildFallbackConciergeReply(input: {
       kind: 'answer',
       message: multiTopic,
       sources: [],
-      suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Site Visit'],
+      suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Ocular Visit'],
       actions: [],
     });
   }
@@ -607,7 +864,7 @@ export function buildFallbackConciergeReply(input: {
       kind: 'answer',
       message: `${firstName ? `${firstName}, ` : ''}Zion Events Place is San Pedro City, Laguna’s premier overlooking celebration venue, blending natural panoramic views with timeless architecture across 12+ years of hospitality, 500+ organized events, and a 98% client satisfaction rating. We host only one exclusive celebration per day so every couple and family receives our team’s undivided care.`,
       sources: [],
-      suggestions: ['Facilities', 'Packages', 'Client Testimonials', 'Arrange Site Visit'],
+      suggestions: ['Facilities', 'Packages', 'Client Testimonials', 'Arrange Ocular Visit'],
       actions: [],
     });
   }
@@ -622,54 +879,74 @@ export function buildFallbackConciergeReply(input: {
       kind: 'objection',
       message: `${firstName ? `${firstName}, ` : ''}taking your time to plan is completely understandable. Zion Events Place offers transparent all-in packages with no hidden charges, waived corkage for lechon and chopper, an 8-person coordination team for weddings, and our indoor Selah Hall right beside the garden as a seamless rain backup. Many of our 400+ happy clients start with a relaxed, no-obligation on-site ocular visit or a quick inquiry to lock in clarity on their preferred date.`,
       sources: [],
-      suggestions: ['Arrange Site Visit', 'Packages', 'Client Testimonials', 'Start Inquiry'],
+      suggestions: ['Arrange Ocular Visit', 'Packages', 'Client Testimonials', 'Start Inquiry'],
       actions: [{ type: 'start_inquiry', label: 'Start Event Inquiry' }],
     });
   }
 
   // 12. Published source retrieval (live DB FAQs, packages, policies, terms)
-  const retrieved = answerVisitor(question, sources, state.lastKnowledgeQuestion);
-  if (retrieved.kind === 'answer' && retrieved.sources.length > 0) {
+  // Only carry previous question context on explicit short follow-ups so prior topics
+  // never bleed into unrelated new questions.
+  const isShortFollowUp =
+    question.split(/\s+/).length <= 5 &&
+    /\b(it|that|those|these|them|more|inclusions|price|cost|hours?)\b/i.test(qLower);
+  const retrieved = answerVisitor(
+    question,
+    sources,
+    isShortFollowUp ? state.lastKnowledgeQuestion : '',
+  );
+  if (
+    !asksUnverifiedSpecificFeature &&
+    retrieved.kind === 'answer' &&
+    retrieved.sources.length > 0
+  ) {
     const primary = retrieved.sources[0];
-    const cleanExcerpt = sanitizeConciergeText(primary.excerpt).slice(0, 850);
+    const cleanExcerpt = truncateAtCompleteSentence(sanitizeConciergeText(primary.excerpt), 1200);
     return finalize({
       kind: 'answer',
-      message: `${firstName ? `${firstName}, ` : ''}${cleanExcerpt}\n\nPlease let me know if there is anything else you would like to clarify or if you would like to start an inquiry.`,
+      message: `${firstName ? `${firstName}, ` : ''}${cleanExcerpt}\n\nPlease let me know if there is anything else you would like to clarify.`,
       sources: retrieved.sources,
-      suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Site Visit'],
+      suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Ocular Visit'],
       actions: [],
     });
   }
 
-  // 13. Fuzzy local FAQ match across all 36 official FAQs
-  const faqMatches = scoreLocalFaqMatches(question);
+  // 13. Strict local FAQ match across all official FAQs (requires specific non-generic overlap)
+  const faqMatches = asksUnverifiedSpecificFeature ? [] : scoreLocalFaqMatches(question);
   if (faqMatches.length > 0) {
-    const top = faqMatches.slice(0, 2);
+    const isConcise = classifyReplyVerbosity(question) === 'concise';
+    const top = faqMatches.slice(0, isConcise ? 1 : 2);
     const body =
       top.length === 1
         ? `${firstName ? `${firstName}, ` : ''}${top[0].answer}`
         : `${firstName ? `${firstName}, here` : 'Here'} is what I found for your questions:\n\n${top.map((item) => `• ${item.title}: ${item.answer}`).join('\n')}`;
     return finalize({
       kind: 'answer',
-      message: `${body}\n\nWould you like any additional details or help checking a date on our calendar?`,
+      message: isConcise
+        ? body
+        : `${body}\n\nPlease let me know if you need any further clarification on this.`,
       sources: [],
-      suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Site Visit'],
+      suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Ocular Visit'],
       actions: [],
     });
   }
 
-  // 14. Helpful consultative fallback when question is genuinely ambiguous or custom
-  const catalogNames = OFFICIAL_PACKAGES.slice(0, 3)
-    .map((p) => p.shortName)
-    .join(', ');
+  // 14. Grounded, honest fallback: NEVER invent facts, NEVER dump unrelated info,
+  //     and NEVER ask unrelated intake questions when a specific unverified detail was asked.
+  const looksLikeSpecificQuestion =
+    /\?$|^(?:do|does|did|is|are|can|could|will|would|what|how|where|when|who|which)\b/i.test(
+      question,
+    );
+  const groundedMessage = looksLikeSpecificQuestion
+    ? `${firstName ? `${firstName}, ` : ''}I want to be completely honest and accurate with you—I do not have that exact detail verified in Zion Events Place’s published information, so I would rather not guess or give you the wrong answer.\n\nOur coordinators can confirm this directly for you at 0956 361 2093 / 0929 532 9582 or ${BRAND.contact.email}, or through our Contact page. If you would like to rephrase or ask about another Zion package, space, or venue policy, I am right here to help.`
+    : `${firstName ? `${firstName}, ` : ''}I want to make sure I address your exact question accurately. Could you please clarify what specific detail about Zion Events Place you are asking about? Our coordinators are also happy to assist directly at 0956 361 2093 / ${BRAND.contact.email}.`;
+
   return finalize({
     kind: 'handoff',
-    message: `${firstName ? `${firstName}, ` : ''}I want to make sure I give you the most accurate answer. Could you share a little more detail about what you are planning — such as your event type, estimated guest count, or preferred date? I can help compare packages (${catalogNames}, and more), check our live calendar, answer venue and policy questions, or record your full event inquiry right here, and our coordinators are also ready to help at 0956 361 2093 / ${BRAND.contact.email}.`,
+    message: groundedMessage,
     sources: [],
-    suggestions: ['Start Inquiry', 'Packages', 'Event Calendar', 'Arrange Site Visit'],
-    actions: [
-      { type: 'start_inquiry', label: 'Start Event Inquiry' },
-      { type: 'show_calendar', label: 'Check Event Calendar' },
-    ],
+    suggestions: ['Packages', 'Facilities', 'Event Calendar', 'Contact Team'],
+    actions: [{ type: 'request_human', label: 'Ask the Zion Team' }],
+    links: [{ label: 'Contact the Zion Team', href: '/contact#message-us', emphasis: 'primary' }],
   });
 }

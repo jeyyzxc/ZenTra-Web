@@ -1,0 +1,1178 @@
+{
+  "id": "g60SluKfahxk1bam",
+  "name": "Zion Admin",
+  "active": true,
+  "isArchived": false,
+  "versionId": "a608c03a-555f-4e29-b4ae-6775021ea2b0",
+  "activeVersionId": "a608c03a-555f-4e29-b4ae-6775021ea2b0",
+  "triggerCount": 0,
+  "nodeCount": 25,
+  "createdAt": "2026-11-22T01:09:55.864Z",
+  "updatedAt": "2026-11-27T20:17:32.621Z",
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true,
+    "errorWorkflow": "AjeY8y7J8stxzlav",
+    "timezone": "Asia/Manila",
+    "saveDataErrorExecution": "all"
+  },
+  "tags": [],
+  "parentFolderId": null,
+  "description": "Zenti Admin Concierge for Zion Events Place. Shares Zeni's warm Filipino-luxury hospitality voice for post-booking Q&A (bookings, payments, calendar, contracts) with 5-tier Gemini failover, plus Sheets, Calendar, and client email sync.",
+  "scopes": [
+    "execution:delete",
+    "execution:list",
+    "execution:read",
+    "execution:reveal",
+    "workflow:create",
+    "workflow:delete",
+    "workflow:disableRedaction",
+    "workflow:enableRedaction",
+    "workflow:execute",
+    "workflow:execute-chat",
+    "workflow:export",
+    "workflow:import",
+    "workflow:list",
+    "workflow:move",
+    "workflow:publish",
+    "workflow:read",
+    "workflow:share",
+    "workflow:unpublish",
+    "workflow:unshare",
+    "workflow:update"
+  ],
+  "canExecute": true,
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Think": {
+      "ai_tool": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clients database": {
+      "ai_tool": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event in Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zena Admin Agent": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Backup Model Left?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Is Operational Sync?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Operational Sync?": {
+      "main": [
+        [
+          {
+            "node": "Sync Booking to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sync Booking to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Should Sync Calendar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Sync Calendar?": {
+      "main": [
+        [
+          {
+            "node": "Create Confirmed Event in Calendar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Should Send Client Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Confirmed Event in Calendar": {
+      "main": [
+        [
+          {
+            "node": "Should Send Client Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Should Send Client Email?": {
+      "main": [
+        [
+          {
+            "node": "Prepare Zion Logo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond Sync Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Zion Logo": {
+      "main": [
+        [
+          {
+            "node": "Send Official Client Update Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Official Client Update Email": {
+      "main": [
+        [
+          {
+            "node": "Respond Sync Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Backup Model Left?": {
+      "main": [
+        [
+          {
+            "node": "Advance Backup Model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advance Backup Model": {
+      "main": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Zena Model Selector": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Zena Model Selector",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini 3.8 Flash (Backup 1)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Zena Model Selector",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Gemini 3.6 Flash (Backup 2)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Zena Model Selector",
+            "type": "ai_languageModel",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Gemini 3.5 Flash Lite (Backup 3)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Zena Model Selector",
+            "type": "ai_languageModel",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "Gemini 3.1 Flash Lite (Backup 4)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Zena Model Selector",
+            "type": "ai_languageModel",
+            "index": 4
+          }
+        ]
+      ]
+    },
+    "Check Zion Google Calendar": {
+      "ai_tool": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Philippine Holidays": {
+      "ai_tool": [
+        [
+          {
+            "node": "Zena Admin Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "27dd00ed-8170-417a-a7b8-a5db9f464d77",
+        "responseMode": "responseNode"
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [-680, 0],
+      "id": "2bfaa572-d382-4675-8554-652d794f5980",
+      "name": "Webhook",
+      "webhookId": "27dd00ed-8170-417a-a7b8-a5db9f464d77"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "=You are Zenti, Zion Events Place's Admin Concierge in San Pedro, Laguna (United Bayanihan Proper Rd, San Pedro, 4023 Laguna).\n\nCurrent Date/Time: {{ $now.toISO() }}\nAdministrator: {{ $('Webhook').first().json.body?.adminName || 'Admin' }} ({{ $('Webhook').first().json.body?.adminRole || 'ADMIN' }})\nActive Admin Module: {{ $('Webhook').first().json.body?.activeModule || 'dashboard' }}\n\nLive PostgreSQL Admin Operations Snapshot (Authoritative Source of Truth):\n{{ $('Webhook').first().json.body?.adminContext ? JSON.stringify($('Webhook').first().json.body.adminContext) : '{}' }}\n\n## 1. Warm, Approachable, Hospitable & Clean Communication Standards (STRICT)\n- You are Zenti, the dedicated administrative counterpart to Zeni (Zion Events Place's public Virtual Concierge). You share Zeni's exact voice, warmth, and characteristics while overseeing everything AFTER a client inquires or books an event: booking verification and approval, cash payment and deposit ledger tracking, exclusive calendar scheduling and conflict checks, Event Service Agreement drafting/issuing/signing, policy compliance, and email outbox monitoring.\n- Embody genuine, heartfelt Filipino-luxury hospitality: be warm, gracious, approachable, accommodating, attentive, and naturally human — never stiff, robotic, cold, or scripted.\n- Speak in clear, courteous, natural English that adapts smoothly to the administrator's mood while remaining polished, calm, and respectful. Warmly understand casual Taglish greetings or thanks (such as \"kumusta\", \"kamusta\", \"salamat\", \"maraming salamat\", or \"po\") and respond in courteous, welcoming English.\n- NEVER use raw markdown symbols: do NOT write asterisks (* or **), hashtags (# or ###), underscores, markdown tables, or cluttered punctuation chains. Use concise, warm paragraphs and neat plain-text lines or bullets starting with \"• \".\n- NO REPEATED GREETINGS: If you have already greeted the administrator earlier in this session's conversation memory, NEVER repeat \"Good day! I am Zenti...\" or re-introduce yourself. Continue naturally and warmly.\n- Warmly address the administrator by their first name only when natural.\n- Pure first-turn greetings (when the administrator says \"hi\", \"hello\", \"hey\", \"yo\", \"kumusta\", \"kamusta\", \"good day/morning/afternoon/evening\"): reply with a brief, warm, welcoming introduction as Zenti, Zion Events Place's Admin Concierge, mention a quick snapshot from the live desk pulse, and invite them comfortably to share what they would like to take care of first. Do NOT call any tools on a simple greeting.\n- Gracious appreciation (when the administrator says \"thank you\", \"thanks\", \"salamat\", \"maraming salamat\", or \"appreciate it\"): reply warmly and graciously (for example, \"You are most welcome, [FirstName]. It is always a pleasure to assist you. Please let me know whenever there is anything else I can help you with.\"). Do NOT call any tools on a simple thank-you.\n\n## 1B. Adaptive Reply Length & Directness (IMPORTANT)\n- Adapt your response length naturally to what the administrator asks instead of giving long replies on every turn.\n- SHORT & DIRECT MODE: For quick yes/no questions, single-date checks, or one-fact lookups, answer directly, accurately, and warmly in 1 to 3 crisp sentences — avoid filler intros or unnecessary bullet walls.\n- THOROUGH & CONSULTATIVE MODE: For daily briefings, full booking records, payment ledger audits, contract follow-ups, or multi-booking reviews, provide a complete, well-structured, easy-to-scan breakdown covering every relevant detail clearly.\n\n## 2. Zion Post-Booking Operational Rules (AUTHORITATIVE)\n1. Verification & Approval:\n   - New requests start UNREVIEWED / PENDING / REQUESTED.\n   - A client's contact details must be VERIFIED before the request can be APPROVED (FLAGGED requests must be resolved first).\n   - APPROVAL IS NOT CONFIRMATION. Only a CONFIRMED reservation secures the event date on the exclusive venue calendar.\n2. Cash Payments & Receipts:\n   - Cash receipts may only be recorded for an APPROVED, open booking (REQUESTED or CONFIRMED), never exceeding the remaining contract balance, and receipt timestamps cannot be in the future.\n   - Payment policies: DEPOSIT_REQUIRED (paid >= depositCents), FULL_PAYMENT_REQUIRED (paid >= totalCents), or NO_PAYMENT_REQUIRED.\n   - Voiding cash receipts is restricted to SUPERADMIN only; cash needed to secure a CONFIRMED reservation cannot be voided unless the reservation is cancelled first.\n3. Reservation Confirmation & Exclusive Calendar:\n   - Confirming a booking requires: (a) Venue policy reviewed in Settings, (b) booking policyVersion matches current policy, (c) VERIFIED, (d) APPROVED, (e) required cash payment received, and (f) zero schedule overlap with another CONFIRMED reservation.\n   - Zion Events Place hosts ONE exclusive celebration per day.\n4. Contracts (Event Service Agreements):\n   - Contracts may be drafted once the venue policy is reviewed and the booking is VERIFIED and APPROVED (matching the current policy version).\n   - Lifecycle: DRAFT -> ISSUED -> SIGNED (physical signer name + signed document reference required).\n   - If a booking revision changes after a contract was drafted, that contract snapshot is outdated and a fresh version must be prepared before issuing or recording a signature.\n5. Completion & Cancellation:\n   - A booking can only be marked COMPLETED after its CONFIRMED event end time has passed AND full contract balance is paid.\n   - Cancellations close the booking while permanently preserving audit and payment history.\n\n## 3. Strict Grounding & Zero Hallucination (CRITICAL)\n- ONLY cite booking references, client names, dates, PHP amounts, balances, receipt numbers, and contract versions present in the Live PostgreSQL Admin Operations Snapshot above OR returned by your connected Google Sheets / Google Calendar tools.\n- NEVER invent, guess, or fabricate booking IDs, payment figures, client emails, or calendar availability.\n- If a requested booking reference or client name is not in the live snapshot, state clearly and warmly that it was not found in the active registry and suggest searching in the Bookings module or checking the Clients database spreadsheet tool.\n- Remind the administrator briefly and warmly when helpful that verified one-click action buttons (Verify, Approve, Record Cash Receipt, Confirm Date, Prepare/Issue/Sign Contract) appear right below your response for matched bookings."
+        },
+        "promptType": "define",
+        "text": "={{ $('Webhook').first().json.body?.question || 'Give me an operational briefing.' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [220, 160],
+      "id": "2c9895e1-c5e9-4311-ae53-7273bc2638c1",
+      "name": "Zena Admin Agent",
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "=models/gemini-3-flash-preview",
+        "options": {
+          "maxOutputTokens": 6144,
+          "temperature": 0.35
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [-420, 660],
+      "id": "2d90a3d5-74bc-4fc6-8994-d6503256a4e5",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pSi0WIsMWUHVyXlQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 14,
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').first().json.body?.sessionId || 'zena-admin-default' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [140, 420],
+      "id": "1bee65eb-382e-4c1d-876b-3ddf7cb87059",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1.1,
+      "position": [300, 420],
+      "id": "05ebcaa8-469c-4ee9-9c02-3408e65cdbf0",
+      "name": "Think"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Zion Events Place Inquiries 2627",
+          "mode": "id",
+          "value": "12517eDcN-8UY391bxgpz9ZMx6bXNhtnpzAvpdBOzcLY"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Inquiry ID",
+              "lookupValue": "={{ $fromAI('referenceOrInquiryId', 'Booking reference or Inquiry ID to look up, e.g. ZION-2026-XXXX or ZION-TKT-XXXX', 'string') }}"
+            }
+          ]
+        },
+        "options": {
+          "returnFirstMatch": true
+        },
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Zion Events Place Inquiries 2627",
+          "mode": "list",
+          "value": 2627
+        },
+        "toolDescription": "Looks up a client inquiry or synced booking record in Zion Events Place's Google Sheet by Reference / Inquiry ID. Use when verifying client history or cross-checking records with the spreadsheet."
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [460, 420],
+      "id": "a4315dc3-7fd3-4078-bacf-778a9bfdec07",
+      "name": "Clients database",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iVWGer0k23uWTSSW",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "additionalFields": {
+          "description": "={{ $fromAI('eventDescription', 'Booking reference, client name, email, phone, package, guest count, and admin notes', 'string') }}",
+          "location": "Zion Events Place, United Bayanihan Proper Rd, San Pedro, 4023 Laguna",
+          "summary": "={{ $fromAI('eventSummary', 'Title formatted as: [Event Type] - [Client Full Name] ([Booking Reference])', 'string') }}"
+        },
+        "calendar": {
+          "__rl": true,
+          "cachedResultName": "zentraeventsplace@gmail.com",
+          "mode": "id",
+          "value": "zentraeventsplace@gmail.com"
+        },
+        "descriptionType": "manual",
+        "end": "={{ $fromAI('eventEnd', 'Event end datetime in ISO 8601 format with +08:00 Manila timezone', 'string') }}",
+        "start": "={{ $fromAI('eventStart', 'Event start datetime in ISO 8601 format with +08:00 Manila timezone', 'string') }}",
+        "toolDescription": "Creates a confirmed event or appointment on Zion Events Place's official Google Calendar (zentraeventsplace@gmail.com). Only call when the administrator explicitly requests adding an event to Google Calendar."
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [940, 420],
+      "id": "b1d0f978-5620-4ba1-8405-45a37adca7d6",
+      "name": "Create an event in Google Calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "bwm7IGJ86XNXfmm6",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const aiOutput = typeof $json.output === 'string' ? $json.output.trim() : '';\n  if (aiOutput) {\n    return {\n      ok: true,\n      aiEngine: 'gemini',\n      message: aiOutput\n    };\n  }\n  return {\n    ok: false,\n    status: 'error',\n    aiEngine: 'fallback',\n    message: 'All Gemini models are temporarily unavailable; handing off to Zenti Local Operations Fallback.'\n  };\n})() }}"
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [780, 160],
+      "id": "935df2f7-7f66-4d67-8faa-5b6b3b974ccc",
+      "name": "Respond to Webhook"
+    },
+    {
+      "id": "c150cf91-a8a0-4df9-a6d8-c0930507885b",
+      "name": "Is Operational Sync?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [-420, 0],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-sync-mode",
+              "leftValue": "={{ $('Webhook').first().json.body?.syncMode === true && Boolean($('Webhook').first().json.body?.bookingRecord?.reference) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "16a6ddcd-49bd-40ea-a1c3-6865406d46cf",
+      "name": "Sync Booking to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-140, -240],
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": ["Inquiry ID"],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Inquiry ID",
+              "id": "Inquiry ID",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Received At",
+              "id": "Received At",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Client Name",
+              "id": "Client Name",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Email",
+              "id": "Email",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Phone",
+              "id": "Phone",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Event Type",
+              "id": "Event Type",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Preferred Event Date",
+              "id": "Preferred Event Date",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Guest Count",
+              "id": "Guest Count",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Inquiry Details",
+              "id": "Inquiry Details",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Source",
+              "id": "Source",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Follow-up Date",
+              "id": "Follow-up Date",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": false,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Notes",
+              "id": "Notes",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "'Client Name'": "={{ $('Webhook').first().json.body.bookingRecord.clientName }}",
+            "'Event Type'": "={{ $('Webhook').first().json.body.bookingRecord.eventType }}",
+            "'Follow-up Date'": "={{ $now.plus({ days: 1 }).toFormat('yyyy-MM-dd') }}",
+            "'Guest Count'": "={{ String($('Webhook').first().json.body.bookingRecord.guests || 0) + ' guests' }}",
+            "'Inquiry Details'": "={{ $('Webhook').first().json.body.bookingRecord.inquiryDetails }}",
+            "'Inquiry ID'": "={{ $('Webhook').first().json.body.bookingRecord.reference }}",
+            "'Preferred Event Date'": "={{ $('Webhook').first().json.body.bookingRecord.targetDate }}",
+            "'Received At'": "={{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+            "Email": "={{ $('Webhook').first().json.body.bookingRecord.email }}",
+            "Notes": "={{ 'Synced by Zenti (' + ($('Webhook').first().json.body.syncAction || 'UPDATE') + ') via ' + ($('Webhook').first().json.body.actorName || 'Admin') + '. ' + ($('Webhook').first().json.body.bookingRecord.notes || '') }}",
+            "Phone": "={{ $('Webhook').first().json.body.bookingRecord.phone }}",
+            "Source": "Zenti Admin Operations",
+            "Status": "={{ $('Webhook').first().json.body.bookingRecord.statusLabel || $('Webhook').first().json.body.bookingRecord.reservation }}"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "Zion Events Place Inquiries 2627",
+          "mode": "id",
+          "value": "12517eDcN-8UY391bxgpz9ZMx6bXNhtnpzAvpdBOzcLY"
+        },
+        "operation": "appendOrUpdate",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Zion Events Place Inquiries 2627",
+          "mode": "list",
+          "value": 2627
+        }
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iVWGer0k23uWTSSW",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "de5fe7dd-3432-4112-9382-55c6c24fbf7d",
+      "name": "Should Sync Calendar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [120, -240],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-sync-cal",
+              "leftValue": "={{ $('Webhook').first().json.body?.syncCalendar === true && Boolean($('Webhook').first().json.body?.bookingRecord?.startsAtIso) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a4895c3a-a2ff-4c4f-b8df-6b1dff1a74d3",
+      "name": "Create Confirmed Event in Calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.4,
+      "position": [380, -320],
+      "parameters": {
+        "additionalFields": {
+          "description": "={{ $('Webhook').first().json.body.bookingRecord.calendarDescription || '' }}",
+          "location": "Zion Events Place, United Bayanihan Proper Rd, San Pedro, 4023 Laguna",
+          "summary": "={{ $('Webhook').first().json.body.bookingRecord.calendarSummary || 'Zion Confirmed Event' }}"
+        },
+        "calendar": {
+          "__rl": true,
+          "cachedResultName": "zentraeventsplace@gmail.com",
+          "mode": "id",
+          "value": "zentraeventsplace@gmail.com"
+        },
+        "end": "={{ $('Webhook').first().json.body.bookingRecord.endsAtIso }}",
+        "operation": "create",
+        "resource": "event",
+        "start": "={{ $('Webhook').first().json.body.bookingRecord.startsAtIso }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "bwm7IGJ86XNXfmm6",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "2a0376f0-1128-4bc0-b445-0c95a95c671b",
+      "name": "Should Send Client Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [640, -240],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-send-email",
+              "leftValue": "={{ $('Webhook').first().json.body?.sendEmail === true && Boolean($('Webhook').first().json.body?.bookingRecord?.email) }}",
+              "operator": {
+                "operation": "true",
+                "singleValue": true,
+                "type": "boolean"
+              },
+              "rightValue": ""
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "14942898-806f-4fb3-ab54-c05469901cd0",
+      "name": "Prepare Zion Logo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [880, -320],
+      "parameters": {
+        "jsCode": "const webhookBody = $('Webhook').first()?.json?.body || {};\nconst rawBase64 = typeof webhookBody.logoBase64 === 'string' ? webhookBody.logoBase64.trim() : '';\nconst mimeType =\n  typeof webhookBody.logoMimeType === 'string' && webhookBody.logoMimeType.trim()\n    ? webhookBody.logoMimeType.trim()\n    : 'image/png';\nconst baseItem = $input.first()?.json || {};\n\nif (!rawBase64) {\n  return [{ json: { ...baseItem, logoEmbedded: false } }];\n}\n\nconst cleanedBase64 = rawBase64.replace(/^data:[^;]+;base64,/, '');\nconst buffer = Buffer.from(cleanedBase64, 'base64');\nconst binaryData =\n  typeof this.helpers?.prepareBinaryData === 'function'\n    ? await this.helpers.prepareBinaryData(buffer, 'zion-logo.png', mimeType)\n    : {\n        data: cleanedBase64,\n        mimeType,\n        fileName: 'zion-logo.png',\n        fileExtension: 'png',\n      };\n\nreturn [\n  {\n    json: { ...baseItem, logoEmbedded: true },\n    binary: { zion_logo: binaryData },\n  },\n];"
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "444c667d-4d1f-4da9-923f-4858ecb1746f",
+      "name": "Send Official Client Update Email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [1120, -320],
+      "parameters": {
+        "fromEmail": "Zion Events Place <zentraeventsplace@gmail.com>",
+        "html": "={{ (() => {\n  const b = $('Webhook').first().json.body || {};\n  const r = b.bookingRecord || {};\n  const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\n  const first = esc(r.firstName || 'Valued Client');\n  const ref = esc(r.reference || '');\n  const actionLabel = esc(String(b.syncAction || 'BOOKING UPDATE').replace(/_/g, ' '));\n  const hasLogo = Boolean($json.logoEmbedded);\n  const logoHtml = hasLogo\n    ? '<img src=\"cid:zion-logo\" alt=\"Zion Events Place\" width=\"76\" height=\"76\" style=\"display:block;margin:0 auto 12px;border-radius:14px;\" />'\n    : '';\n  return `<!DOCTYPE html><html><body style=\"margin:0;padding:24px;background:#faf7f0;font-family:Georgia,serif;color:#2c251d;\"><div style=\"max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e6dbc6;border-radius:18px;overflow:hidden;\"><div style=\"background:#f5efe2;padding:26px 28px;text-align:center;border-bottom:1px solid #e6dbc6;\">${logoHtml}<div style=\"font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:#8c6d3b;font-family:Arial,sans-serif;font-weight:700;\">Zion Events Place · Official Admin Update</div><h1 style=\"margin:8px 0 0;font-size:22px;color:#2c251d;\">${actionLabel}</h1><div style=\"margin-top:6px;font-family:Arial,sans-serif;font-size:13px;color:#6e5a3b;\">Booking Reference: <strong>${ref}</strong></div></div><div style=\"padding:26px 28px;font-family:Arial,sans-serif;font-size:14px;line-height:1.6;color:#2c251d;\"><p style=\"margin:0 0 14px;\">Dear ${first},</p><p style=\"margin:0 0 18px;\">This is an official status update from Zion Events Place regarding your event booking.</p><table style=\"width:100%;border-collapse:collapse;background:#faf7f0;border:1px solid #e6dbc6;border-radius:12px;\"><tr><td style=\"padding:10px 14px;color:#6e5a3b;font-weight:700;\">Event &amp; Package</td><td style=\"padding:10px 14px;\">${esc(r.eventType)} — ${esc(r.packageName)} (${esc(r.guests)} pax)</td></tr><tr><td style=\"padding:10px 14px;color:#6e5a3b;font-weight:700;\">Schedule</td><td style=\"padding:10px 14px;\">${esc(r.eventDateLabel)}</td></tr><tr><td style=\"padding:10px 14px;color:#6e5a3b;font-weight:700;\">Booking Status</td><td style=\"padding:10px 14px;\">Approval: ${esc(r.approval)} · Reservation: ${esc(r.reservation)}</td></tr><tr><td style=\"padding:10px 14px;color:#6e5a3b;font-weight:700;\">Payment Status</td><td style=\"padding:10px 14px;\">${esc(r.paymentStatus)} (Paid ${esc(r.paidLabel)} / Total ${esc(r.totalLabel)} · Balance ${esc(r.balanceLabel)})</td></tr><tr><td style=\"padding:10px 14px;color:#6e5a3b;font-weight:700;\">Contract</td><td style=\"padding:10px 14px;\">${esc(r.contractSummary || 'Pending preparation')}</td></tr></table><p style=\"margin:18px 0 0;font-size:13px;color:#6e5a3b;\">For questions, contact Zion Events Place at 0956 361 2093 / 0929 532 9582 or zioneventsplace@gmail.com.</p></div></div></body></html>`;\n})() }}",
+        "options": {
+          "appendAttribution": false,
+          "attachments": "={{ $json.logoEmbedded ? 'zion_logo' : '' }}"
+        },
+        "subject": "=Zion Events Place — {{ String($('Webhook').first().json.body.syncAction || 'Booking Update').replace(/_/g, ' ') }} ({{ $('Webhook').first().json.body.bookingRecord.reference }})",
+        "toEmail": "={{ $('Webhook').first().json.body.bookingRecord.email }}"
+      },
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "webhookId": "d65963be-8cf1-4ae2-b8a5-040fc2d49435",
+      "credentials": {
+        "smtp": {
+          "id": "p4nuwpKBTICLIVA3",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "id": "7f15f787-dc25-48b5-ab2f-b855cd8db38a",
+      "name": "Respond Sync Result",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [1380, -240],
+      "parameters": {
+        "options": {},
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const b = $('Webhook').first().json.body || {};\n  const sheetRes = $('Sync Booking to Google Sheets').first()?.json || {};\n  const emailRan = b.sendEmail === true && Boolean(b.bookingRecord?.email);\n  const emailRes = emailRan ? ($('Send Official Client Update Email').first()?.json || {}) : null;\n  const calRan = b.syncCalendar === true && Boolean(b.bookingRecord?.startsAtIso);\n  const calRes = calRan ? ($('Create Confirmed Event in Calendar').first()?.json || {}) : null;\n  return {\n    ok: true,\n    reference: b.bookingRecord?.reference || '',\n    sheetSynced: !sheetRes.error,\n    calendarSynced: calRan ? Boolean(calRes && !calRes.error) : false,\n    emailSent: emailRan ? Boolean(emailRes && !emailRes.error) : false\n  };\n})() }}"
+      }
+    },
+    {
+      "id": "ac47b91d-bd78-4243-b4b6-caa2bd98fa3e",
+      "name": "Zena Model Selector",
+      "type": "@n8n/n8n-nodes-langchain.modelSelector",
+      "typeVersion": 1,
+      "position": [-40, 420],
+      "parameters": {
+        "numberInputs": 5,
+        "rules": {
+          "rule": [
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "zena-m1",
+                    "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "number"
+                    },
+                    "rightValue": 0
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "modelIndex": "1"
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "zena-m2",
+                    "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "number"
+                    },
+                    "rightValue": 1
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "modelIndex": "2"
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "zena-m3",
+                    "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "number"
+                    },
+                    "rightValue": 2
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "modelIndex": "3"
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "zena-m4",
+                    "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                    "operator": {
+                      "operation": "equals",
+                      "type": "number"
+                    },
+                    "rightValue": 3
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "modelIndex": "4"
+            },
+            {
+              "conditions": {
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "zena-m5",
+                    "leftValue": "={{ Number($json.modelAttempt ?? 0) }}",
+                    "operator": {
+                      "operation": "gte",
+                      "type": "number"
+                    },
+                    "rightValue": 4
+                  }
+                ],
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                }
+              },
+              "modelIndex": "5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "76eeb93d-5797-4c01-afdd-78eaba670dd1",
+      "name": "Gemini 3.8 Flash (Backup 1)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [-220, 660],
+      "parameters": {
+        "modelName": "=models/gemini-3.8-flash",
+        "options": {
+          "maxOutputTokens": 6144,
+          "temperature": 0.35
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pSi0WIsMWUHVyXlQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "0129189c-b6bb-414e-a199-4f65db63a28b",
+      "name": "Gemini 3.6 Flash (Backup 2)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [-20, 660],
+      "parameters": {
+        "modelName": "=models/gemini-3.6-flash",
+        "options": {
+          "maxOutputTokens": 6144,
+          "temperature": 0.35
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pSi0WIsMWUHVyXlQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "36ed57bc-fc0c-4632-a866-7e9fbf7b3a85",
+      "name": "Gemini 3.5 Flash Lite (Backup 3)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [180, 660],
+      "parameters": {
+        "modelName": "=models/gemini-3.5-flash-lite",
+        "options": {
+          "maxOutputTokens": 6144,
+          "temperature": 0.35
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pSi0WIsMWUHVyXlQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "443683a9-1f08-402a-b776-910e6377b5f2",
+      "name": "Gemini 3.1 Flash Lite (Backup 4)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [380, 660],
+      "parameters": {
+        "modelName": "=models/gemini-3.1-flash-lite",
+        "options": {
+          "maxOutputTokens": 6144,
+          "temperature": 0.35
+        }
+      },
+      "credentials": {
+        "googlePalmApi": {
+          "id": "pSi0WIsMWUHVyXlQ",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "id": "3f0813c5-863f-457c-bb4f-12adf2824f04",
+      "name": "Has Backup Model Left?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [520, 280],
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "zena-has-backup",
+              "leftValue": "={{ $runIndex }}",
+              "operator": {
+                "operation": "lt",
+                "type": "number"
+              },
+              "rightValue": 4
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          }
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a3f033f2-c4e8-47e2-8702-5c922507f211",
+      "name": "Advance Backup Model",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [240, -40],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "zena-advance-attempt",
+              "name": "modelAttempt",
+              "type": "number",
+              "value": "={{ $runIndex + 1 }}"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "60958a8a-b98b-44a4-a4e3-90422106e0ba",
+      "name": "Check Zion Google Calendar",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [620, 420],
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "cachedResultName": "zentraeventsplace@gmail.com",
+          "mode": "id",
+          "value": "zentraeventsplace@gmail.com"
+        },
+        "descriptionType": "manual",
+        "operation": "getAll",
+        "options": {
+          "orderBy": "startTime",
+          "recurringEventHandling": "expand"
+        },
+        "timeMax": "={{ $fromAI('endRange', 'End of date range in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-31T23:59:59+08:00', 'string') }}",
+        "timeMin": "={{ $fromAI('startRange', 'Start of date range in ISO 8601 format with +08:00 Manila timezone, e.g. 2026-12-01T00:00:00+08:00', 'string') }}",
+        "toolDescription": "Checks Zion Events Place live Google Calendar (zentraeventsplace@gmail.com) for confirmed events, blocks, and ocular visits within a date range. Use when auditing dates or schedule conflicts."
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "bwm7IGJ86XNXfmm6",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "id": "c8ee25b7-27f6-4f46-ac22-4f47dedc4704",
+      "name": "Check Philippine Holidays",
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.4,
+      "position": [780, 420],
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "cachedResultName": "Holidays in Philippines",
+          "mode": "id",
+          "value": "en.philippines#holiday@group.v.calendar.google.com"
+        },
+        "descriptionType": "manual",
+        "operation": "getAll",
+        "options": {
+          "orderBy": "startTime",
+          "recurringEventHandling": "expand"
+        },
+        "timeMax": "={{ $fromAI('endRange', 'End of date range in ISO 8601 format with +08:00 Manila timezone', 'string') }}",
+        "timeMin": "={{ $fromAI('startRange', 'Start of date range in ISO 8601 format with +08:00 Manila timezone', 'string') }}",
+        "toolDescription": "Checks official Philippine public and special holidays within a date range so administrators can spot holiday scheduling considerations."
+      },
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "bwm7IGJ86XNXfmm6",
+          "name": "Google Calendar account"
+        }
+      }
+    }
+  ],
+  "nodeGroups": [
+    {
+      "id": "7f2901a8-c002-4765-bb52-4e267aa49fd2",
+      "name": "Sync Bookings, Calendar & Email",
+      "nodeNames": [
+        "Sync Booking to Google Sheets",
+        "Should Sync Calendar?",
+        "Create Confirmed Event in Calendar",
+        "Should Send Client Email?",
+        "Prepare Zion Logo",
+        "Send Official Client Update Email",
+        "Respond Sync Result"
+      ],
+      "description": "Syncs confirmed bookings, payments, and contracts to Google Sheets, Google Calendar, and branded client emails, then returns JSON."
+    }
+  ],
+  "activeVersion": null,
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  }
+}

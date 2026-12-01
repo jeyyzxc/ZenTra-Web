@@ -43,6 +43,7 @@ export type ReceptionistCalendarAvailability = {
 const calendarVenueByPublicId = {
   'zion-events-place': 'Zion Events Place',
   'selah-hall': 'Zion Events Place',
+  'garden-hall': 'Zion Events Place',
   'pavilion-garden': 'Zion Events Place',
   pool: 'Zion Events Place',
 } as const;

@@ -12,10 +12,22 @@ import {
 import { createAuditLog, getRequestContext } from '@/lib/audit';
 import { prisma } from '@/lib/prisma';
 import {
+  buildTestimonyEditSetCookieHeader,
+  computeTestimonyEditPolicy,
+  evaluateTestimonyEditGuardrails,
+  generateTestimonyEditCode,
+  hashTestimonyEditCode,
+  isHttpsRequest,
+  parseVerifiedOwnedTestimonyIds,
+  TESTIMONY_MAX_FAILED_CODE_ATTEMPTS,
+  verifyTestimonyEditCode,
+} from '@/lib/testimony-edit-security';
+import {
   deleteTestimonyPhoto,
   TestimonyPhotoError,
   uploadTestimonyPhoto,
 } from '@/lib/testimony-photo-storage';
+import type { TestimonyEditPolicy } from '@/lib/testimony-types';
 const REQUIRED_RATINGS = [
   'overallRating',
   'approachRating',
@@ -215,7 +227,12 @@ function parseDate(value: unknown, label: string) {
 function booleanValue(value: unknown) {
   return value === true || value === 'true' || value === 'on' || value === '1';
 }
-function testimonyToDto(testimony: TestimonyRecord, includePrivate = false) {
+function testimonyToDto(
+  testimony: TestimonyRecord,
+  includePrivate = false,
+  editMeta?: { canEdit: boolean; editPolicy: TestimonyEditPolicy },
+) {
+  const isEdited = testimony.updatedAt.getTime() - testimony.submittedAt.getTime() > 10_000;
   return {
     id: testimony.id,
     clientName: testimony.nickname || testimony.clientName,
@@ -245,6 +262,8 @@ function testimonyToDto(testimony: TestimonyRecord, includePrivate = false) {
     deletedAt: includePrivate ? (testimony.deletedAt?.toISOString() ?? null) : undefined,
     createdAt: testimony.createdAt.toISOString(),
     updatedAt: testimony.updatedAt.toISOString(),
+    isEdited,
+    ...(editMeta ? { canEdit: editMeta.canEdit, editPolicy: editMeta.editPolicy } : {}),
   };
 }
 async function requestPayload(request: Request) {
@@ -288,7 +307,41 @@ async function publicFilterOptions() {
     packages: packages.flatMap((item) => (item.packageName ? [item.packageName] : [])),
   };
 }
-export async function getPublicTestimonies(url: URL) {
+async function loadEditHistoryForTestimonyIds(
+  testimonyIds: readonly string[],
+): Promise<Map<string, { editsUsed: number; lastEditAt: Date | null }>> {
+  const map = new Map<string, { editsUsed: number; lastEditAt: Date | null }>();
+  if (testimonyIds.length === 0) return map;
+
+  const targetSet = new Set(testimonyIds);
+  const logs = await prisma.auditLog.findMany({
+    where: {
+      module: 'Testimonies',
+      action: AuditAction.UPDATE,
+      userRole: 'PUBLIC',
+      source: 'client_testimony_edit',
+    },
+    orderBy: { timestamp: 'desc' },
+    take: 250,
+    select: { timestamp: true, newValues: true },
+  });
+
+  for (const log of logs) {
+    const val = log.newValues as Record<string, unknown> | null;
+    const id = typeof val?.testimonyId === 'string' ? val.testimonyId : '';
+    if (!id || !targetSet.has(id)) continue;
+    const prev = map.get(id) ?? { editsUsed: 0, lastEditAt: null };
+    prev.editsUsed += 1;
+    if (!prev.lastEditAt || log.timestamp > prev.lastEditAt) {
+      prev.lastEditAt = log.timestamp;
+    }
+    map.set(id, prev);
+  }
+
+  return map;
+}
+
+export async function getPublicTestimonies(url: URL, request?: Request) {
   const eventType = text(url.searchParams.get('eventType'), 160);
   const packageName = text(url.searchParams.get('package'), 255);
   const rating = Number(url.searchParams.get('rating'));
@@ -314,8 +367,31 @@ export async function getPublicTestimonies(url: URL) {
     }),
     publicFilterOptions(),
   ]);
+
+  const ownedIds = parseVerifiedOwnedTestimonyIds(request?.headers.get('cookie') ?? null);
+  const ownedVisibleIds = testimonies
+    .filter((item) => ownedIds.has(item.id))
+    .map((item) => item.id);
+  const editHistory = await loadEditHistoryForTestimonyIds(ownedVisibleIds);
+  const now = new Date();
+
   return {
-    testimonies: testimonies.map((item) => testimonyToDto(item)),
+    testimonies: testimonies.map((item) => {
+      if (!ownedIds.has(item.id)) {
+        return testimonyToDto(item);
+      }
+      const stats = editHistory.get(item.id) ?? { editsUsed: 0, lastEditAt: null };
+      const editPolicy = computeTestimonyEditPolicy({
+        submittedAt: item.submittedAt,
+        editsUsed: stats.editsUsed,
+        lastEditAt: stats.lastEditAt,
+        now,
+      });
+      return testimonyToDto(item, false, {
+        canEdit: editPolicy.lockedReason === null,
+        editPolicy,
+      });
+    }),
     filterOptions,
   };
 }
@@ -333,6 +409,9 @@ export async function getFeaturedTestimonies(limit = 6) {
 }
 export async function submitTestimony(request: Request) {
   const { payload, photo } = await requestPayload(request);
+  if (text(payload.website, 120)) {
+    throw new TestimonyError('Unable to process testimony submission.', 400);
+  }
   const clientName = text(payload.clientName ?? payload.name ?? payload.nickname, 160);
   const nickname = optionalText(payload.nickname, 120);
   const email = optionalText(payload.email, 255)?.toLowerCase() ?? null;
@@ -441,6 +520,9 @@ export async function submitTestimony(request: Request) {
       });
       return created;
     });
+    const editCode = safety.flagged ? null : generateTestimonyEditCode();
+    const editCodeHash = editCode ? hashTestimonyEditCode(testimony.id, editCode) : null;
+
     await createAuditLog({
       userId: null,
       userName: nickname || clientName,
@@ -461,6 +543,7 @@ export async function submitTestimony(request: Request) {
         flagged: safety.flagged,
         flagReasons: safety.reasons,
         hasPhoto: Boolean(storedPhoto),
+        ...(editCodeHash ? { editCodeHash } : {}),
       },
     });
     if (safety.flagged) {
@@ -471,17 +554,458 @@ export async function submitTestimony(request: Request) {
         flagged: true,
         flagReasons: safety.reasons,
         testimony: null,
+        editCode: null as string | null,
+        editCookieHeader: null as string | null,
         message: 'Your testimony was automatically tagged for safety review and placed on hold.',
       };
     }
+    const initialEditPolicy = computeTestimonyEditPolicy({
+      submittedAt: testimony.submittedAt,
+      editsUsed: 0,
+      lastEditAt: null,
+      now,
+    });
+    const editCookieHeader = buildTestimonyEditSetCookieHeader(
+      request.headers.get('cookie'),
+      testimony.id,
+      now.getTime(),
+      isHttpsRequest(request),
+    );
     return {
       id: testimony.id,
       status: testimony.status.toLowerCase(),
       isPublic: true,
       flagged: false,
       flagReasons: [] as string[],
-      testimony: testimonyToDto(testimony),
+      testimony: testimonyToDto(testimony, false, {
+        canEdit: true,
+        editPolicy: initialEditPolicy,
+      }),
+      editCode,
+      editCookieHeader,
       message: 'Thank you for sharing your experience! Your testimony is now live.',
+    };
+  } catch (error) {
+    if (storedPhoto) await deleteTestimonyPhoto(storedPhoto.path);
+    throw error;
+  }
+}
+
+async function findStoredEditCodeHash(testimonyId: string): Promise<string | null> {
+  const logs = await prisma.auditLog.findMany({
+    where: {
+      module: 'Testimonies',
+      action: AuditAction.SUBMISSION,
+      userRole: 'PUBLIC',
+    },
+    orderBy: { timestamp: 'desc' },
+    take: 250,
+    select: { newValues: true },
+  });
+  for (const log of logs) {
+    const val = log.newValues as Record<string, unknown> | null;
+    if (val?.testimonyId === testimonyId && typeof val.editCodeHash === 'string') {
+      return val.editCodeHash;
+    }
+  }
+  return null;
+}
+
+async function countRecentFailedEditCodeAttempts(ipAddress: string | null, now: Date) {
+  if (!ipAddress) return 0;
+  return prisma.auditLog.count({
+    where: {
+      module: 'Testimonies',
+      action: AuditAction.UPDATE,
+      userRole: 'PUBLIC',
+      source: 'client_testimony_edit_code_fail',
+      ipAddress,
+      timestamp: { gte: new Date(now.getTime() - 15 * 60 * 1000) },
+    },
+  });
+}
+
+export async function verifyClientTestimonyEditCode(request: Request, testimonyId: string) {
+  const cleanId = text(testimonyId, 80);
+  if (!cleanId) {
+    throw new TestimonyError('Testimony identifier is required.', 400);
+  }
+
+  const { payload } = await requestPayload(request);
+  if (text(payload.website, 120)) {
+    throw new TestimonyError('Unable to verify edit request.', 400);
+  }
+
+  const providedCode = text(payload.editCode, 40);
+  if (!providedCode) {
+    throw new TestimonyError('Please enter your private edit code.', 400);
+  }
+
+  const reqContext = getRequestContext(request);
+  const now = new Date();
+  const failedAttempts = await countRecentFailedEditCodeAttempts(reqContext.ipAddress ?? null, now);
+  if (failedAttempts >= TESTIMONY_MAX_FAILED_CODE_ATTEMPTS) {
+    throw new TestimonyError(
+      'Too many failed verification attempts. Please wait 15 minutes before trying again.',
+      429,
+    );
+  }
+
+  const existing = await prisma.testimony.findUnique({ where: { id: cleanId } });
+  if (!existing || existing.deletedAt || !existing.isPublic || existing.status !== 'APPROVED') {
+    throw new TestimonyError('Testimony not found.', 404);
+  }
+
+  const storedHash = await findStoredEditCodeHash(existing.id);
+  const matched = verifyTestimonyEditCode(existing.id, providedCode, storedHash);
+  if (!matched) {
+    await createAuditLog({
+      userId: null,
+      userName: 'Public Visitor',
+      userRole: 'PUBLIC',
+      action: AuditAction.UPDATE,
+      module: 'Testimonies',
+      description: `Failed edit-code verification attempt for testimony ${existing.id}.`,
+      status: AuditStatus.WARNING,
+      ...reqContext,
+      source: 'client_testimony_edit_code_fail',
+      newValues: { testimonyId: existing.id },
+    });
+    throw new TestimonyError(
+      'Invalid edit code. Only the original author can unlock and edit this entry.',
+      403,
+    );
+  }
+
+  const entryHistoryMap = await loadEditHistoryForTestimonyIds([existing.id]);
+  const entryStats = entryHistoryMap.get(existing.id) ?? { editsUsed: 0, lastEditAt: null };
+  const editPolicy = computeTestimonyEditPolicy({
+    submittedAt: existing.submittedAt,
+    editsUsed: entryStats.editsUsed,
+    lastEditAt: entryStats.lastEditAt,
+    now,
+  });
+
+  if (editPolicy.lockedReason) {
+    throw new TestimonyError(editPolicy.lockedReason, 403);
+  }
+
+  const editCookieHeader = buildTestimonyEditSetCookieHeader(
+    request.headers.get('cookie'),
+    existing.id,
+    now.getTime(),
+    isHttpsRequest(request),
+  );
+
+  return {
+    testimony: testimonyToDto(existing, false, {
+      canEdit: true,
+      editPolicy,
+    }),
+    editCookieHeader,
+  };
+}
+
+export async function updateClientTestimony(request: Request, testimonyId: string) {
+  const cleanId = text(testimonyId, 80);
+  if (!cleanId) {
+    throw new TestimonyError('Testimony identifier is required.', 400);
+  }
+
+  const { payload, photo } = await requestPayload(request);
+  const honeypotValue = text(payload.website, 120);
+  const providedCode = text(payload.editCode, 40);
+  const reqContext = getRequestContext(request);
+  const now = new Date();
+
+  const existing = await prisma.testimony.findUnique({
+    where: { id: cleanId },
+  });
+  if (!existing || existing.deletedAt) {
+    throw new TestimonyError('Testimony not found.', 404);
+  }
+
+  const ownedIds = parseVerifiedOwnedTestimonyIds(request.headers.get('cookie'), now.getTime());
+  let isOwner = ownedIds.has(existing.id);
+  let unlockedViaCode = false;
+
+  if (!isOwner && providedCode) {
+    const failedAttempts = await countRecentFailedEditCodeAttempts(
+      reqContext.ipAddress ?? null,
+      now,
+    );
+    if (failedAttempts >= TESTIMONY_MAX_FAILED_CODE_ATTEMPTS) {
+      throw new TestimonyError(
+        'Too many failed verification attempts. Please wait 15 minutes before trying again.',
+        429,
+      );
+    }
+    const storedHash = await findStoredEditCodeHash(existing.id);
+    if (verifyTestimonyEditCode(existing.id, providedCode, storedHash)) {
+      isOwner = true;
+      unlockedViaCode = true;
+    } else {
+      await createAuditLog({
+        userId: null,
+        userName: 'Public Visitor',
+        userRole: 'PUBLIC',
+        action: AuditAction.UPDATE,
+        module: 'Testimonies',
+        description: `Failed edit-code verification during update for testimony ${existing.id}.`,
+        status: AuditStatus.WARNING,
+        ...reqContext,
+        source: 'client_testimony_edit_code_fail',
+        newValues: { testimonyId: existing.id },
+      });
+    }
+  }
+
+  const [entryHistoryMap, ipEditsLastHour] = await Promise.all([
+    loadEditHistoryForTestimonyIds([existing.id]),
+    reqContext.ipAddress
+      ? prisma.auditLog.count({
+          where: {
+            module: 'Testimonies',
+            action: AuditAction.UPDATE,
+            userRole: 'PUBLIC',
+            source: 'client_testimony_edit',
+            ipAddress: reqContext.ipAddress,
+            timestamp: { gte: new Date(now.getTime() - 60 * 60 * 1000) },
+          },
+        })
+      : Promise.resolve(0),
+  ]);
+
+  const entryStats = entryHistoryMap.get(existing.id) ?? { editsUsed: 0, lastEditAt: null };
+
+  // Preliminary ownership / window / cooldown / rate-limit check before processing upload
+  const preCheck = evaluateTestimonyEditGuardrails({
+    isOwner,
+    isPublicAndApproved: existing.status === TestimonyStatus.APPROVED && existing.isPublic,
+    submittedAt: existing.submittedAt,
+    editsUsed: entryStats.editsUsed,
+    lastEditAt: entryStats.lastEditAt,
+    ipEditsLastHour,
+    honeypotValue,
+    now,
+  });
+  if (!preCheck.ok) {
+    throw new TestimonyError(preCheck.message, preCheck.status);
+  }
+
+  const clientName = text(payload.clientName ?? payload.name ?? payload.nickname, 160);
+  const nickname = optionalText(payload.nickname, 120);
+  const eventType = text(payload.eventType, 160);
+  const eventDate = parseDate(payload.eventDate, 'Event date');
+  const packageName = optionalText(payload.packageName, 255);
+  const comment = text(payload.comment, 1001);
+  const removePhoto = booleanValue(payload.removePhoto);
+
+  if (!clientName) throw new TestimonyError('Name or nickname is required.');
+  if (!eventType) throw new TestimonyError('Event type is required.');
+  if (eventDate.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+    throw new TestimonyError('Event date cannot be in the future.');
+  }
+  if (comment.length > 0 && comment.length < 8) {
+    throw new TestimonyError(
+      'Written testimony must be at least 8 characters, or you may leave it blank.',
+    );
+  }
+  if (comment.length > 1000) {
+    throw new TestimonyError('Testimony must not exceed 1,000 characters.');
+  }
+
+  const ratings = Object.fromEntries([
+    ...REQUIRED_RATINGS.map((key) => [
+      key,
+      parseRating(payload[key], key.replace('Rating', ''), true),
+    ]),
+    ...OPTIONAL_RATINGS.map((key) => [
+      key,
+      parseRating(payload[key], key.replace('Rating', ''), false),
+    ]),
+  ]) as {
+    overallRating: number;
+    approachRating: number;
+    foodRating: number;
+    serviceRating: number;
+    venueRating: number | null;
+    communicationRating: number | null;
+  };
+
+  const hasPhotoChange =
+    Boolean(photo && photo.size > 0) || (removePhoto && Boolean(existing.photoUrl));
+  const hasActualChange =
+    hasPhotoChange ||
+    clientName !== existing.clientName ||
+    nickname !== existing.nickname ||
+    eventType !== existing.eventType ||
+    eventDate.toISOString().slice(0, 10) !== existing.eventDate.toISOString().slice(0, 10) ||
+    packageName !== existing.packageName ||
+    comment !== existing.comment ||
+    ratings.overallRating !== existing.overallRating ||
+    ratings.approachRating !== existing.approachRating ||
+    ratings.foodRating !== existing.foodRating ||
+    ratings.serviceRating !== existing.serviceRating ||
+    ratings.venueRating !== existing.venueRating ||
+    ratings.communicationRating !== existing.communicationRating;
+
+  const finalCheck = evaluateTestimonyEditGuardrails({
+    isOwner,
+    isPublicAndApproved: existing.status === TestimonyStatus.APPROVED && existing.isPublic,
+    submittedAt: existing.submittedAt,
+    editsUsed: entryStats.editsUsed,
+    lastEditAt: entryStats.lastEditAt,
+    ipEditsLastHour,
+    honeypotValue,
+    hasActualChange,
+    now,
+  });
+  if (!finalCheck.ok) {
+    throw new TestimonyError(finalCheck.message, finalCheck.status);
+  }
+
+  // Re-run full text + image safety inspection to prevent bait-and-switch spam edits
+  const safety = await evaluateTestimonySafety({
+    clientName,
+    nickname,
+    packageName,
+    comment,
+    photo,
+  });
+
+  let storedPhoto: Awaited<ReturnType<typeof uploadTestimonyPhoto>> | null = null;
+  const oldPhotoPathToDelete = (photo && photo.size > 0) || removePhoto ? existing.photoPath : null;
+
+  try {
+    if (photo && photo.size > 0) {
+      storedPhoto = await uploadTestimonyPhoto({ file: photo, testimonyId: existing.id });
+    }
+
+    const nextPhotoUrl = storedPhoto
+      ? storedPhoto.publicUrl
+      : removePhoto
+        ? null
+        : existing.photoUrl;
+    const nextPhotoPath = storedPhoto ? storedPhoto.path : removePhoto ? null : existing.photoPath;
+
+    const flagSummary = safety.flagged
+      ? `${RED_FLAG_PREFIX} ${safety.reasons.join(' | ')}`.slice(0, 250)
+      : null;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const saved = await tx.testimony.update({
+        where: { id: existing.id },
+        data: {
+          clientName,
+          nickname,
+          eventType,
+          eventDate,
+          packageName,
+          ...ratings,
+          comment,
+          photoUrl: nextPhotoUrl,
+          photoPath: nextPhotoPath,
+          ...(safety.flagged
+            ? {
+                status: TestimonyStatus.FLAGGED,
+                isPublic: false,
+                hiddenBy: flagSummary,
+                hiddenAt: now,
+              }
+            : {}),
+        },
+      });
+
+      if (safety.flagged) {
+        await tx.notification.create({
+          data: {
+            title: 'Edited testimony red-flagged and placed on hold',
+            message: `Edited testimony by ${nickname || clientName} (${eventType}) was flagged for safety review: ${safety.reasons.join(', ')}.`,
+            type: NotificationType.TESTIMONY,
+            priority: NotificationPriority.HIGH,
+            relatedModule: 'testimonies',
+            relatedRecordId: saved.id,
+            source: 'client_testimony_edit',
+          },
+        });
+      }
+
+      return saved;
+    });
+
+    if (oldPhotoPathToDelete && oldPhotoPathToDelete !== nextPhotoPath) {
+      await deleteTestimonyPhoto(oldPhotoPathToDelete).catch(() => undefined);
+    }
+
+    const editNumber = entryStats.editsUsed + 1;
+
+    await createAuditLog({
+      userId: null,
+      userName: nickname || clientName,
+      userRole: 'PUBLIC',
+      action: AuditAction.UPDATE,
+      module: 'Testimonies',
+      description: safety.flagged
+        ? `${nickname || clientName} edited testimony ${existing.id} (edit #${editNumber}), which was red-flagged and placed on hold (${safety.reasons.join(', ')}).`
+        : `${nickname || clientName} updated their testimony (${existing.id}, edit #${editNumber}).`,
+      status: safety.flagged ? AuditStatus.WARNING : AuditStatus.SUCCESS,
+      ...reqContext,
+      source: 'client_testimony_edit',
+      previousValues: {
+        clientName: existing.clientName,
+        eventType: existing.eventType,
+        packageName: existing.packageName,
+        overallRating: existing.overallRating,
+        comment: existing.comment,
+      },
+      newValues: {
+        testimonyId: existing.id,
+        editNumber,
+        clientName,
+        eventType,
+        packageName,
+        ratings,
+        flagged: safety.flagged,
+        flagReasons: safety.reasons,
+      },
+    });
+
+    if (safety.flagged) {
+      return {
+        id: updated.id,
+        status: updated.status.toLowerCase(),
+        isPublic: false,
+        flagged: true,
+        flagReasons: safety.reasons,
+        testimony: null,
+        editCookieHeader: null as string | null,
+        message:
+          'Your edited testimony was flagged by our safety filter and placed on hold for moderation review.',
+      };
+    }
+
+    const editCookieHeader = unlockedViaCode
+      ? buildTestimonyEditSetCookieHeader(
+          request.headers.get('cookie'),
+          updated.id,
+          now.getTime(),
+          isHttpsRequest(request),
+        )
+      : null;
+
+    return {
+      id: updated.id,
+      status: updated.status.toLowerCase(),
+      isPublic: true,
+      flagged: false,
+      flagReasons: [] as string[],
+      testimony: testimonyToDto(updated, false, {
+        canEdit: finalCheck.policyAfterEdit.lockedReason === null,
+        editPolicy: finalCheck.policyAfterEdit,
+      }),
+      editCookieHeader,
+      message: 'Your testimony has been updated successfully.',
     };
   } catch (error) {
     if (storedPhoto) await deleteTestimonyPhoto(storedPhoto.path);

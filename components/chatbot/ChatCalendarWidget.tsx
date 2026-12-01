@@ -4,12 +4,18 @@ import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   Calendar as CalendarIcon,
+  CalendarCheck,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Sparkles,
 } from 'lucide-react';
-import { evaluateConciergeDate, formatReadableIsoDate } from '@/lib/chatbot/concierge-enhancements';
+import {
+  evaluateConciergeDate,
+  findClosestAvailableDates,
+  formatReadableIsoDate,
+} from '@/lib/chatbot/concierge-enhancements';
 import type { ChatReplyWidget, ReceptionistAction } from '@/lib/chatbot/types';
 import styles from './Chatbot.module.css';
 
@@ -40,6 +46,14 @@ function isMondayIso(iso: string): boolean {
   return !Number.isNaN(date.getTime()) && date.getUTCDay() === 1;
 }
 
+function formatFullWeekdayDate(iso: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  const weekday = dt.toLocaleDateString('en-US', { weekday: 'long' });
+  return `${weekday}, ${formatReadableIsoDate(iso)}`;
+}
+
 export function ChatCalendarWidget({
   data,
   disabled,
@@ -50,6 +64,10 @@ export function ChatCalendarWidget({
   onAction?: (action: ReceptionistAction) => void;
 }) {
   const isSiteVisitMode = data.mode === 'select_site_visit_date';
+  const isInquiryDateMode = data.mode === 'select_inquiry_date';
+  const isBookingDateMode = data.mode === 'select_booking_date';
+  const isStepDateMode = isInquiryDateMode || isBookingDateMode;
+
   const today = useMemo(() => new Date(), []);
   const todayIso = useMemo(
     () => toIsoDate(today.getFullYear(), today.getMonth(), today.getDate()),
@@ -61,7 +79,7 @@ export function ChatCalendarWidget({
   const [viewYear, setViewYear] = useState(Math.min(Math.max(data.initialYear, minYear), maxYear));
   const [viewMonth, setViewMonth] = useState(data.initialMonth);
   const [pickedIso, setPickedIso] = useState<string>(
-    data.selectedDate || data.highlightedDate || '',
+    data.selectedDate || data.highlightedDate || (isSiteVisitMode ? todayIso : ''),
   );
 
   const confirmedBookedSet = useMemo(
@@ -79,14 +97,29 @@ export function ChatCalendarWidget({
     return years;
   }, [minYear, maxYear]);
 
-  const cells = useMemo(() => {
+  const { cells, openCountInMonth } = useMemo(() => {
     const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
     const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
     const list: Array<number | null> = [];
     for (let i = 0; i < firstWeekday; i += 1) list.push(null);
-    for (let day = 1; day <= totalDays; day += 1) list.push(day);
-    return list;
-  }, [viewYear, viewMonth]);
+
+    let openCount = 0;
+    for (let day = 1; day <= totalDays; day += 1) {
+      list.push(day);
+      const iso = toIsoDate(viewYear, viewMonth, day);
+      if (iso >= todayIso) {
+        const closedMon = isSiteVisitMode && isMondayIso(iso);
+        const evalResult = evaluateConciergeDate(iso, confirmedBookedSet, activeInquirySet);
+        if (
+          !closedMon &&
+          (evalResult.indicator === 'available' || evalResult.indicator === 'inquired')
+        ) {
+          openCount += 1;
+        }
+      }
+    }
+    return { cells: list, openCountInMonth: openCount };
+  }, [viewYear, viewMonth, todayIso, isSiteVisitMode, confirmedBookedSet, activeInquirySet]);
 
   const pickedEval = useMemo(
     () =>
@@ -94,6 +127,7 @@ export function ChatCalendarWidget({
     [pickedIso, confirmedBookedSet, activeInquirySet],
   );
 
+  const isViewingCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
   const canGoPrev = viewYear > minYear || (viewYear === minYear && viewMonth > today.getMonth());
   const canGoNext = viewYear < maxYear || (viewYear === maxYear && viewMonth < 11);
 
@@ -117,6 +151,32 @@ export function ChatCalendarWidget({
     }
   };
 
+  const jumpToToday = () => {
+    setViewYear(today.getFullYear());
+    setViewMonth(today.getMonth());
+  };
+
+  const jumpToNextOpenDate = () => {
+    const startSearchIso =
+      toIsoDate(viewYear, viewMonth, 1) > todayIso ? toIsoDate(viewYear, viewMonth, 1) : todayIso;
+    const candidates = findClosestAvailableDates(
+      startSearchIso,
+      8,
+      confirmedBookedSet,
+      activeInquirySet,
+    );
+    const nextOpen = candidates.find(
+      (item) => item.iso >= todayIso && (!isSiteVisitMode || !isMondayIso(item.iso)),
+    );
+    if (!nextOpen) return;
+    const [y, m] = nextOpen.iso.split('-').map(Number);
+    if (y >= minYear && y <= maxYear) {
+      setViewYear(y);
+      setViewMonth(m - 1);
+    }
+    setPickedIso(nextOpen.iso);
+  };
+
   const pickedIsClosedMonday = isSiteVisitMode && Boolean(pickedIso) && isMondayIso(pickedIso);
   const canConfirmPicked = Boolean(
     pickedEval &&
@@ -125,64 +185,102 @@ export function ChatCalendarWidget({
     (pickedEval.indicator === 'available' || pickedEval.indicator === 'inquired'),
   );
 
+  const pickedBadgeTone = pickedIsClosedMonday
+    ? styles.calStatusMuted
+    : pickedEval?.indicator === 'available'
+      ? styles.calStatusOpen
+      : pickedEval?.indicator === 'inquired'
+        ? styles.calStatusInquired
+        : pickedEval?.indicator === 'booked'
+          ? styles.calStatusBooked
+          : pickedEval?.indicator === 'holiday'
+            ? styles.calStatusHoliday
+            : styles.calStatusMuted;
+
+  const pickedBadgeText = pickedIsClosedMonday
+    ? 'Closed Mondays'
+    : pickedEval?.indicator === 'available'
+      ? 'Open'
+      : pickedEval?.indicator === 'inquired'
+        ? 'Open · Inquired'
+        : pickedEval?.indicator === 'booked'
+          ? 'Booked'
+          : pickedEval?.indicator === 'holiday'
+            ? 'Holiday'
+            : 'Unavailable';
+
   return (
     <div
-      className={styles.widgetCard}
+      className={styles.calCard}
       role="region"
       aria-label={
         isSiteVisitMode
-          ? 'Zion Events Place site visit date calendar'
+          ? 'Zion Events Place ocular visit date calendar'
           : 'Zion Events Place interactive availability calendar'
       }
     >
       <div className={styles.widgetTopAccent} aria-hidden="true" />
 
-      <div className={styles.widgetInner}>
-        {data.mode === 'select_inquiry_date' ? (
-          <div className={styles.stepProgressBlock}>
-            <div className={styles.widgetHeaderRow}>
-              <span className={styles.widgetStepBadge}>Step 5 of 5</span>
-              <span className={styles.widgetTitle}>Event Date</span>
-            </div>
-            <div className={styles.stepProgressTrack} aria-hidden="true">
-              {[1, 2, 3, 4, 5].map((segment) => (
-                <span key={segment} className={styles.stepProgressFill} />
-              ))}
-            </div>
-          </div>
-        ) : isSiteVisitMode ? (
-          <div className={styles.calendarHeadingRow}>
-            <span className={styles.widgetIconBadge} aria-hidden="true">
-              <CalendarIcon size={15} />
-            </span>
-            <div className={styles.showcaseHeadingText}>
-              <span className={styles.widgetTitle}>Site Visit Date</span>
-              <span className={styles.widgetSub}>
-                Tue–Sat 10AM–6PM · Sun 2PM–6PM · Closed Mondays
+      {/* Editorial Header Band */}
+      <div className={styles.calHeroBand}>
+        <div className={styles.calHeroTop}>
+          <div className={styles.calHeroLeft}>
+            {isStepDateMode ? (
+              <span className={styles.widgetStepBadge}>
+                {isBookingDateMode ? 'Booking · Step 4 of 5' : 'Step 5 of 5'}
+              </span>
+            ) : (
+              <span className={styles.calHeroIcon} aria-hidden="true">
+                <CalendarIcon size={14} />
+              </span>
+            )}
+            <div className={styles.calHeroTitles}>
+              <span className={styles.calTitle}>
+                {isSiteVisitMode
+                  ? 'Ocular Visit Date'
+                  : isStepDateMode
+                    ? 'Select Event Date'
+                    : 'Venue Calendar'}
+              </span>
+              <span className={styles.calSubtitle}>
+                {isSiteVisitMode ? 'Tue–Sat 10AM–6PM · Sun 2PM–6PM' : 'Select an available date'}
               </span>
             </div>
           </div>
-        ) : (
-          <div className={styles.calendarHeadingRow}>
-            <span className={styles.widgetIconBadge} aria-hidden="true">
-              <CalendarIcon size={15} />
-            </span>
-            <div className={styles.showcaseHeadingText}>
-              <span className={styles.widgetTitle}>Event Date Calendar</span>
-              <span className={styles.widgetSub}>One exclusive event per day</span>
-            </div>
-          </div>
-        )}
 
-        <div className={styles.calendarNavBar}>
+          <span className={styles.calOpenPill} aria-live="polite">
+            {openCountInMonth} open
+          </span>
+        </div>
+
+        {isStepDateMode ? (
+          <div className={styles.stepProgressTrack} aria-hidden="true">
+            {[1, 2, 3, 4, 5].map((segment) => (
+              <span
+                key={segment}
+                className={
+                  isBookingDateMode && segment === 5
+                    ? styles.stepProgressEmpty
+                    : styles.stepProgressFill
+                }
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      {/* Main Calendar Body */}
+      <div className={styles.calBody}>
+        {/* Month / Year Navigation Bar + Quick Jumps */}
+        <div className={styles.calToolbar}>
           <button
             type="button"
-            className={styles.calendarNavBtn}
+            className={styles.calNavBtn}
             onClick={goPrevMonth}
             disabled={!canGoPrev}
             aria-label="Previous month"
           >
-            <ChevronLeft size={18} aria-hidden="true" />
+            <ChevronLeft size={16} aria-hidden="true" />
           </button>
 
           <div className={styles.calendarSelectGroup}>
@@ -195,7 +293,7 @@ export function ChatCalendarWidget({
               </label>
               <select
                 id={`cal-month-${data.mode}-${data.initialYear}-${data.initialMonth}`}
-                className={styles.calendarSelect}
+                className={styles.calSelect}
                 value={viewMonth}
                 onChange={(event) => setViewMonth(Number(event.target.value))}
               >
@@ -209,7 +307,7 @@ export function ChatCalendarWidget({
                   </option>
                 ))}
               </select>
-              <ChevronDown size={14} className={styles.calendarSelectCaret} aria-hidden="true" />
+              <ChevronDown size={13} className={styles.calendarSelectCaret} aria-hidden="true" />
             </div>
 
             <div className={styles.calendarSelectWrap}>
@@ -221,7 +319,7 @@ export function ChatCalendarWidget({
               </label>
               <select
                 id={`cal-year-${data.mode}-${data.initialYear}-${data.initialMonth}`}
-                className={styles.calendarSelect}
+                className={styles.calSelect}
                 value={viewYear}
                 onChange={(event) => {
                   const nextYear = Number(event.target.value);
@@ -237,30 +335,53 @@ export function ChatCalendarWidget({
                   </option>
                 ))}
               </select>
-              <ChevronDown size={14} className={styles.calendarSelectCaret} aria-hidden="true" />
+              <ChevronDown size={13} className={styles.calendarSelectCaret} aria-hidden="true" />
             </div>
           </div>
 
           <button
             type="button"
-            className={styles.calendarNavBtn}
+            className={styles.calNavBtn}
             onClick={goNextMonth}
             disabled={!canGoNext}
             aria-label="Next month"
           >
-            <ChevronRight size={18} aria-hidden="true" />
+            <ChevronRight size={16} aria-hidden="true" />
           </button>
         </div>
 
-        <div className={styles.calendarSurface}>
-          <div className={styles.calendarWeekdays} aria-hidden="true">
+        <div className={styles.calQuickRow}>
+          <button
+            type="button"
+            className={styles.calQuickBtn}
+            onClick={jumpToNextOpenDate}
+            disabled={disabled}
+          >
+            <Sparkles size={12} aria-hidden="true" />
+            <span>Next Open Date</span>
+          </button>
+          {!isViewingCurrentMonth ? (
+            <button
+              type="button"
+              className={styles.calQuickBtn}
+              onClick={jumpToToday}
+              disabled={disabled}
+            >
+              <span>Today</span>
+            </button>
+          ) : null}
+        </div>
+
+        {/* Interactive Day Grid */}
+        <div className={styles.calGridSurface}>
+          <div className={styles.calWeekdays} aria-hidden="true">
             {WEEKDAYS.map((day) => (
               <span key={day}>{day}</span>
             ))}
           </div>
 
           <div
-            className={styles.calendarGrid}
+            className={styles.calDaysGrid}
             role="grid"
             aria-label={`${MONTH_NAMES[viewMonth]} ${viewYear}`}
           >
@@ -319,7 +440,7 @@ export function ChatCalendarWidget({
               const tooltipText = isPast
                 ? `${formatReadableIsoDate(iso)} — Past date`
                 : isClosedMonday
-                  ? `${formatReadableIsoDate(iso)} — Closed Mondays for venue maintenance`
+                  ? `${formatReadableIsoDate(iso)} — Closed Mondays`
                   : `${formatReadableIsoDate(iso)} — ${status.label}`;
 
               return (
@@ -332,17 +453,17 @@ export function ChatCalendarWidget({
                   aria-label={tooltipText}
                   onClick={() => setPickedIso(iso)}
                   className={[
-                    styles.calendarDay,
+                    styles.calDayTile,
                     statusClass,
                     isToday ? styles.dayToday : '',
-                    isSelected ? styles.daySelected : '',
+                    isSelected ? styles.calDaySelected : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                 >
                   <span className={styles.calendarDayNumber}>{day}</span>
                   {dotClass ? (
-                    <span aria-hidden="true" className={`${styles.calendarDot} ${dotClass}`} />
+                    <span aria-hidden="true" className={`${styles.calDayDot} ${dotClass}`} />
                   ) : null}
                 </button>
               );
@@ -350,87 +471,112 @@ export function ChatCalendarWidget({
           </div>
         </div>
 
-        <div className={styles.calendarLegend} aria-label="Calendar status indicators">
-          <span className={styles.legendItem}>
-            <span className={`${styles.calendarDot} ${styles.dotAvailable}`} aria-hidden="true" />
-            Available
+        {/* Sleek Inline Status Legend */}
+        <div className={styles.calLegendStrip} aria-label="Calendar status indicators">
+          <span className={styles.calLegendChip}>
+            <span className={`${styles.calDayDot} ${styles.dotAvailable}`} aria-hidden="true" />
+            Open
           </span>
-          <span className={styles.legendItem}>
-            <span className={`${styles.calendarDot} ${styles.dotInquired}`} aria-hidden="true" />
+          <span className={styles.calLegendChip}>
+            <span className={`${styles.calDayDot} ${styles.dotInquired}`} aria-hidden="true" />
             Inquired
           </span>
-          <span className={styles.legendItem}>
-            <span className={`${styles.calendarDot} ${styles.dotBooked}`} aria-hidden="true" />
-            Booked / Event
+          <span className={styles.calLegendChip}>
+            <span className={`${styles.calDayDot} ${styles.dotBooked}`} aria-hidden="true" />
+            Booked
           </span>
-          <span className={styles.legendItem}>
-            <span className={`${styles.calendarDot} ${styles.dotHoliday}`} aria-hidden="true" />
+          <span className={styles.calLegendChip}>
+            <span className={`${styles.calDayDot} ${styles.dotHoliday}`} aria-hidden="true" />
             Holiday
           </span>
-          <span className={styles.legendItem}>
+          <span className={styles.calLegendChip}>
             <span
-              className={`${styles.calendarDot} ${styles.dotAdminUnavailable}`}
+              className={`${styles.calDayDot} ${styles.dotAdminUnavailable}`}
               aria-hidden="true"
             />
-            {isSiteVisitMode ? 'Closed / Hold' : 'Admin Hold'}
+            {isSiteVisitMode ? 'Closed Mon' : 'Hold'}
           </span>
         </div>
 
+        {/* Live Selection Detail & Action Footer */}
         {pickedEval ? (
-          <div className={styles.calendarSelectionBar}>
-            <div className={styles.calendarSelectionInfo}>
-              <span className={styles.calendarSelectionDate}>{pickedEval.readable}</span>
-              <span className={styles.calendarSelectionStatus}>
-                {pickedIsClosedMonday
-                  ? 'Closed on Mondays for weekly venue maintenance.'
-                  : pickedEval.label}
+          <div className={styles.calSelectionCard}>
+            <div className={styles.calSelectionHeader}>
+              <span className={styles.calSelectionDate}>{formatFullWeekdayDate(pickedIso)}</span>
+              <span className={`${styles.calStatusPill} ${pickedBadgeTone}`}>
+                {pickedBadgeText}
               </span>
             </div>
+            <p className={styles.calSelectionNote}>
+              {pickedIsClosedMonday ? 'Closed Mondays.' : pickedEval.label}
+            </p>
+
             {canConfirmPicked ? (
-              <button
-                type="button"
-                className={styles.widgetPrimaryBtn}
-                disabled={disabled || !onAction}
-                onClick={() => {
-                  if (!onAction) return;
-                  if (isSiteVisitMode) {
-                    onAction({
-                      type: 'select_site_visit_date',
-                      label: `Arrange site visit on ${pickedEval.readable}`,
-                      value: pickedIso,
-                    });
-                  } else if (data.mode === 'select_inquiry_date') {
-                    onAction({
-                      type: 'select_event_date',
-                      label: `Select ${pickedEval.readable}`,
-                      value: pickedIso,
-                    });
-                  } else {
-                    onAction({
-                      type: 'start_inquiry',
-                      label: `Inquire for ${pickedEval.readable}`,
-                      value: pickedIso,
-                    });
-                  }
-                }}
-              >
-                <CheckCircle2 size={16} aria-hidden="true" />
-                <span>
-                  {isSiteVisitMode
-                    ? 'Confirm Site Visit Date'
-                    : data.mode === 'select_inquiry_date'
-                      ? 'Confirm Event Date'
-                      : 'Inquire for This Date'}
-                </span>
-              </button>
+              data.mode === 'browse' ? (
+                <div className={styles.calBrowseActions}>
+                  <button
+                    type="button"
+                    className={styles.widgetPrimaryBtn}
+                    disabled={disabled || !onAction}
+                    onClick={() =>
+                      onAction?.({
+                        type: 'start_direct_booking',
+                        label: `Book ${pickedEval.readable}`,
+                        value: pickedIso,
+                      })
+                    }
+                  >
+                    <CalendarCheck size={14} aria-hidden="true" />
+                    <span>Book Date</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={styles.widgetSecondaryBtn}
+                    disabled={disabled || !onAction}
+                    onClick={() =>
+                      onAction?.({
+                        type: 'start_inquiry',
+                        label: `Inquire for ${pickedEval.readable}`,
+                        value: pickedIso,
+                      })
+                    }
+                  >
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    <span>Inquire Date</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.widgetPrimaryBtn}
+                  disabled={disabled || !onAction}
+                  onClick={() => {
+                    if (!onAction) return;
+                    if (isSiteVisitMode) {
+                      onAction({
+                        type: 'select_site_visit_date',
+                        label: `Arrange ocular visit on ${pickedEval.readable}`,
+                        value: pickedIso,
+                      });
+                    } else {
+                      onAction({
+                        type: 'select_event_date',
+                        label: `Select ${pickedEval.readable}`,
+                        value: pickedIso,
+                      });
+                    }
+                  }}
+                >
+                  <CheckCircle2 size={15} aria-hidden="true" />
+                  <span>
+                    {isSiteVisitMode ? 'Confirm Ocular Visit Date' : 'Confirm Event Date'}
+                  </span>
+                </button>
+              )
             ) : null}
           </div>
         ) : (
-          <p className={styles.widgetHint}>
-            {isSiteVisitMode
-              ? 'Tap an open Tuesday–Sunday date above to schedule your site visit.'
-              : 'Tap any available or inquired date above to continue.'}
-          </p>
+          <p className={styles.widgetHint}>Select an available date above.</p>
         )}
 
         {data.canGoBack ? (
@@ -447,7 +593,7 @@ export function ChatCalendarWidget({
                 })
               }
             >
-              <ArrowLeft size={15} aria-hidden="true" />
+              <ArrowLeft size={14} aria-hidden="true" />
               <span>Back</span>
             </button>
           </div>

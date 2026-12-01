@@ -114,9 +114,21 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Bottom Legal Bar */}
-        <div className="mt-2 flex flex-col items-center justify-between gap-3 border-t border-neutral-900/10 px-4 py-2 text-center font-sans text-sm text-neutral-900 sm:gap-4 md:flex-row md:px-12 md:text-left md:text-base">
-          <p>&copy; 2026 {BRAND.legalName}. All rights reserved.</p>
+        {/* Bottom Legal & Attribution Bar */}
+        <div className="mt-2 flex flex-col items-center justify-between gap-3 border-t border-neutral-900/10 px-4 py-2.5 text-center font-sans text-sm text-neutral-900 dark:border-[var(--palette-night-border)] dark:text-ink sm:gap-4 md:flex-row md:px-12 md:text-left md:text-base">
+          <div className="flex flex-col items-center gap-y-1 md:items-start lg:flex-row lg:items-center lg:gap-x-3">
+            <p>&copy; 2026 {BRAND.legalName}. All rights reserved.</p>
+            <span
+              aria-hidden="true"
+              className="hidden h-3.5 w-px bg-neutral-900/20 dark:bg-[var(--palette-night-border)] lg:inline-block"
+            />
+            <p className="inline-flex flex-wrap items-baseline justify-center gap-1 text-xs tracking-[0.03em] text-neutral-600 dark:text-muted md:justify-start md:text-sm">
+              <span>{BRAND.poweredBy.label}</span>
+              <strong className="font-serif text-sm font-semibold tracking-[0.03em] text-neutral-900 dark:text-ink md:text-[0.9375rem]">
+                {BRAND.poweredBy.name}
+              </strong>
+            </p>
+          </div>
           <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:justify-end">
             <Link
               href="/terms"

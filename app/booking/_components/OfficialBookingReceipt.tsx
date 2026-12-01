@@ -2,11 +2,21 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { AlertCircle, CheckCircle2, Printer, RotateCcw, Send, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  FileImage,
+  Printer,
+  QrCode,
+  RotateCcw,
+  Send,
+  ShieldCheck,
+} from 'lucide-react';
 import { useMemo } from 'react';
 
 import styles from './BookingJourney.module.css';
 import type { DownpaymentDetails } from './BookingPostReviewFlow';
+import BookingZionMapAndRecap from './BookingZionMapAndRecap';
 import {
   formatPhp,
   VENUE_ONLY_CART_ELECTRICITY_FEE,
@@ -15,6 +25,7 @@ import {
 import { printOfficialReceipt } from './printOfficialReceipt';
 
 import { BRAND } from '@/config/brand';
+import { formatPaymentProofSize, getPaymentChannelById } from '@/config/payment-channels';
 
 interface OfficialBookingReceiptProps {
   bookingRef: string;
@@ -36,6 +47,8 @@ interface OfficialBookingReceiptProps {
   downpayment: DownpaymentDetails;
   isSendingInquiry: boolean;
   inquiryFeedback: { type: 'success' | 'error'; text: string } | null;
+  emailSent?: boolean;
+  emailQueued?: boolean;
   onSendToZion: () => void;
   onResetJourney: () => void;
 }
@@ -60,6 +73,8 @@ export default function OfficialBookingReceipt({
   downpayment,
   isSendingInquiry,
   inquiryFeedback,
+  emailSent,
+  emailQueued,
   onSendToZion,
   onResetJourney,
 }: OfficialBookingReceiptProps) {
@@ -74,6 +89,9 @@ export default function OfficialBookingReceipt({
   }, []);
 
   const isCashPayment = downpayment.method === 'On-Hand Cash';
+  const activeChannel = getPaymentChannelById(downpayment.method);
+  const usedQrCode =
+    !isCashPayment && downpayment.paymentMode === 'qr' && Boolean(activeChannel.qrCode);
 
   const handlePrintPdfReceipt = () => {
     printOfficialReceipt({
@@ -138,9 +156,6 @@ export default function OfficialBookingReceipt({
                 {BRAND.legalName}
               </h2>
               <p className="mt-0.5 font-sans text-xs text-ink/65">
-                {BRAND.address.lines.join(', ')}
-              </p>
-              <p className="font-sans text-xs text-ink/65">
                 {BRAND.contact.email} · {BRAND.contact.phone}
               </p>
             </div>
@@ -340,14 +355,37 @@ export default function OfficialBookingReceipt({
               Downpayment &amp; Payment Verification
             </h3>
             <span className="inline-flex items-center gap-1 font-sans text-xs font-semibold text-ink/75">
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]" />
+              <ShieldCheck
+                className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]"
+                aria-hidden="true"
+              />
               Pending Admin Verification
             </span>
           </div>
           <dl className="mt-3 grid grid-cols-1 gap-3 font-sans text-xs sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-ink/60">Payment Channel</dt>
-              <dd className="mt-0.5 font-semibold text-ink">{downpayment.method}</dd>
+              <dd className="mt-0.5 flex flex-wrap items-center gap-1.5 font-semibold text-ink">
+                <span>{downpayment.method}</span>
+                {usedQrCode ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)]/60 px-2 py-0.5 font-sans text-xs font-bold text-ink">
+                    <QrCode className="h-3 w-3" aria-hidden="true" />
+                    <span>InstaPay QR</span>
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-ink/60">{isCashPayment ? 'Received By' : 'Official Account'}</dt>
+              <dd className="mt-0.5 font-semibold text-ink">
+                {activeChannel.accountName}
+                {!isCashPayment ? (
+                  <span className="block font-mono text-xs font-medium text-ink/75">
+                    {activeChannel.accountNumber}
+                    {activeChannel.accountType ? ` · ${activeChannel.accountType}` : ''}
+                  </span>
+                ) : null}
+              </dd>
             </div>
             <div>
               <dt className="text-ink/60">{isCashPayment ? 'Payer Name' : 'Sender Name'}</dt>
@@ -361,13 +399,47 @@ export default function OfficialBookingReceipt({
                 {downpayment.referenceNumber}
               </dd>
             </div>
-            <div>
-              <dt className="text-ink/60">Attached Proof</dt>
-              <dd className="mt-0.5 truncate font-medium text-ink">
-                {downpayment.receiptFileName || 'None attached'}
-              </dd>
-            </div>
           </dl>
+
+          {/* Attached Required Screenshot Summary Card */}
+          <div className="mt-3.5 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] p-3">
+            {downpayment.receiptPreviewUrl ? (
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)]">
+                <Image
+                  src={downpayment.receiptPreviewUrl}
+                  alt={`Payment proof screenshot ${downpayment.receiptFileName}`}
+                  fill
+                  unoptimized
+                  sizes="56px"
+                  className="object-cover"
+                />
+              </div>
+            ) : (
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]">
+                <FileImage className="h-5 w-5" aria-hidden="true" />
+              </span>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+                  Payment Confirmation Screenshot
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success-soft)] px-2 py-0.5 font-sans text-xs font-bold text-[var(--palette-success)]">
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                  <span>Attached</span>
+                </span>
+              </div>
+              <p className="mt-0.5 truncate font-sans text-xs font-semibold text-ink sm:text-sm">
+                {downpayment.receiptFileName || 'Payment screenshot'}
+                {downpayment.receiptByteSize > 0 ? (
+                  <span className="font-normal text-ink/65">
+                    {' '}
+                    · {formatPaymentProofSize(downpayment.receiptByteSize)}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Optional Notes */}
@@ -382,35 +454,27 @@ export default function OfficialBookingReceipt({
           </div>
         ) : null}
 
-        {/* Official Receipt Footer / Fine Print */}
-        <div className="mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-dashed border-[var(--palette-gold)]/35 pt-4 font-sans text-xs text-ink/65">
-          <p className="max-w-xl leading-relaxed">
-            This official summary receipt records your submitted event reservation and downpayment
-            for {BRAND.legalName}. Your exclusive date lock is finalized once our administration
-            team verifies your payment reference.
-          </p>
-          <div className="text-left sm:text-right">
-            <p className="font-semibold text-ink">{BRAND.legalName} · Booking Desk</p>
-            <p className="font-mono text-xs text-ink/60">{bookingRef}</p>
-          </div>
-        </div>
+        {/* Next Steps Recap & Dedicated Zion Pinpoint Map */}
+        <BookingZionMapAndRecap
+          mode="booking"
+          referenceNumber={bookingRef}
+          recipientEmail={email}
+          emailSent={emailSent}
+          emailQueued={emailQueued}
+          isSending={isSendingInquiry}
+          submissionRecorded={inquiryFeedback?.type === 'success'}
+          scheduledDateLabel={eventDateLabel}
+          paymentChannel={downpayment.method}
+        />
 
-        {/* Submission Feedback (Hidden in PDF Print) */}
-        {inquiryFeedback ? (
+        {/* Error-Only Submission Alert (Success is shown once cleanly in the Zeni status strip above) */}
+        {inquiryFeedback?.type === 'error' ? (
           <div
             data-booking-no-print="true"
-            role={inquiryFeedback.type === 'error' ? 'alert' : 'status'}
-            className={`mt-6 flex items-center gap-2.5 rounded-2xl border px-4 py-3.5 font-sans text-sm ${
-              inquiryFeedback.type === 'success'
-                ? 'border-[var(--palette-success)]/30 bg-[var(--palette-success-soft)] text-[var(--palette-success)]'
-                : 'border-[var(--palette-danger)]/30 bg-[var(--palette-danger-soft)] text-[var(--palette-danger)]'
-            }`}
+            role="alert"
+            className="mt-5 flex items-center gap-2.5 rounded-2xl border border-[var(--palette-danger)]/30 bg-[var(--palette-danger-soft)] px-4 py-3.5 font-sans text-sm text-[var(--palette-danger)]"
           >
-            {inquiryFeedback.type === 'success' ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
+            <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{inquiryFeedback.text}</span>
           </div>
         ) : null}
@@ -421,26 +485,28 @@ export default function OfficialBookingReceipt({
           className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--palette-gold)]/20 pt-6"
         >
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={isSendingInquiry || inquiryFeedback?.type === 'success'}
-              onClick={onSendToZion}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              <span>
-                {isSendingInquiry
-                  ? 'Submitting Booking…'
-                  : inquiryFeedback?.type === 'success'
-                    ? 'Booking Submitted to Zion'
-                    : 'Confirm & Submit Booking'}
-              </span>
-            </button>
+            {inquiryFeedback?.type !== 'success' ? (
+              <button
+                type="button"
+                disabled={isSendingInquiry}
+                onClick={onSendToZion}
+                className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Send className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {isSendingInquiry
+                    ? 'Submitting & Emailing via Zeni…'
+                    : inquiryFeedback?.type === 'error'
+                      ? 'Retry Booking Submission'
+                      : 'Confirm & Submit Booking'}
+                </span>
+              </button>
+            ) : null}
 
             <button
               type="button"
               onClick={handlePrintPdfReceipt}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-cream)]/70 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-sm transition-colors hover:bg-[var(--palette-client-button-hover)]"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>Print / Save PDF Receipt</span>

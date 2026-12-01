@@ -58,8 +58,7 @@ function toVisualPackageCard(pkg: OfficialPackageDefinition): VisualPackageCardI
 }
 
 function buildFacilityCardItems(): VisualFacilityCardItem[] {
-  const venueOnly = OFFICIAL_PACKAGES.find((pkg) => pkg.categorySlug === 'venue-only');
-  const items: VisualFacilityCardItem[] = publicFacilities.map((space) => ({
+  return publicFacilities.map((space) => ({
     id: space.id,
     number: space.number,
     name: space.name,
@@ -69,32 +68,9 @@ function buildFacilityCardItems(): VisualFacilityCardItem[] {
     imageSrc: space.imageSrc,
     imageAlt: space.imageAlt,
     features: space.features.map((feature) => feature.label),
-    detailsHref: '/facilities#facilities-spaces',
+    detailsHref: `/facilities#setting-${space.number}`,
     bookingHref: '/booking',
   }));
-
-  if (venueOnly) {
-    items.push({
-      id: 'venue-only',
-      number: '04',
-      name: 'Venue Only Rental',
-      category: 'Exclusive Space Access',
-      badge: '₱99k / ₱115k',
-      description: venueOnly.tagline,
-      imageSrc: venueOnly.imageSrc,
-      imageAlt: venueOnly.imageAlt,
-      features: [
-        '₱99k Non-Peak · ₱115k Peak',
-        'Tables & Tiffany Chairs (100 pax)',
-        'Suite Room & Pool (8AM–10PM)',
-        'Waived Catering & L&S Corkage',
-      ],
-      detailsHref: '/facilities#venue-only',
-      bookingHref: '/booking?eventType=Venue+Only',
-    });
-  }
-
-  return items;
 }
 
 const NARROW_POLICY_ONLY_PATTERN =
@@ -261,7 +237,7 @@ function detectFacilityShowcase(
 ): Extract<ChatReplyWidget, { type: 'facility_showcase' }> | null {
   const q = question.toLowerCase();
   if (
-    !/\b(facilit\w*|selah|pavilion|main\s+garden|skyline\s+garden|pool|swimming|rain\s+backup|backup\s+venue|indoor\s+hall|venue\s+capacity|spaces?|amenities|suite\s+room)\b/i.test(
+    !/\b(facilit\w*|selah|garden\s+hall|pavilion|main\s+garden|skyline\s+garden|pool|swimming|rain\s+backup|backup\s+venue|indoor\s+hall|venue\s+capacity|spaces?|settings?|amenities|suite\s+room)\b/i.test(
       q,
     )
   ) {
@@ -269,9 +245,12 @@ function detectFacilityShowcase(
   }
 
   let initialFacilityId = 'selah-hall';
-  if (/\b(pavilion|garden|outdoor)\b/i.test(q) && !/\bselah\b/i.test(q)) {
+  if (/\b(pavilion|garden\s+hall|garden|outdoor)\b/i.test(q) && !/\bselah\b/i.test(q)) {
     initialFacilityId = 'pavilion-garden';
-  } else if (/\b(pool|swimming|waterside)\b/i.test(q) && !/\bselah|pavilion\b/i.test(q)) {
+  } else if (
+    /\b(pool|swimming|waterside)\b/i.test(q) &&
+    !/\bselah|pavilion|garden\s+hall\b/i.test(q)
+  ) {
     initialFacilityId = 'pool';
   } else if (/\bvenue\s+only\b/i.test(q)) {
     initialFacilityId = 'venue-only';
@@ -280,7 +259,7 @@ function detectFacilityShowcase(
   return {
     type: 'facility_showcase',
     title: 'Zion Events Place Facilities',
-    subtitle: 'Preview our indoor hall, scenic outdoor gardens, poolside grounds, and venue rental',
+    subtitle: 'Preview Selah Hall, Garden Hall, and The Pool & Scenic Grounds',
     initialFacilityId,
     facilities: buildFacilityCardItems(),
   };
@@ -293,7 +272,7 @@ function detectBookingGuide(
 ): Extract<ChatReplyWidget, { type: 'booking_guide' }> | null {
   const q = question.toLowerCase();
   const isBookingOrOcularQuery =
-    /\b(how\s+(?:do\s+i|to)\s+book|booking\s+process|how\s+booking\s+works|reserve\s+(?:a|the|my)\s+(?:date|venue|event)|ocular|site\s+visit|arrange\s+a\s+(?:site\s+)?visit|schedule\s+a\s+visit|venue\s+viewing|visiting\s+hours|tour\s+the\s+venue)\b/i.test(
+    /\b(how\s+(?:do\s+i|to)\s+book|booking\s+process|how\s+booking\s+works|reserve\s+(?:a|the|my)\s+(?:date|venue|event)|ocular(?:\s+visit)?|site\s+visit|arrange\s+an?\s+(?:ocular\s+|site\s+)?visit|schedule\s+an?\s+(?:ocular\s+)?visit|venue\s+viewing|visiting\s+hours|tour\s+the\s+venue)\b/i.test(
       q,
     );
 
@@ -304,10 +283,10 @@ function detectBookingGuide(
 
   return {
     type: 'booking_guide',
-    title: isOcular ? 'Arrange Your Ocular Site Visit' : 'How to Book at Zion Events Place',
+    title: isOcular ? 'Arrange Your Ocular Visit' : 'How to Book at Zion Events Place',
     subtitle: isOcular
-      ? 'Visit Selah Hall, Pavilion Garden, and our Poolside grounds strictly by appointment'
-      : 'Reserve your exclusive full-day celebration in three clear steps',
+      ? 'Choose a date and time to tour Zion Events Place'
+      : 'Complete your booking details to reserve your date',
     visitingHours: 'Tue–Sat 10:00 AM–6:00 PM · Sun 2:00 PM–6:00 PM (Closed Mondays)',
     location: BRAND.address.lines.join(', '),
     ticketNumber: context?.ticketNumber ?? ticketMatch?.[1],
@@ -316,35 +295,35 @@ function detectBookingGuide(
       ? [
           {
             number: '01',
-            title: 'Check Open Dates',
-            detail: 'Review our live calendar to see open viewing and celebration dates.',
+            title: 'Select Date & Time',
+            detail: 'Choose an open date and viewing time slot.',
           },
           {
             number: '02',
-            title: 'Share Visit Details',
-            detail: 'Provide your name, email, and phone number to log your appointment.',
+            title: 'Share Visitor Details',
+            detail: 'Provide your contact info and optional arrival photo.',
           },
           {
             number: '03',
-            title: 'Meet Our Coordinators',
-            detail: 'Present your reference ticket on-site for a guided venue walkthrough.',
+            title: 'Arrive with Your Pass',
+            detail: 'Present your reference code at the entrance gate.',
           },
         ]
       : [
           {
             number: '01',
             title: 'Choose Celebration & Guests',
-            detail: 'Pick your event type, preferred theme (or Venue Only), and headcount.',
+            detail: 'Select your event type, theme or Venue Only, and guest count.',
           },
           {
             number: '02',
-            title: 'Pick an Exclusive Date',
-            detail: 'Zion hosts one exclusive celebration per day—check live open dates.',
+            title: 'Pick Your Event Date',
+            detail: 'Check live availability and choose your preferred date.',
           },
           {
             number: '03',
-            title: 'Lock In Your Date',
-            detail: 'Review tailored official packages and submit your reservation downpayment.',
+            title: 'Reserve Your Date',
+            detail: 'Select a package and submit your reservation downpayment.',
           },
         ],
     bookingHref: buildBookingAutoFillHref(context),
@@ -359,13 +338,24 @@ function detectBookingGuide(
  */
 export function resolveContextualReplyLinks(reply: ChatReply, question = ''): ChatReplyLink[] {
   const widgetType = reply.widget?.type;
-  const isGuidedStepForm =
+  const isSelfContainedFlowOrSummary =
+    widgetType === 'booking_journey' ||
     widgetType === 'inquiry_form' ||
     widgetType === 'event_selector' ||
     widgetType === 'package_selector' ||
-    widgetType === 'guest_selector';
+    widgetType === 'guest_selector' ||
+    widgetType === 'direct_booking_form' ||
+    widgetType === 'site_visit_form' ||
+    widgetType === 'booking_confirmation' ||
+    widgetType === 'site_visit_summary' ||
+    widgetType === 'inquiry_summary';
 
-  if (reply.kind === 'scope' || reply.kind === 'greeting' || isGuidedStepForm) {
+  if (reply.kind === 'scope' || reply.kind === 'greeting' || isSelfContainedFlowOrSummary) {
+    return reply.links ? [...reply.links] : [];
+  }
+
+  // Package comparisons carry their own direct choice actions; avoid piling generic page links underneath.
+  if (isInternalPackageComparisonQuery(question)) {
     return reply.links ? [...reply.links] : [];
   }
 
@@ -377,19 +367,35 @@ export function resolveContextualReplyLinks(reply: ChatReply, question = ''): Ch
     label: string,
     href: string,
     emphasis: 'primary' | 'secondary' = 'secondary',
+    external?: boolean,
   ) => {
     if (seen.has(href)) return;
     seen.add(href);
-    links.push({ label, href, emphasis });
+    links.push({ label, href, emphasis, ...(external ? { external: true } : {}) });
   };
 
-  // 1. Explicit Contact / Coordinator / Ocular / Directions / Location mentions
+  // 1. Direct Zion Pinpoint Map & Directions links whenever location, map, or visit guidance is requested
+  const mentionsDirectionsOrMap =
+    /\b(directions?|google\s*maps?|waze|pin\s*point|pinpoint|map|how\s+(?:do\s+i|to)\s+(?:get|go|commute|drive|reach)\s+(?:there|to\s+zion)|route|landmarks?|where\s+(?:are\s+you|is\s+zion)|location|located|address|saan(?:\s+po)?|pup\s+san\s+pedro|united\s+bayanihan|r\.\s*berroya|san\s+vicente\s+road|visit\s+date:|visiting\s+hours)\b/i.test(
+      combined,
+    ) ||
+    reply.sources.some(
+      (source) =>
+        source.href === '/contact#zion-map' || /\b(location|directions?)\b/i.test(source.title),
+    );
+
+  if (mentionsDirectionsOrMap) {
+    addLink('Open Zion Map', BRAND.maps.directionsUrl, 'primary', true);
+    addLink('Contact Map & Guide', '/contact#zion-map', 'secondary');
+  }
+
+  // 2. Explicit Contact / Coordinator / Ocular / Directions / Location mentions
   const mentionsContact =
     reply.kind === 'handoff' ||
     /\b(contact\s+the\s+zion\s+team|contact\s+page|contact\s+us|message\s+our\s+coordinators|message\s+the\s+team|reach\s+(?:out|our\s+coordinators)|call|email|ocular|site\s+visit|visiting\s+hours|directions?|address|san\s+pedro|located|where\s+are\s+you|human|staff|coordinator)\b/i.test(
       combined,
     ) ||
-    reply.sources.some((source) => source.href === '/contact');
+    reply.sources.some((source) => source.href.startsWith('/contact'));
 
   if (mentionsContact && widgetType !== 'booking_guide') {
     addLink('Contact the Zion Team', '/contact#message-us');
@@ -421,7 +427,7 @@ export function resolveContextualReplyLinks(reply: ChatReply, question = ''): Ch
     if (/\b(venue\s+only|venue\s+rental)\b/i.test(combined) && widgetType !== 'package_showcase') {
       addLink('Venue Only Details', '/facilities#venue-only');
     } else if (
-      /\b(facilit\w*|selah\s+hall|pavilion\s+garden|main\s+garden|swimming\s+pool|skyline\s+garden)\b/i.test(
+      /\b(facilit\w*|selah\s+hall|garden\s+hall|pavilion\s+garden|main\s+garden|swimming\s+pool|skyline\s+garden)\b/i.test(
         combined,
       )
     ) {
@@ -446,7 +452,6 @@ export function resolveContextualReplyLinks(reply: ChatReply, question = ''): Ch
 
   // 5. Book Now link (when booking/reservation is discussed and not already shown inside a card CTA)
   const hasBuiltInBookingCta =
-    widgetType === 'inquiry_summary' ||
     widgetType === 'package_showcase' ||
     widgetType === 'facility_showcase' ||
     widgetType === 'booking_guide';
@@ -534,7 +539,7 @@ export function enrichReplyWithVisualsAndLinks(
           (nextReply.message.length > 320 || /\n\s*(?:•|-|\d+\.)/.test(nextReply.message))
         ) {
           nextReply.message =
-            'Here is a visual preview of our event spaces at Zion Events Place. Switch between Selah Hall, Pavilion Garden, The Pool & Scenic Grounds, and Venue Only Rental below, or arrange a guided site visit.';
+            'Explore our settings at Zion Events Place below, or arrange an ocular visit.';
         }
       } else {
         const bookingGuide = detectBookingGuide(question, nextReply, nextReply.context);
@@ -545,8 +550,8 @@ export function enrichReplyWithVisualsAndLinks(
             (nextReply.message.length > 360 || /\n\s*(?:•|-|\d+\.)/.test(nextReply.message))
           ) {
             nextReply.message = bookingGuide.title.includes('Ocular')
-              ? 'We would be delighted to welcome you to Zion Events Place for an on-site ocular visit. Here are our official viewing hours and quick ways to check dates, schedule your appointment, or message our coordinators.'
-              : 'Booking your exclusive celebration at Zion Events Place is simple. Review the steps below, check our live availability calendar, or start your guided inquiry directly here.';
+              ? 'View our ocular visit hours below and schedule your visit anytime.'
+              : 'Follow the booking steps below or check available dates to get started.';
           }
         }
       }

@@ -192,17 +192,28 @@ export default function ZionDatePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={toggleOpen}
-        className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl border ${
+        className={`group flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 ${
           open
-            ? 'border-zion-accent bg-surface ring-4 ring-zion-accent/15'
-            : 'border-zion-accent/25 bg-surface/85 hover:border-zion-accent/45 hover:bg-surface'
-        } py-3.5 pl-4 pr-4 text-left shadow-sm transition-all duration-300 focus:outline-none disabled:cursor-not-allowed disabled:opacity-60`}
+            ? 'border-[var(--palette-gold-ink)] bg-[var(--palette-white)] shadow-md ring-4 ring-[var(--palette-booklet-cover)]/40'
+            : formattedLabel
+              ? 'border-[var(--palette-gold)]/70 bg-[var(--palette-white)] shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--palette-ink)_28%,transparent)] hover:border-[var(--palette-gold-ink)] hover:shadow-md'
+              : 'border-[var(--palette-gold)]/60 bg-[var(--palette-white)] shadow-[0_8px_22px_-12px_color-mix(in_srgb,var(--palette-ink)_26%,transparent)] hover:border-[var(--palette-gold-ink)] hover:shadow-md'
+        }`}
       >
         <span className="flex min-w-0 flex-1 items-center gap-3">
-          <Calendar aria-hidden="true" className="h-4 w-4 shrink-0 text-accent-ink" />
+          <span
+            aria-hidden="true"
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-colors ${
+              open || formattedLabel
+                ? 'bg-[var(--palette-booklet-cover)] text-ink'
+                : 'bg-[var(--palette-booklet-cover)]/55 text-ink group-hover:bg-[var(--palette-booklet-cover)]'
+            }`}
+          >
+            <Calendar className="h-4 w-4" strokeWidth={2.2} />
+          </span>
           <span
             className={`block min-w-0 truncate font-sans text-sm ${
-              formattedLabel ? 'font-medium text-ink' : 'text-muted/75'
+              formattedLabel ? 'font-semibold text-ink' : 'font-medium text-ink/75'
             }`}
           >
             {formattedLabel || placeholder}
@@ -210,7 +221,7 @@ export default function ZionDatePicker({
         </span>
         <ChevronDown
           aria-hidden="true"
-          className={`h-4 w-4 shrink-0 text-accent-ink transition-transform duration-300 ${
+          className={`h-4 w-4 shrink-0 text-ink/75 transition-transform duration-300 group-hover:text-ink ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -230,7 +241,7 @@ export default function ZionDatePicker({
               left: position.left,
               width: position.width,
             }}
-            className="z-[220] rounded-2xl border border-zion-accent/25 bg-surface/95 p-4 shadow-[0_18px_48px_color-mix(in_srgb,var(--palette-night)_18%,transparent)] backdrop-blur-xl"
+            className="z-[220] rounded-2xl border-2 border-[var(--palette-gold)]/55 bg-[var(--palette-white)] p-4 shadow-[0_22px_54px_color-mix(in_srgb,var(--palette-ink)_24%,transparent)]"
           >
             {/* Month / Year Header */}
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-zion-accent/15 pb-3">

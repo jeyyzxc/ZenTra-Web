@@ -184,7 +184,10 @@ export default function ContactPage() {
           </div>
 
           {/* Bottom Section: Map & Direction */}
-          <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-6 items-stretch mt-8">
+          <div
+            id="zion-map"
+            className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-6 items-stretch mt-8 scroll-mt-28"
+          >
             {/* Map */}
             <div className="w-full min-h-[300px] lg:min-h-[400px] rounded-[24px] overflow-hidden shadow-sm border-4 border-white relative z-20">
               <iframe

@@ -3,6 +3,7 @@ import { ContentType } from '@prisma/client';
 import CinematicPageHero from '@/components/client/CinematicPageHero';
 import FacilitiesShowcase, {
   featuredFacilities,
+  featuredVenueOnlyOption,
   type FacilitySpace,
 } from '@/components/client/FacilitiesShowcase';
 import { publicPageHeroes } from '@/config/public-page-heroes';
@@ -44,6 +45,16 @@ export default async function FacilitiesPage() {
     };
   });
 
+  const venueOnlyManagedItem = items.find((item) =>
+    featuredVenueOnlyOption.sourceSlugs.includes(item.slug),
+  );
+  const venueOnlyPayload = recordValue(venueOnlyManagedItem?.version?.payload);
+  const venueOnlyImages = stringList(venueOnlyPayload.imageUrls);
+  const venueOnlyOption = {
+    ...featuredVenueOnlyOption,
+    imageSrc: venueOnlyImages[0] ?? featuredVenueOnlyOption.imageSrc,
+  };
+
   const facilitiesHero = publicPageHeroes.facilities[0];
 
   return (
@@ -59,7 +70,7 @@ export default async function FacilitiesPage() {
         videoSrc="/videos/hero/facilities-hero.mp4"
       />
       <div className="relative z-10 w-full bg-transparent">
-        <FacilitiesShowcase spaces={spaces} />
+        <FacilitiesShowcase spaces={spaces} venueOnlyOption={venueOnlyOption} />
       </div>
     </main>
   );

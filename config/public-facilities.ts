@@ -26,15 +26,48 @@ export type PublicFacilitySpace = {
   features: readonly FacilityFeature[];
 };
 
+export type PublicVenueOnlyOption = {
+  id: 'venue-only';
+  sourceSlugs: readonly string[];
+  badge: string;
+  name: string;
+  description: string;
+  imageSrc: string;
+  imageAlt: string;
+  rates: readonly { label: string; price: string; note: string }[];
+  highlights: readonly FacilityFeature[];
+};
+
+export const publicVenueOnlyOption: PublicVenueOnlyOption = {
+  id: 'venue-only',
+  sourceSlugs: ['venue-only', 'exclusive-venue-only'],
+  badge: 'Booking Option',
+  name: 'Venue Only',
+  description:
+    'Prefer to bring your own caterer, stylist, and event suppliers? Reserve Zion’s full estate exclusively for your celebration and design every detail your way.',
+  imageSrc: '/images/venue/venue-view.webp',
+  imageAlt: 'Exclusive Venue Only view of Selah Hall and Garden Hall at Zion Events Place',
+  rates: [
+    { label: 'Non-Peak Rate', price: '₱99,000', note: 'Regular months' },
+    { label: 'Peak Rate', price: '₱115,000', note: 'Feb, Jun & Dec' },
+  ],
+  highlights: [
+    { icon: 'Sparkles', label: 'Selah Hall & Garden Hall' },
+    { icon: 'UsersRound', label: 'Tables & chairs (100 pax)' },
+    { icon: 'Waves', label: 'Suite room & pool access' },
+    { icon: 'Wine', label: 'Waived catering & lights corkage' },
+  ],
+} as const;
+
 export const publicFacilities: readonly PublicFacilitySpace[] = [
   {
     id: 'selah-hall',
     sourceSlugs: ['selah-hall', 'the-selah-hall', 'the-glass-hall'],
     number: '01',
     name: 'Selah Hall',
-    category: 'Signature indoor venue',
+    category: 'Signature indoor setting',
     description:
-      'An elegant indoor venue with panoramic views, air-conditioned comfort, a built-in LED wall, and space for up to 100 guests—beautifully designed for celebrations in any weather.',
+      'An elegant indoor setting with panoramic views, air-conditioned comfort, a built-in LED wall, and space for up to 100 guests—beautifully designed for celebrations in any weather.',
     imageSrc: '/images/about/about-story-2.webp',
     imageAlt: 'Elegant interior of Selah Hall prepared for a formal celebration',
     isNew: true,
@@ -47,14 +80,14 @@ export const publicFacilities: readonly PublicFacilitySpace[] = [
   },
   {
     id: 'pavilion-garden',
-    sourceSlugs: ['pavilion-garden', 'the-pavilion-garden'],
+    sourceSlugs: ['garden-hall', 'the-garden-hall', 'pavilion-garden', 'the-pavilion-garden'],
     number: '02',
-    name: 'Pavilion Garden',
-    category: 'Scenic outdoor venue',
+    name: 'Garden Hall',
+    category: 'Scenic outdoor setting',
     description:
-      'The Pavilion Garden offers a versatile outdoor setting perfect for wedding ceremonies, cocktail hour, and intimate celebrations—all with our signature overlooking skyline as your backdrop.',
+      'The Garden Hall offers a versatile outdoor setting perfect for wedding ceremonies, cocktail hour, and intimate celebrations—all with our signature overlooking skyline as your backdrop.',
     imageSrc: '/images/venue/venue-view.webp',
-    imageAlt: 'Pavilion Garden ceremony setup overlooking the skyline at sunset',
+    imageAlt: 'Garden Hall ceremony setup overlooking the skyline at sunset',
     features: [
       { icon: 'TreePine', label: 'Open-air garden' },
       { icon: 'Wine', label: 'Cocktail-ready setting' },

@@ -10,11 +10,15 @@ import {
   AtSign,
   Award,
   Calendar,
+  CalendarCheck2,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Lock,
   Mail,
+  MessageSquareText,
   Minus,
   PartyPopper,
   Pencil,
@@ -27,6 +31,38 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import {
+  INQUIRY_JOURNEY_EMOTES,
+  INQUIRY_JOURNEY_STEPS,
+  InquiryStepPanel,
+  InquirySummaryView,
+  OCULAR_VISIT_EMOTES,
+  OCULAR_VISIT_STEPS,
+  OcularVisitStepPanel,
+  OcularVisitSummaryView,
+  type InquiryFlowFormState,
+  type InquirySubmissionResult,
+  type OcularVisitFormState,
+  type OcularVisitSubmissionResult,
+} from './BookingAlternateFlows';
+import {
+  COUNTRY_CODES,
+  evaluateOcularVisitDate,
+  formatPhoneForCountry,
+  formatReadableDate,
+  generateBookingReference,
+  generateInquiryTicketReference,
+  generateOcularVisitReference,
+  getGuestScaleLabel,
+  getManilaNowInfo,
+  getPhoneRule,
+  getTodayIso,
+  resolveScheduleStatus,
+  validateEmail,
+  validateFacebookAccount,
+  validateFullName,
+  validatePhone,
+} from './bookingFormHelpers';
 import styles from './BookingJourney.module.css';
 import {
   DownpaymentView,
@@ -42,19 +78,37 @@ import {
   VENUE_ONLY_CART_ELECTRICITY_FEE,
 } from './packageRecommendations';
 
-import ZionDatePicker, { type ZionDateStatus } from '@/components/client/ZionDatePicker';
+import ZionDatePicker from '@/components/client/ZionDatePicker';
 import ZionSelectPopover from '@/components/client/ZionSelectPopover';
 import { BRAND } from '@/config/brand';
 import { findOfficialPackageByName, isPeakSeasonMonth } from '@/config/official-packages';
+import { getPaymentChannelById } from '@/config/payment-channels';
+import {
+  clearConciergeBookingPrefill,
+  CONCIERGE_BOOKING_PREFILL_EVENT,
+  CONCIERGE_BOOKING_PREFILL_KEY,
+  extractBookingPrefillFromContext,
+  parsePhoneIntoBookingFields,
+  readConciergeBookingPrefill,
+  type ConciergeBookingPrefill,
+} from '@/lib/chatbot/booking-prefill';
+import { DEFAULT_SITE_VISIT_TOUR_LABEL } from '@/lib/chatbot/direct-booking-flow';
+import type { ChatReply } from '@/lib/chatbot/types';
 
+type JourneyMode = 'booking' | 'ocular' | 'inquiry';
 type JourneyPhase = 'journey' | 'loading' | 'suggestions' | 'downpayment' | 'summary';
 type StepNumber = 1 | 2 | 3 | 4 | 5;
 
 const INITIAL_DOWNPAYMENT: DownpaymentDetails = {
   method: 'GCash',
+  paymentMode: 'qr',
   senderName: '',
   referenceNumber: '',
   receiptFileName: '',
+  receiptMimeType: '',
+  receiptByteSize: 0,
+  receiptPreviewUrl: '',
+  receiptFile: null,
   agreedToTerms: false,
 };
 
@@ -79,16 +133,14 @@ const JOURNEY_STEPS: readonly JourneyStepMeta[] = [
     code: 'Step 2',
     title: 'Theme & Guest Scale',
     shortTitle: 'Theme & Guests',
-    subtitle:
-      'Choose your preferred event theme and estimated headcount—one exclusive event per day.',
+    subtitle: 'Choose your preferred event theme and estimated guest count.',
   },
   {
     step: 3,
     code: 'Step 3',
     title: 'Date & Budget Range',
     shortTitle: 'Date & Budget',
-    subtitle:
-      'Check date availability, choose your celebration date, and select your target budget range.',
+    subtitle: 'Select your celebration date and target budget range.',
   },
   {
     step: 4,
@@ -102,7 +154,7 @@ const JOURNEY_STEPS: readonly JourneyStepMeta[] = [
     code: 'Step 5',
     title: 'Review & Complete Booking',
     shortTitle: 'Final Review',
-    subtitle: 'Verify every step before generating your official Zion booking summary.',
+    subtitle: 'Review your details before proceeding.',
   },
 ] as const;
 
@@ -400,16 +452,6 @@ const VENUE_ONLY_PDF_INCLUSIONS = [
   'Housekeeping & security personnel + waived corkage for outside catering and lights & sounds',
 ] as const;
 
-const COUNTRY_CODES = [
-  { value: '+63', label: 'Philippines (+63)' },
-  { value: '+1', label: 'United States (+1)' },
-  { value: '+44', label: 'United Kingdom (+44)' },
-  { value: '+61', label: 'Australia (+61)' },
-  { value: '+65', label: 'Singapore (+65)' },
-  { value: '+81', label: 'Japan (+81)' },
-  { value: '+971', label: 'UAE (+971)' },
-] as const;
-
 const LOADING_MESSAGES = [
   'Evaluating your selected theme, guest count & budget…',
   'Ranking best-match & best-value official Zion packages…',
@@ -465,236 +507,38 @@ const INITIAL_FORM_STATE: JourneyFormState = {
   notes: '',
 };
 
-function validateFullName(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return 'Please enter the client’s full name.';
-  }
-  if (trimmed.length < 3) {
-    return 'Full name must be at least 3 characters.';
-  }
-  if (!/^[a-zA-ZÀ-ÿ'’.\-\s]+$/.test(trimmed)) {
-    return 'Full name can only contain letters, spaces, hyphens, or apostrophes.';
-  }
-  const wordParts = trimmed.split(/\s+/).filter((part) => /[a-zA-ZÀ-ÿ]/.test(part));
-  if (wordParts.length < 2) {
-    return 'Please enter both first and last name.';
-  }
-  return '';
+function createInitialOcularFormState(base?: Partial<JourneyFormState>): OcularVisitFormState {
+  const manila = getManilaNowInfo();
+  return {
+    visitTiming: 'today',
+    visitDate: manila.todayIso,
+    timeSlot: '',
+    fullName: base?.fullName ?? '',
+    email: base?.email ?? '',
+    countryCode: base?.countryCode ?? '+63',
+    phoneNumber: base?.phoneNumber ?? '',
+    facebookAccount: base?.facebookAccount ?? '',
+    notes: '',
+    visitorPhotoFile: null,
+    visitorPhotoName: '',
+    visitorPhotoByteSize: 0,
+    visitorPhotoPreviewUrl: '',
+  };
 }
 
-function validateEmail(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return 'Please enter an official email address for your booking confirmation.';
-  }
-  if (trimmed.includes('..') || !/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(trimmed)) {
-    return 'Please enter a valid email address (e.g., name@domain.com).';
-  }
-  return '';
-}
-
-interface CountryPhoneRule {
-  readonly placeholder: string;
-  readonly maxDigits: number;
-  readonly groups: readonly number[];
-  readonly stripLeadingZero: boolean;
-  readonly pattern: RegExp;
-  readonly errorMessage: string;
-}
-
-const COUNTRY_PHONE_RULES: Record<string, CountryPhoneRule> = {
-  '+63': {
-    placeholder: '917 123 4567',
-    maxDigits: 10,
-    groups: [3, 3, 4],
-    stripLeadingZero: true,
-    pattern: /^9\d{9}$/,
-    errorMessage:
-      'Philippine mobile numbers must start with 9 and have 10 digits (e.g., 917 123 4567).',
-  },
-  '+1': {
-    placeholder: '212 555 0198',
-    maxDigits: 10,
-    groups: [3, 3, 4],
-    stripLeadingZero: false,
-    pattern: /^[2-9]\d{9}$/,
-    errorMessage: 'US numbers must start with 2–9 and have 10 digits (e.g., 212 555 0198).',
-  },
-  '+44': {
-    placeholder: '7700 900123',
-    maxDigits: 10,
-    groups: [4, 6],
-    stripLeadingZero: true,
-    pattern: /^7\d{9}$/,
-    errorMessage: 'UK mobile numbers must start with 7 and have 10 digits (e.g., 7700 900123).',
-  },
-  '+61': {
-    placeholder: '412 345 678',
-    maxDigits: 9,
-    groups: [3, 3, 3],
-    stripLeadingZero: true,
-    pattern: /^4\d{8}$/,
-    errorMessage:
-      'Australian mobile numbers must start with 4 and have 9 digits (e.g., 412 345 678).',
-  },
-  '+65': {
-    placeholder: '8123 4567',
-    maxDigits: 8,
-    groups: [4, 4],
-    stripLeadingZero: false,
-    pattern: /^[89]\d{7}$/,
-    errorMessage:
-      'Singapore mobile numbers must start with 8 or 9 and have 8 digits (e.g., 8123 4567).',
-  },
-  '+81': {
-    placeholder: '90 1234 5678',
-    maxDigits: 10,
-    groups: [2, 4, 4],
-    stripLeadingZero: true,
-    pattern: /^[789]0\d{8}$/,
-    errorMessage:
-      'Japanese mobile numbers must start with 70, 80, or 90 and have 10 digits (e.g., 90 1234 5678).',
-  },
-  '+971': {
-    placeholder: '50 123 4567',
-    maxDigits: 9,
-    groups: [2, 3, 4],
-    stripLeadingZero: true,
-    pattern: /^5\d{8}$/,
-    errorMessage: 'UAE mobile numbers must start with 5 and have 9 digits (e.g., 50 123 4567).',
-  },
-};
-
-function getPhoneRule(countryCode: string): CountryPhoneRule {
-  return COUNTRY_PHONE_RULES[countryCode] ?? COUNTRY_PHONE_RULES['+63'];
-}
-
-function formatPhoneForCountry(countryCode: string, rawValue: string): string {
-  const rule = getPhoneRule(countryCode);
-  let digits = rawValue.replace(/\D/g, '');
-  if (rule.stripLeadingZero && digits.startsWith('0')) {
-    digits = digits.replace(/^0+/, '');
-  }
-  digits = digits.slice(0, rule.maxDigits);
-
-  const parts: string[] = [];
-  let cursor = 0;
-  for (const size of rule.groups) {
-    if (cursor >= digits.length) break;
-    parts.push(digits.slice(cursor, cursor + size));
-    cursor += size;
-  }
-  if (cursor < digits.length) {
-    parts.push(digits.slice(cursor));
-  }
-  return parts.join(' ');
-}
-
-function validatePhone(countryCode: string, value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return 'Please enter an active mobile number.';
-  }
-  if (!/^[0-9\s\-().]+$/.test(trimmed)) {
-    return 'Mobile number can only contain digits, spaces, or hyphens.';
-  }
-  const rule = getPhoneRule(countryCode);
-  let digits = trimmed.replace(/\D/g, '');
-  if (rule.stripLeadingZero && digits.startsWith('0')) {
-    digits = digits.replace(/^0+/, '');
-  }
-  if (!rule.pattern.test(digits)) {
-    return rule.errorMessage;
-  }
-  return '';
-}
-
-function validateFacebookAccount(value: string): string {
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return 'Please enter your Facebook account name or profile link.';
-  }
-  if (trimmed.length < 3) {
-    return 'Facebook account must be at least 3 characters.';
-  }
-  if (/^(?:https?:\/\/|www\.|m\.|facebook\.com|fb\.com)/i.test(trimmed)) {
-    if (
-      !/^(?:https?:\/\/)?(?:www\.|m\.)?(?:facebook\.com|fb\.com)\/[a-zA-Z0-9._?=&%-]{2,}\/?$/i.test(
-        trimmed,
-      )
-    ) {
-      return 'Enter a valid Facebook profile URL (e.g., facebook.com/yourname).';
-    }
-    return '';
-  }
-  if (!/[a-zA-Z0-9]{2,}/.test(trimmed)) {
-    return 'Enter a valid Facebook account name, handle, or profile link.';
-  }
-  return '';
-}
-
-function getTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-function formatReadableDate(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'Flexible / To be decided';
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(y, m - 1, d));
-}
-
-function generateBookingReference(): string {
-  const year = new Date().getFullYear();
-  const suffix = Math.floor(1000 + Math.random() * 9000);
-  return `ZION-${year}-${suffix}`;
-}
-
-function getGuestScaleLabel(count: number): string {
-  if (count <= 0) return 'Enter Headcount';
-  if (count <= 50) return 'Intimate Gathering';
-  if (count <= 100) return 'Classic Celebration';
-  return 'Grand Reception';
-}
-
-/**
- * Deterministic schedule preview indicator for upcoming dates:
- * - 'booked': date already reserved for an exclusive event
- * - 'unavailable': blocked for maintenance / private hold
- * - 'inquired': available, but another client is actively inquiring (high demand)
- * - 'available': open for exclusive full-day reservation
- */
-function resolveScheduleStatus(iso: string): ZionDateStatus {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'available';
-  const [year, month, day] = iso.split('-').map(Number);
-  const dateObj = new Date(year, month - 1, day);
-  const weekday = dateObj.getDay();
-  const hash = (year * 31 + month * 17 + day * 13) % 19;
-
-  // Mondays on periodic maintenance cycles are marked unavailable
-  if (weekday === 1 && day % 3 === 0) {
-    return 'unavailable';
-  }
-  // Select peak weekend dates are marked already booked
-  if ((weekday === 6 || weekday === 0) && (hash === 2 || hash === 7 || hash === 14)) {
-    return 'booked';
-  }
-  if (hash === 5) {
-    return 'booked';
-  }
-  // High-demand dates where another client is also inquiring
-  if (weekday === 5 || weekday === 6 || hash === 3 || hash === 9 || hash === 15) {
-    return 'inquired';
-  }
-  return 'available';
+function createInitialInquiryFlowState(base?: Partial<JourneyFormState>): InquiryFlowFormState {
+  return {
+    fullName: base?.fullName ?? '',
+    email: base?.email ?? '',
+    countryCode: base?.countryCode ?? '+63',
+    phoneNumber: base?.phoneNumber ?? '',
+    facebookAccount: base?.facebookAccount ?? '',
+    eventType: base?.eventType ?? '',
+    packageName: base?.packageTier ?? '',
+    guestCount: base?.guestCount ?? 80,
+    eventDate: base?.eventDate ?? '',
+    notes: '',
+  };
 }
 
 function normalizeBookingEventParam(raw: string | null): string {
@@ -711,9 +555,17 @@ function normalizeBookingEventParam(raw: string | null): string {
   return '';
 }
 
+function normalizeBookingDateParam(raw: string | null | undefined, todayIso: string): string {
+  if (!raw) return '';
+  const candidate = raw.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(candidate)) return '';
+  return candidate >= todayIso ? candidate : '';
+}
+
 function buildInitialBookingFormState(
   searchParams: ReturnType<typeof useSearchParams>,
 ): JourneyFormState {
+  const todayIso = getTodayIso();
   const mappedEvent = normalizeBookingEventParam(searchParams.get('eventType'));
   const rawPackage = searchParams.get('packageTier');
   const matchedPkg = rawPackage ? findOfficialPackageByName(rawPackage, mappedEvent) : undefined;
@@ -723,17 +575,100 @@ function buildInitialBookingFormState(
     Number.isFinite(parsedGuests) && parsedGuests >= 10 && parsedGuests <= 500
       ? parsedGuests
       : INITIAL_FORM_STATE.guestCount;
+  const fullName = (searchParams.get('fullName') ?? '').trim().slice(0, 100);
+  const email = (searchParams.get('email') ?? '').trim().toLowerCase().slice(0, 254);
+  const rawPhone = (searchParams.get('phone') ?? '').trim();
+  const parsedPhone = rawPhone
+    ? parsePhoneIntoBookingFields(rawPhone)
+    : { countryCode: INITIAL_FORM_STATE.countryCode, phoneNumber: '' };
+  const formattedPhone = parsedPhone.phoneNumber
+    ? formatPhoneForCountry(parsedPhone.countryCode, parsedPhone.phoneNumber)
+    : '';
+  const eventDate = normalizeBookingDateParam(searchParams.get('eventDate'), todayIso);
 
   return {
     ...INITIAL_FORM_STATE,
     eventType: mappedEvent,
     packageTier: mappedPackage || (mappedEvent === 'Venue Only' ? 'Venue Only' : ''),
     guestCount,
+    eventDate,
+    fullName,
+    email,
+    countryCode: parsedPhone.countryCode,
+    phoneNumber: formattedPhone,
+  };
+}
+
+function mergeConciergePrefillIntoForm(
+  prev: JourneyFormState,
+  prefill: ConciergeBookingPrefill,
+  todayIso: string,
+): { next: JourneyFormState; changed: boolean } {
+  const mappedEvent = !prev.eventType ? normalizeBookingEventParam(prefill.eventType ?? null) : '';
+  const resolvedEvent = prev.eventType || mappedEvent;
+  const matchedPkg =
+    !prev.packageTier && prefill.packageTier
+      ? findOfficialPackageByName(prefill.packageTier, resolvedEvent)
+      : undefined;
+  const mappedPackage =
+    !prev.packageTier &&
+    (matchedPkg?.shortName || (mappedEvent === 'Venue Only' ? 'Venue Only' : ''))
+      ? matchedPkg?.shortName || 'Venue Only'
+      : '';
+  const mappedGuests =
+    prev.guestCount === INITIAL_FORM_STATE.guestCount &&
+    typeof prefill.guestCount === 'number' &&
+    prefill.guestCount >= 10 &&
+    prefill.guestCount <= 500
+      ? prefill.guestCount
+      : prev.guestCount;
+  const mappedDate = !prev.eventDate ? normalizeBookingDateParam(prefill.eventDate, todayIso) : '';
+  const mappedName =
+    !prev.fullName.trim() && prefill.fullName ? prefill.fullName.trim().slice(0, 100) : '';
+  const mappedEmail =
+    !prev.email.trim() && prefill.email ? prefill.email.trim().toLowerCase().slice(0, 254) : '';
+  const parsedPhone =
+    !prev.phoneNumber.trim() && prefill.phone ? parsePhoneIntoBookingFields(prefill.phone) : null;
+  const mappedPhone = parsedPhone?.phoneNumber
+    ? formatPhoneForCountry(parsedPhone.countryCode, parsedPhone.phoneNumber)
+    : '';
+
+  const changed = Boolean(
+    mappedEvent ||
+    mappedPackage ||
+    mappedGuests !== prev.guestCount ||
+    mappedDate ||
+    mappedName ||
+    mappedEmail ||
+    mappedPhone,
+  );
+  if (!changed) return { next: prev, changed: false };
+
+  return {
+    changed: true,
+    next: {
+      ...prev,
+      ...(mappedEvent ? { eventType: mappedEvent } : {}),
+      ...(mappedPackage ? { packageTier: mappedPackage } : {}),
+      guestCount: mappedGuests,
+      ...(mappedDate ? { eventDate: mappedDate } : {}),
+      ...(mappedName ? { fullName: mappedName } : {}),
+      ...(mappedEmail ? { email: mappedEmail } : {}),
+      ...(mappedPhone && parsedPhone
+        ? { countryCode: parsedPhone.countryCode, phoneNumber: mappedPhone }
+        : {}),
+    },
   };
 }
 
 export default function BookingJourneyClient() {
   const searchParams = useSearchParams();
+  const [journeyMode, setJourneyMode] = useState<JourneyMode>(() => {
+    const rawMode = (searchParams.get('mode') ?? '').trim().toLowerCase();
+    if (rawMode === 'ocular' || rawMode === 'visit' || rawMode === 'site_visit') return 'ocular';
+    if (rawMode === 'inquiry' || rawMode === 'inquiries') return 'inquiry';
+    return 'booking';
+  });
   const [phase, setPhase] = useState<JourneyPhase>('journey');
   const [currentStep, setCurrentStep] = useState<StepNumber>(1);
   const [form, setForm] = useState<JourneyFormState>(() =>
@@ -741,6 +676,13 @@ export default function BookingJourneyClient() {
   );
   const [highestUnlocked, setHighestUnlocked] = useState<StepNumber>(() =>
     normalizeBookingEventParam(searchParams.get('eventType')) ? 2 : 1,
+  );
+  const [conciergePrefillNotice, setConciergePrefillNotice] = useState<{
+    ticketNumber?: string;
+  } | null>(() =>
+    searchParams.get('fromConcierge') === '1'
+      ? { ticketNumber: searchParams.get('ticket')?.trim() || undefined }
+      : null,
   );
   const [touchedStep4, setTouchedStep4] =
     useState<Record<Step4Field, boolean>>(INITIAL_TOUCHED_STEP4);
@@ -756,9 +698,98 @@ export default function BookingJourneyClient() {
     type: 'success' | 'error';
     text: string;
   } | null>(null);
+  const [bookingEmailDelivery, setBookingEmailDelivery] = useState<{
+    emailSent: boolean;
+    emailQueued: boolean;
+  }>({ emailSent: false, emailQueued: false });
+
+  // Dedicated Ocular Visit mode state
+  const [ocularPhase, setOcularPhase] = useState<'journey' | 'summary'>('journey');
+  const [ocularStep, setOcularStep] = useState<1 | 2 | 3>(1);
+  const [ocularHighestUnlocked, setOcularHighestUnlocked] = useState<1 | 2 | 3>(1);
+  const [ocularForm, setOcularForm] = useState<OcularVisitFormState>(() =>
+    createInitialOcularFormState(buildInitialBookingFormState(searchParams)),
+  );
+  const [ocularError, setOcularError] = useState('');
+  const [isSubmittingOcular, setIsSubmittingOcular] = useState(false);
+  const [ocularResult, setOcularResult] = useState<OcularVisitSubmissionResult | null>(null);
+
+  // Dedicated Event Inquiries mode state (mirrors Zeni's 5-step flow)
+  const [inquiryPhase, setInquiryPhase] = useState<'journey' | 'summary'>('journey');
+  const [inquiryStep, setInquiryStep] = useState<StepNumber>(1);
+  const [inquiryHighestUnlocked, setInquiryHighestUnlocked] = useState<StepNumber>(1);
+  const [inquiryFlowForm, setInquiryFlowForm] = useState<InquiryFlowFormState>(() =>
+    createInitialInquiryFlowState(buildInitialBookingFormState(searchParams)),
+  );
+  const [inquiryFlowError, setInquiryFlowError] = useState('');
+  const [isSubmittingInquiryFlow, setIsSubmittingInquiryFlow] = useState(false);
+  const [inquiryFlowResult, setInquiryFlowResult] = useState<InquirySubmissionResult | null>(null);
 
   const stageTopRef = useRef<HTMLDivElement>(null);
   const todayIso = useMemo(() => getTodayIso(), []);
+  const applyConciergePrefill = useCallback(
+    (prefill: ConciergeBookingPrefill | null) => {
+      if (!prefill) return;
+      setForm((prev) => {
+        const merged = mergeConciergePrefillIntoForm(prev, prefill, todayIso);
+        if (merged.changed) {
+          if (merged.next.eventType) {
+            setHighestUnlocked((current) => (current < 2 ? 2 : current));
+          }
+          setConciergePrefillNotice({ ticketNumber: prefill.ticketNumber });
+          return merged.next;
+        }
+        return prev;
+      });
+    },
+    [todayIso],
+  );
+
+  // Automatically hydrate client primary details captured by Zeni (works even when n8n is down)
+  // from both local browser sync and the encrypted PostgreSQL chatbot session.
+  useEffect(() => {
+    let cancelled = false;
+    const localDraft = readConciergeBookingPrefill();
+    if (localDraft) {
+      queueMicrotask(() => {
+        if (!cancelled) applyConciergePrefill(localDraft);
+      });
+    }
+    void fetch('/api/client/chatbot', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { reply?: ChatReply | null } | null) => {
+        if (cancelled || !payload?.reply?.context) return;
+        const fromSession = extractBookingPrefillFromContext(payload.reply.context);
+        if (fromSession) {
+          applyConciergePrefill(fromSession);
+        }
+      })
+      .catch(() => {
+        // Ignore silent background session check errors cleanly.
+      });
+
+    const handlePrefillEvent = (event: Event) => {
+      const detail = (event as CustomEvent<ConciergeBookingPrefill | null>).detail;
+      if (detail) {
+        applyConciergePrefill(detail);
+      }
+    };
+    const handleStorageEvent = (event: StorageEvent) => {
+      if (event.key !== CONCIERGE_BOOKING_PREFILL_KEY) return;
+      const refreshed = readConciergeBookingPrefill();
+      if (refreshed) {
+        applyConciergePrefill(refreshed);
+      }
+    };
+
+    window.addEventListener(CONCIERGE_BOOKING_PREFILL_EVENT, handlePrefillEvent);
+    window.addEventListener('storage', handleStorageEvent);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(CONCIERGE_BOOKING_PREFILL_EVENT, handlePrefillEvent);
+      window.removeEventListener('storage', handleStorageEvent);
+    };
+  }, [applyConciergePrefill]);
   const getDateStatus = useCallback((iso: string) => resolveScheduleStatus(iso), []);
   const selectedDateStatus = useMemo(
     () => (form.eventDate ? resolveScheduleStatus(form.eventDate) : null),
@@ -896,6 +927,27 @@ export default function BookingJourneyClient() {
     return Math.round(((currentStep - 1) / (JOURNEY_STEPS.length - 1)) * 100);
   }, [phase, currentStep]);
 
+  const receiptPreviewUrlRef = useRef('');
+  useEffect(() => {
+    receiptPreviewUrlRef.current = downpayment.receiptPreviewUrl;
+  }, [downpayment.receiptPreviewUrl]);
+
+  const visitorPhotoPreviewUrlRef = useRef('');
+  useEffect(() => {
+    visitorPhotoPreviewUrlRef.current = ocularForm.visitorPhotoPreviewUrl;
+  }, [ocularForm.visitorPhotoPreviewUrl]);
+
+  useEffect(() => {
+    return () => {
+      if (receiptPreviewUrlRef.current.startsWith('blob:')) {
+        URL.revokeObjectURL(receiptPreviewUrlRef.current);
+      }
+      if (visitorPhotoPreviewUrlRef.current.startsWith('blob:')) {
+        URL.revokeObjectURL(visitorPhotoPreviewUrlRef.current);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (phase !== 'loading') {
       return;
@@ -1016,18 +1068,37 @@ export default function BookingJourneyClient() {
   };
 
   const handleNextStep = () => {
-    const error = validateStep(currentStep);
-    if (error) {
-      if (currentStep === 4 || currentStep === 5) {
-        setTouchedStep4({
-          fullName: true,
-          email: true,
-          phoneNumber: true,
-          facebookAccount: true,
-        });
+    if (currentStep === 5) {
+      for (const section of [1, 2, 3, 4] as const) {
+        const sectionError = validateStep(section);
+        if (sectionError) {
+          if (section === 4) {
+            setTouchedStep4({
+              fullName: true,
+              email: true,
+              phoneNumber: true,
+              facebookAccount: true,
+            });
+          }
+          setEditingReviewStep(section);
+          setStepError(sectionError);
+          return;
+        }
       }
-      setStepError(error);
-      return;
+    } else {
+      const error = validateStep(currentStep);
+      if (error) {
+        if (currentStep === 4) {
+          setTouchedStep4({
+            fullName: true,
+            email: true,
+            phoneNumber: true,
+            facebookAccount: true,
+          });
+        }
+        setStepError(error);
+        return;
+      }
     }
 
     setStepError('');
@@ -1099,27 +1170,484 @@ export default function BookingJourneyClient() {
   };
 
   const handleResetJourney = () => {
+    clearConciergeBookingPrefill();
+    setConciergePrefillNotice(null);
     setForm(INITIAL_FORM_STATE);
     setTouchedStep4(INITIAL_TOUCHED_STEP4);
     setEditingReviewStep(null);
     setSelectedPackageId('');
-    setDownpayment(INITIAL_DOWNPAYMENT);
+    setDownpayment((prev) => {
+      if (prev.receiptPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.receiptPreviewUrl);
+      }
+      return INITIAL_DOWNPAYMENT;
+    });
     setCurrentStep(1);
     setHighestUnlocked(1);
     setStepError('');
     setInquiryFeedback(null);
+    setBookingEmailDelivery({ emailSent: false, emailQueued: false });
     setBookingRef('');
     setPhase('journey');
     scrollToTopOfJourney();
   };
 
-  const handleSendToZion = async () => {
+  const getSharedPrimaryContact = () => {
+    if (journeyMode === 'ocular') {
+      return {
+        fullName: ocularForm.fullName,
+        email: ocularForm.email,
+        countryCode: ocularForm.countryCode,
+        phoneNumber: ocularForm.phoneNumber,
+        facebookAccount: ocularForm.facebookAccount,
+      };
+    }
+    if (journeyMode === 'inquiry') {
+      return {
+        fullName: inquiryFlowForm.fullName,
+        email: inquiryFlowForm.email,
+        countryCode: inquiryFlowForm.countryCode,
+        phoneNumber: inquiryFlowForm.phoneNumber,
+        facebookAccount: inquiryFlowForm.facebookAccount,
+      };
+    }
+    return {
+      fullName: form.fullName,
+      email: form.email,
+      countryCode: form.countryCode,
+      phoneNumber: form.phoneNumber,
+      facebookAccount: form.facebookAccount,
+    };
+  };
+
+  const handleSwitchJourneyMode = (targetMode: JourneyMode) => {
+    if (targetMode === journeyMode) return;
+    const shared = getSharedPrimaryContact();
+
+    if (targetMode === 'ocular') {
+      setOcularForm((prev) => ({
+        ...prev,
+        fullName: prev.fullName.trim() ? prev.fullName : shared.fullName,
+        email: prev.email.trim() ? prev.email : shared.email,
+        countryCode: prev.phoneNumber.trim() ? prev.countryCode : shared.countryCode,
+        phoneNumber: prev.phoneNumber.trim() ? prev.phoneNumber : shared.phoneNumber,
+        facebookAccount: prev.facebookAccount.trim()
+          ? prev.facebookAccount
+          : shared.facebookAccount,
+      }));
+      setOcularError('');
+    } else if (targetMode === 'inquiry') {
+      setInquiryFlowForm((prev) => ({
+        ...prev,
+        fullName: prev.fullName.trim() ? prev.fullName : shared.fullName,
+        email: prev.email.trim() ? prev.email : shared.email,
+        countryCode: prev.phoneNumber.trim() ? prev.countryCode : shared.countryCode,
+        phoneNumber: prev.phoneNumber.trim() ? prev.phoneNumber : shared.phoneNumber,
+        facebookAccount: prev.facebookAccount.trim()
+          ? prev.facebookAccount
+          : shared.facebookAccount,
+        eventType: prev.eventType || form.eventType,
+        guestCount: prev.guestCount || form.guestCount,
+        eventDate: prev.eventDate || form.eventDate,
+      }));
+      setInquiryFlowError('');
+    } else {
+      setForm((prev) => ({
+        ...prev,
+        fullName: prev.fullName.trim() ? prev.fullName : shared.fullName,
+        email: prev.email.trim() ? prev.email : shared.email,
+        countryCode: prev.phoneNumber.trim() ? prev.countryCode : shared.countryCode,
+        phoneNumber: prev.phoneNumber.trim() ? prev.phoneNumber : shared.phoneNumber,
+        facebookAccount: prev.facebookAccount.trim()
+          ? prev.facebookAccount
+          : shared.facebookAccount,
+      }));
+      setStepError('');
+    }
+
+    setJourneyMode(targetMode);
+    scrollToTopOfJourney();
+  };
+
+  const handleSelectVisitorPhoto = (file: File | null, errorMessage?: string) => {
+    setOcularForm((prev) => {
+      if (prev.visitorPhotoPreviewUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(prev.visitorPhotoPreviewUrl);
+      }
+      if (!file) {
+        return {
+          ...prev,
+          visitorPhotoFile: null,
+          visitorPhotoName: '',
+          visitorPhotoByteSize: 0,
+          visitorPhotoPreviewUrl: '',
+        };
+      }
+      return {
+        ...prev,
+        visitorPhotoFile: file,
+        visitorPhotoName: file.name,
+        visitorPhotoByteSize: file.size,
+        visitorPhotoPreviewUrl: URL.createObjectURL(file),
+      };
+    });
+    if (errorMessage) {
+      setOcularError(errorMessage);
+    } else {
+      setOcularError('');
+    }
+  };
+
+  const validateOcularStep = (stepToCheck: 1 | 2 | 3): string => {
+    if (stepToCheck === 1) {
+      const evalDate = evaluateOcularVisitDate(ocularForm.visitDate);
+      if (!evalDate.ok) return evalDate.error ?? 'Please select a valid ocular visit date.';
+      if (!ocularForm.timeSlot) return 'Please choose your preferred viewing time slot.';
+      return '';
+    }
+    if (stepToCheck === 2) {
+      return (
+        validateFullName(ocularForm.fullName) ||
+        validateEmail(ocularForm.email) ||
+        validatePhone(ocularForm.countryCode, ocularForm.phoneNumber) ||
+        validateFacebookAccount(ocularForm.facebookAccount)
+      );
+    }
+    return validateOcularStep(1) || validateOcularStep(2);
+  };
+
+  const handleOcularNextStep = () => {
+    const err = validateOcularStep(ocularStep);
+    if (err) {
+      setOcularError(err);
+      return;
+    }
+    setOcularError('');
+    if (ocularStep < 3) {
+      const next = (ocularStep + 1) as 1 | 2 | 3;
+      setOcularStep(next);
+      setOcularHighestUnlocked((prev) => (next > prev ? next : prev));
+      scrollToTopOfJourney();
+    }
+  };
+
+  const handleOcularPrevStep = () => {
+    setOcularError('');
+    if (ocularStep > 1) {
+      setOcularStep((prev) => (prev - 1) as 1 | 2 | 3);
+      scrollToTopOfJourney();
+    }
+  };
+
+  const handleSubmitOcularVisit = async () => {
+    if (isSubmittingOcular) return;
+    const err = validateOcularStep(3);
+    if (err) {
+      setOcularError(err);
+      return;
+    }
+
+    setIsSubmittingOcular(true);
+    setOcularError('');
+    const visitRef = generateOcularVisitReference();
+    const visitDateReadable = formatReadableDate(ocularForm.visitDate);
+
+    const summaryLines = [
+      `Ocular Visit Reference: ${visitRef}`,
+      `Visit Date: ${visitDateReadable}`,
+      `Preferred Time Slot: ${ocularForm.timeSlot}`,
+      `Included Settings: ${DEFAULT_SITE_VISIT_TOUR_LABEL}`,
+      `Facebook Account: ${ocularForm.facebookAccount.trim()}`,
+      ocularForm.visitorPhotoName
+        ? `Visitor Identification Photo: ${ocularForm.visitorPhotoName}`
+        : 'Visitor Identification Photo: Not provided (Optional)',
+      ocularForm.notes.trim() ? `Visitor Notes: ${ocularForm.notes.trim()}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const payloadForm = new FormData();
+    payloadForm.set('sourcePage', 'booking_ocular_visit');
+    payloadForm.set('bookingReference', visitRef);
+    payloadForm.set('fullName', ocularForm.fullName.trim());
+    payloadForm.set('email', ocularForm.email.trim());
+    payloadForm.set('phone', `${ocularForm.countryCode} ${ocularForm.phoneNumber.trim()}`);
+    payloadForm.set('facebookAccount', ocularForm.facebookAccount.trim());
+    payloadForm.set('subject', `Ocular Visit Appointment (${visitRef})`);
+    payloadForm.set('eventInterest', 'Ocular Visit');
+    payloadForm.set('packageInterest', DEFAULT_SITE_VISIT_TOUR_LABEL);
+    payloadForm.set('ocularVisitDate', ocularForm.visitDate);
+    payloadForm.set('ocularVisitDateReadable', visitDateReadable);
+    payloadForm.set('ocularVisitTimeSlot', ocularForm.timeSlot);
+    payloadForm.set('preferredContactTime', ocularForm.timeSlot);
+    payloadForm.set('clientNotes', ocularForm.notes.trim());
+    payloadForm.set('message', summaryLines);
+    if (ocularForm.visitorPhotoFile) {
+      payloadForm.set(
+        'visitorPhoto',
+        ocularForm.visitorPhotoFile,
+        ocularForm.visitorPhotoFile.name,
+      );
+    }
+
+    try {
+      const response = await fetch('/api/client/inquiries', {
+        method: 'POST',
+        body: payloadForm,
+      });
+      const data = (await response.json().catch(() => null)) as {
+        inquiryReference?: string;
+        bookingReference?: string;
+        emailSent?: boolean;
+        emailQueued?: boolean;
+        emailRecipient?: string;
+        visitorPhoto?: { url?: string };
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        setOcularError(
+          data?.error ??
+            'Unable to schedule your ocular visit right now. Please try again or reach us via Contact Us.',
+        );
+      } else {
+        setOcularResult({
+          referenceNumber: data?.bookingReference || visitRef,
+          inquiryReference: data?.inquiryReference || visitRef,
+          emailSent: Boolean(data?.emailSent),
+          emailQueued: Boolean(data?.emailQueued),
+          emailRecipient: data?.emailRecipient || ocularForm.email.trim(),
+          visitorPhotoUrl: data?.visitorPhoto?.url,
+        });
+        setOcularPhase('summary');
+        scrollToTopOfJourney();
+      }
+    } catch {
+      setOcularError(
+        'Network error while scheduling your ocular visit. Please check your connection and try again.',
+      );
+    } finally {
+      setIsSubmittingOcular(false);
+    }
+  };
+
+  const handleResetOcularVisit = () => {
+    if (ocularForm.visitorPhotoPreviewUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(ocularForm.visitorPhotoPreviewUrl);
+    }
+    setOcularForm(createInitialOcularFormState());
+    setOcularStep(1);
+    setOcularHighestUnlocked(1);
+    setOcularError('');
+    setOcularResult(null);
+    setOcularPhase('journey');
+    scrollToTopOfJourney();
+  };
+
+  const validateInquiryFlowStep = (stepToCheck: StepNumber): string => {
+    if (stepToCheck === 1) {
+      return (
+        validateFullName(inquiryFlowForm.fullName) ||
+        validateEmail(inquiryFlowForm.email) ||
+        validatePhone(inquiryFlowForm.countryCode, inquiryFlowForm.phoneNumber) ||
+        validateFacebookAccount(inquiryFlowForm.facebookAccount)
+      );
+    }
+    if (stepToCheck === 2) {
+      return inquiryFlowForm.eventType
+        ? ''
+        : 'Please select the type of event you are inquiring about.';
+    }
+    if (stepToCheck === 3) {
+      return inquiryFlowForm.packageName
+        ? ''
+        : 'Please choose a preferred package or Custom Proposal.';
+    }
+    if (stepToCheck === 4) {
+      return Number.isFinite(inquiryFlowForm.guestCount) && inquiryFlowForm.guestCount >= 1
+        ? ''
+        : 'Please enter a valid estimated guest count.';
+    }
+    if (!inquiryFlowForm.eventDate) {
+      return 'Please pick your target event date to complete your inquiry.';
+    }
+    const status = resolveScheduleStatus(inquiryFlowForm.eventDate);
+    if (status === 'booked' || status === 'unavailable') {
+      return 'That date is currently unavailable. Please select an open date.';
+    }
+    return '';
+  };
+
+  const handleInquiryNextStep = () => {
+    const err = validateInquiryFlowStep(inquiryStep);
+    if (err) {
+      setInquiryFlowError(err);
+      return;
+    }
+    setInquiryFlowError('');
+    if (inquiryStep < 5) {
+      const next = (inquiryStep + 1) as StepNumber;
+      setInquiryStep(next);
+      setInquiryHighestUnlocked((prev) => (next > prev ? next : prev));
+      scrollToTopOfJourney();
+    }
+  };
+
+  const handleInquiryPrevStep = () => {
+    setInquiryFlowError('');
+    if (inquiryStep > 1) {
+      setInquiryStep((prev) => (prev - 1) as StepNumber);
+      scrollToTopOfJourney();
+    }
+  };
+
+  const handleSubmitInquiryFlow = async () => {
+    if (isSubmittingInquiryFlow) return;
+    for (const s of [1, 2, 3, 4, 5] as const) {
+      const err = validateInquiryFlowStep(s);
+      if (err) {
+        setInquiryFlowError(err);
+        return;
+      }
+    }
+
+    setIsSubmittingInquiryFlow(true);
+    setInquiryFlowError('');
+    const ticketRef = generateInquiryTicketReference();
+    const dateReadable = formatReadableDate(inquiryFlowForm.eventDate);
+    const summaryLines = [
+      `Inquiry Ticket: ${ticketRef}`,
+      `Event Type: ${inquiryFlowForm.eventType}`,
+      `Preferred Package: ${inquiryFlowForm.packageName}`,
+      `Estimated Guests: ${inquiryFlowForm.guestCount} pax`,
+      `Target Event Date: ${dateReadable}`,
+      `Facebook Account: ${inquiryFlowForm.facebookAccount.trim()}`,
+      inquiryFlowForm.notes.trim() ? `Client Notes: ${inquiryFlowForm.notes.trim()}` : null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    try {
+      const response = await fetch('/api/client/inquiries', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sourcePage: 'booking_inquiry',
+          bookingReference: ticketRef,
+          fullName: inquiryFlowForm.fullName.trim(),
+          email: inquiryFlowForm.email.trim(),
+          phone: `${inquiryFlowForm.countryCode} ${inquiryFlowForm.phoneNumber.trim()}`,
+          facebookAccount: inquiryFlowForm.facebookAccount.trim(),
+          subject: `Event Inquiry (${ticketRef})`,
+          eventInterest: inquiryFlowForm.eventType,
+          packageInterest: inquiryFlowForm.packageName,
+          guestCount: inquiryFlowForm.guestCount,
+          eventDate: inquiryFlowForm.eventDate,
+          eventDateReadable: dateReadable,
+          clientNotes: inquiryFlowForm.notes.trim(),
+          message: summaryLines,
+        }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        inquiryReference?: string;
+        bookingReference?: string;
+        emailSent?: boolean;
+        emailQueued?: boolean;
+        emailRecipient?: string;
+        error?: string;
+      } | null;
+
+      if (!response.ok) {
+        setInquiryFlowError(
+          data?.error ??
+            'Unable to submit your event inquiry right now. Please try again or contact Zion directly.',
+        );
+      } else {
+        setInquiryFlowResult({
+          referenceNumber: data?.bookingReference || ticketRef,
+          inquiryReference: data?.inquiryReference || ticketRef,
+          emailSent: Boolean(data?.emailSent),
+          emailQueued: Boolean(data?.emailQueued),
+          emailRecipient: data?.emailRecipient || inquiryFlowForm.email.trim(),
+        });
+        setInquiryPhase('summary');
+        scrollToTopOfJourney();
+      }
+    } catch {
+      setInquiryFlowError(
+        'Network error while submitting your event inquiry. Please check your connection and try again.',
+      );
+    } finally {
+      setIsSubmittingInquiryFlow(false);
+    }
+  };
+
+  const handleResetInquiryFlow = () => {
+    setInquiryFlowForm(createInitialInquiryFlowState());
+    setInquiryStep(1);
+    setInquiryHighestUnlocked(1);
+    setInquiryFlowError('');
+    setInquiryFlowResult(null);
+    setInquiryPhase('journey');
+    scrollToTopOfJourney();
+  };
+
+  const handleProceedFromInquiryToBooking = () => {
+    const matchedPkg = findOfficialPackageByName(
+      inquiryFlowForm.packageName,
+      inquiryFlowForm.eventType,
+    );
+    const mappedEvent = normalizeBookingEventParam(inquiryFlowForm.eventType);
+    setForm((prev) => ({
+      ...prev,
+      fullName: inquiryFlowForm.fullName,
+      email: inquiryFlowForm.email,
+      countryCode: inquiryFlowForm.countryCode,
+      phoneNumber: inquiryFlowForm.phoneNumber,
+      facebookAccount: inquiryFlowForm.facebookAccount,
+      eventType: mappedEvent || prev.eventType,
+      packageTier:
+        matchedPkg?.shortName || (mappedEvent === 'Venue Only' ? 'Venue Only' : prev.packageTier),
+      guestCount: inquiryFlowForm.guestCount || prev.guestCount,
+      eventDate: inquiryFlowForm.eventDate || prev.eventDate,
+      notes: inquiryFlowForm.notes || prev.notes,
+    }));
+    if (mappedEvent) {
+      setHighestUnlocked((prev) => (prev < 2 ? 2 : prev));
+    }
+    setPhase('journey');
+    setCurrentStep(mappedEvent ? 2 : 1);
+    setJourneyMode('booking');
+    scrollToTopOfJourney();
+  };
+
+  const handleSendToZion = async (overrideBookingRef?: string) => {
     if (isSendingInquiry) return;
+    const activeBookingRef = overrideBookingRef || bookingRef || generateBookingReference();
+
+    if (!downpayment.receiptFile) {
+      setInquiryFeedback({
+        type: 'error',
+        text: 'Your payment proof screenshot is required before submitting. Please return to the Downpayment step and attach your screenshot.',
+      });
+      return;
+    }
+
     setIsSendingInquiry(true);
     setInquiryFeedback(null);
 
+    const activeChannel = getPaymentChannelById(downpayment.method);
+    const paymentModeLabel =
+      activeChannel.kind === 'cash'
+        ? 'On-Hand Cash'
+        : downpayment.paymentMode === 'qr' && activeChannel.qrCode
+          ? 'InstaPay QR Code'
+          : 'Official Account Transfer';
+    const eventDateReadable = formatReadableDate(form.eventDate);
+
     const summaryLines = [
-      `Booking Reference: ${bookingRef}`,
+      `Booking Reference: ${activeBookingRef}`,
       `Event Type: ${form.eventType}`,
       !isVenueOnlySelected && form.eventTheme ? `Event Theme: ${form.eventTheme}` : null,
       selectedRecommendation
@@ -1128,19 +1656,22 @@ export default function BookingJourneyClient() {
           : `Selected Package: ${selectedRecommendation.pkg.name} (${formatPhp(selectedRecommendation.estimatedTotal)})`
         : null,
       `Estimated Guests: ${form.guestCount} pax`,
-      `Event Date: ${formatReadableDate(form.eventDate)}`,
+      `Event Date: ${eventDateReadable}`,
       !isVenueOnlySelected ? `Budget Range: ${form.budgetRange}` : null,
       isVenueOnlySelected && form.venueCartCount > 0
         ? `Outside Food / Mobile Cart Electricity: ${form.venueCartCount} cart(s) (${formatPhp(form.venueCartCount * VENUE_ONLY_CART_ELECTRICITY_FEE)})`
         : null,
       `${isVenueOnlySelected ? 'Venue Only Options' : 'Curated Add-ons'}: ${form.addOns.length > 0 ? form.addOns.join(', ') : 'None selected'}`,
       selectedRecommendation
-        ? `Downpayment (${selectedRecommendation.pkg.downpaymentPercent}%): ${formatPhp(selectedRecommendation.downpaymentAmount)} via ${downpayment.method}`
+        ? `Downpayment (${selectedRecommendation.pkg.downpaymentPercent}%): ${formatPhp(selectedRecommendation.downpaymentAmount)} via ${activeChannel.label} (${paymentModeLabel})`
         : null,
+      activeChannel.kind !== 'cash'
+        ? `Official Recipient Account: ${activeChannel.accountName} · ${activeChannel.accountNumber}${activeChannel.accountType ? ` (${activeChannel.accountType})` : ''}`
+        : `Official Recipient: ${activeChannel.accountName}`,
       downpayment.referenceNumber.trim()
         ? `Payment Reference No.: ${downpayment.referenceNumber.trim()} (Sender: ${downpayment.senderName.trim()})`
         : null,
-      downpayment.receiptFileName ? `Receipt Attached: ${downpayment.receiptFileName}` : null,
+      `Payment Proof Screenshot: ${downpayment.receiptFileName}`,
       selectedRecommendation
         ? `Remaining Balance: ${formatPhp(selectedRecommendation.remainingBalance)}`
         : null,
@@ -1150,50 +1681,469 @@ export default function BookingJourneyClient() {
       .filter(Boolean)
       .join('\n');
 
+    const submissionForm = new FormData();
+    submissionForm.set('sourcePage', 'booking_downpayment');
+    submissionForm.set('fullName', form.fullName.trim());
+    submissionForm.set('email', form.email.trim());
+    submissionForm.set('phone', `${form.countryCode} ${form.phoneNumber.trim()}`);
+    submissionForm.set('facebookAccount', form.facebookAccount.trim());
+    submissionForm.set('subject', `Event Booking Downpayment (${activeBookingRef})`);
+    submissionForm.set('eventInterest', form.eventType);
+    if (!isVenueOnlySelected && form.eventTheme) {
+      submissionForm.set('eventTheme', form.eventTheme);
+    }
+    submissionForm.set('guestCount', String(form.guestCount));
+    submissionForm.set('eventDate', form.eventDate);
+    submissionForm.set('eventDateReadable', eventDateReadable);
+    submissionForm.set(
+      'packageInterest',
+      selectedRecommendation
+        ? isVenueOnlySelected
+          ? `Venue Only (${venueOnlyRateLabel})`
+          : selectedRecommendation.pkg.name
+        : form.packageTier,
+    );
+    if (selectedRecommendation) {
+      submissionForm.set('estimatedTotalLabel', formatPhp(selectedRecommendation.estimatedTotal));
+      submissionForm.set(
+        'downpaymentLabel',
+        `${formatPhp(selectedRecommendation.downpaymentAmount)} (${selectedRecommendation.pkg.downpaymentPercent}%)`,
+      );
+      submissionForm.set(
+        'remainingBalanceLabel',
+        formatPhp(selectedRecommendation.remainingBalance),
+      );
+    }
+    submissionForm.set('clientNotes', form.notes.trim());
+    submissionForm.set('message', summaryLines);
+    submissionForm.set('bookingReference', activeBookingRef);
+    submissionForm.set('paymentChannel', activeChannel.label);
+    submissionForm.set('paymentMode', downpayment.paymentMode);
+    submissionForm.set('paymentModeLabel', paymentModeLabel);
+    submissionForm.set('paymentSenderName', downpayment.senderName.trim());
+    submissionForm.set('paymentReferenceNumber', downpayment.referenceNumber.trim());
+    submissionForm.set('paymentAmountPhp', String(selectedRecommendation?.downpaymentAmount ?? 0));
+    submissionForm.set('paymentTargetAccountName', activeChannel.accountName);
+    submissionForm.set('paymentTargetAccountNumber', activeChannel.accountNumber);
+    if (activeChannel.accountType) {
+      submissionForm.set('paymentTargetAccountType', activeChannel.accountType);
+    }
+    submissionForm.set('paymentProof', downpayment.receiptFile, downpayment.receiptFile.name);
+
     try {
       const response = await fetch('/api/client/inquiries', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fullName: form.fullName.trim(),
-          email: form.email.trim(),
-          phone: `${form.countryCode} ${form.phoneNumber.trim()}`,
-          subject: 'General Message',
-          message: summaryLines,
-        }),
+        body: submissionForm,
       });
 
       const payload = (await response.json().catch(() => null)) as {
         inquiryReference?: string;
+        emailSent?: boolean;
+        emailQueued?: boolean;
         message?: string;
         error?: string;
       } | null;
 
       if (!response.ok) {
+        setBookingEmailDelivery({ emailSent: false, emailQueued: false });
         setInquiryFeedback({
           type: 'error',
           text:
             payload?.error ??
             payload?.message ??
-            'Unable to submit your booking right now. Please contact Zion Events Place directly with your reference code.',
+            'Unable to submit your booking right now. Please tap Retry or contact Zion Events Place directly with your reference code.',
         });
       } else {
+        const emailSent = Boolean(payload?.emailSent);
+        const emailQueued = Boolean(payload?.emailQueued);
+        setBookingEmailDelivery({ emailSent, emailQueued });
         setInquiryFeedback({
           type: 'success',
-          text: payload?.inquiryReference
-            ? `Your event booking has been submitted to the Zion Events Place booking team (Confirmation Ref: ${payload.inquiryReference}).`
-            : 'Your event booking has been submitted to the Zion Events Place booking team. Our coordinator will finalize your reservation shortly.',
+          text: emailSent
+            ? `Your event booking and payment screenshot have been delivered to Zion Events Place, and Zeni automatically emailed your official summary to ${form.email.trim()} (Ref: ${activeBookingRef}).`
+            : payload?.inquiryReference
+              ? `Your event booking and payment screenshot have been submitted to Zion Events Place for admin verification (Confirmation Ref: ${payload.inquiryReference}).`
+              : 'Your event booking and payment screenshot have been submitted to Zion Events Place for admin verification.',
         });
       }
     } catch {
+      setBookingEmailDelivery({ emailSent: false, emailQueued: false });
       setInquiryFeedback({
         type: 'error',
-        text: 'Network error while submitting your booking. You can print or save this summary and reach us via the Contact page.',
+        text: 'Network error while submitting your booking. You can retry below or save this PDF receipt and reach us via the Contact page.',
       });
     } finally {
       setIsSendingInquiry(false);
     }
   };
+
+  const ocularProgressPercent =
+    ocularPhase === 'summary'
+      ? 100
+      : Math.round(((ocularStep - 1) / (OCULAR_VISIT_STEPS.length - 1)) * 100);
+  const inquiryProgressPercent =
+    inquiryPhase === 'summary'
+      ? 100
+      : Math.round(((inquiryStep - 1) / (INQUIRY_JOURNEY_STEPS.length - 1)) * 100);
+
+  const headerCopy =
+    journeyMode === 'ocular'
+      ? {
+          kicker: 'Zion Ocular Visit',
+          title: 'Schedule an Ocular Visit at Zion',
+          subtitle: 'Book a guided walkthrough of Zion Events Place.',
+        }
+      : journeyMode === 'inquiry'
+        ? {
+            kicker: 'Zion Event Inquiries',
+            title: 'Inquire About Your Celebration',
+            subtitle: 'Share your event details to receive a tailored quote.',
+          }
+        : {
+            kicker: 'Zion Celebration Journey',
+            title: 'Plan Your Event at Zion',
+            subtitle: 'Complete your booking details to reserve your date.',
+          };
+
+  const renderSidebarColumn = () => (
+    <div className="space-y-5 lg:col-span-3">
+      {/* Right Live Journey Summary Sidebar (Adapts seamlessly to Active Mode) */}
+      <aside
+        aria-label="Live selections overview"
+        className="rounded-[2rem] border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)]/90 p-6 shadow-sm"
+      >
+        <div className="flex items-center justify-between border-b border-[var(--palette-gold)]/20 pb-4">
+          <div>
+            <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+              Live Overview
+            </p>
+            <h3 className="mt-0.5 font-serif text-xl text-ink">
+              {journeyMode === 'ocular'
+                ? 'Your Ocular Visit'
+                : journeyMode === 'inquiry'
+                  ? 'Your Event Inquiry'
+                  : isVenueOnlySelected
+                    ? 'Venue Only Rental'
+                    : 'Your Celebration'}
+            </h3>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]">
+            {journeyMode === 'ocular' ? (
+              <CalendarCheck2 className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            ) : journeyMode === 'inquiry' ? (
+              <MessageSquareText className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            ) : (
+              <Sparkles className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
+            )}
+          </span>
+        </div>
+
+        {journeyMode === 'ocular' ? (
+          <dl className="mt-5 space-y-4 font-sans text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Calendar
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Visit Date</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {ocularForm.visitDate ? formatReadableDate(ocularForm.visitDate) : 'Not selected'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Clock
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Time Slot</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {ocularForm.timeSlot || 'Not selected'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <User
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Visitor</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {ocularForm.fullName.trim() || 'Not entered yet'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Camera
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>ID Photo</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {ocularForm.visitorPhotoName ? 'Attached' : 'Optional'}
+              </dd>
+            </div>
+          </dl>
+        ) : journeyMode === 'inquiry' ? (
+          <dl className="mt-5 space-y-4 font-sans text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <User
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Client</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {inquiryFlowForm.fullName.trim() || 'Not entered yet'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <PartyPopper
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Event</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {inquiryFlowForm.eventType || 'Not selected yet'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Award
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Package</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {inquiryFlowForm.packageName || 'Not selected yet'}
+              </dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Users
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Guests</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">{inquiryFlowForm.guestCount} pax</dd>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Calendar
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Target Date</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {inquiryFlowForm.eventDate
+                  ? formatReadableDate(inquiryFlowForm.eventDate)
+                  : 'Not selected yet'}
+              </dd>
+            </div>
+          </dl>
+        ) : (
+          <dl className="mt-5 space-y-4 font-sans text-sm">
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <PartyPopper
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>{isVenueOnlySelected ? 'Reservation' : 'Occasion'}</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {form.eventType || 'Not selected yet'}
+              </dd>
+            </div>
+
+            {!isVenueOnlySelected ? (
+              <div className="flex items-start justify-between gap-3">
+                <dt className="flex items-center gap-2 text-ink/65">
+                  <Award
+                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                    aria-hidden="true"
+                  />
+                  <span>Theme</span>
+                </dt>
+                <dd className="text-right font-medium text-ink">
+                  {form.eventTheme || 'Not selected yet'}
+                </dd>
+              </div>
+            ) : null}
+
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Users
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Guests</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">{form.guestCount} pax</dd>
+            </div>
+
+            <div className="flex items-start justify-between gap-3">
+              <dt className="flex items-center gap-2 text-ink/65">
+                <Calendar
+                  className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                  aria-hidden="true"
+                />
+                <span>Event Date</span>
+              </dt>
+              <dd className="text-right font-medium text-ink">
+                {form.eventDate ? formatReadableDate(form.eventDate) : 'Not selected yet'}
+              </dd>
+            </div>
+
+            {isVenueOnlySelected ? (
+              <>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="flex items-center gap-2 text-ink/65">
+                    <Wallet
+                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>Fixed Total</span>
+                  </dt>
+                  <dd className="text-right font-semibold text-ink">
+                    {form.eventDate
+                      ? `${formatPhp(venueOnlyQuote.estimatedTotal)} (${isVenueOnlyPeakDate ? 'Peak' : 'Non-Peak'})`
+                      : '₱99,000 / ₱115,000'}
+                  </dd>
+                </div>
+                <div className="flex items-start justify-between gap-3">
+                  <dt className="flex items-center gap-2 text-ink/65">
+                    <Lock
+                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>50% Down</span>
+                  </dt>
+                  <dd className="text-right font-semibold text-[var(--palette-gold-ink)]">
+                    {formatPhp(venueOnlyQuote.downpaymentAmount)}
+                  </dd>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-start justify-between gap-3">
+                <dt className="flex items-center gap-2 text-ink/65">
+                  <Wallet
+                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                    aria-hidden="true"
+                  />
+                  <span>Budget</span>
+                </dt>
+                <dd className="text-right font-medium text-ink">
+                  {form.budgetRange || 'Not selected yet'}
+                </dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        <div className="mt-6 rounded-2xl bg-[var(--palette-cream)]/55 p-4 font-sans text-xs leading-relaxed text-ink/75">
+          {journeyMode === 'ocular'
+            ? 'Choose your preferred date and time to schedule your visit.'
+            : journeyMode === 'inquiry'
+              ? 'Share your event details to request a quote.'
+              : isVenueOnlySelected
+                ? 'Complete your booking details to reserve your venue date.'
+                : 'Complete your booking details to reserve your date.'}
+        </div>
+      </aside>
+
+      {/* Dedicated Mode Switcher Buttons Directly Below Live Overview */}
+      <nav
+        aria-label="Switch between Event Booking, Ocular Visit, and Inquiries"
+        className="rounded-[2rem] border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)]/90 p-5 shadow-sm"
+      >
+        <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+          {journeyMode === 'booking' ? 'Other Ways to Begin' : 'Switch Journey'}
+        </p>
+
+        <div className="mt-4 space-y-2.5">
+          {journeyMode !== 'booking' ? (
+            <button
+              type="button"
+              onClick={() => handleSwitchJourneyMode('booking')}
+              className="group flex min-h-14 w-full items-center gap-3 rounded-2xl border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-3 text-left transition-all hover:-translate-y-0.5 hover:border-[var(--palette-booklet-cover)] hover:bg-[var(--palette-cream)]/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-booklet-cover)]/55 text-ink">
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-serif text-base font-medium text-ink">
+                  Book an Event
+                </span>
+                <span className="block font-sans text-xs text-ink/65">Reserve your event date</span>
+              </span>
+              <ArrowRight
+                className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)] transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              />
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            aria-pressed={journeyMode === 'ocular'}
+            onClick={() => handleSwitchJourneyMode('ocular')}
+            className={`group flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] ${
+              journeyMode === 'ocular'
+                ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/90 ring-2 ring-[var(--palette-booklet-cover)]/45'
+                : 'border-[var(--palette-gold)]/35 bg-[var(--palette-white)] hover:-translate-y-0.5 hover:border-[var(--palette-booklet-cover)] hover:bg-[var(--palette-cream)]/60'
+            }`}
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-booklet-cover)]/55 text-ink">
+              <CalendarCheck2 className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-serif text-base font-medium text-ink">Ocular Visit</span>
+              <span className="block font-sans text-xs text-ink/65">Schedule a venue tour</span>
+            </span>
+            <ArrowRight
+              className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)] transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={journeyMode === 'inquiry'}
+            onClick={() => handleSwitchJourneyMode('inquiry')}
+            className={`group flex min-h-14 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] ${
+              journeyMode === 'inquiry'
+                ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-cream)]/90 ring-2 ring-[var(--palette-booklet-cover)]/45'
+                : 'border-[var(--palette-gold)]/35 bg-[var(--palette-white)] hover:-translate-y-0.5 hover:border-[var(--palette-booklet-cover)] hover:bg-[var(--palette-cream)]/60'
+            }`}
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-booklet-cover)]/55 text-ink">
+              <MessageSquareText className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-serif text-base font-medium text-ink">Inquiries</span>
+              <span className="block font-sans text-xs text-ink/65">Request an event quote</span>
+            </span>
+            <ArrowRight
+              className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)] transition-transform group-hover:translate-x-0.5"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+      </nav>
+    </div>
+  );
 
   return (
     <div
@@ -1204,33 +2154,131 @@ export default function BookingJourneyClient() {
       <header data-booking-no-print="true" className="mb-8 text-center md:mb-10">
         <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)]/90 px-4 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.22em] text-[var(--palette-gold-ink)] shadow-xs">
           <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
-          Zion Celebration Journey
+          {headerCopy.kicker}
         </span>
 
         <h1 className="mt-4 font-serif text-3xl tracking-tight text-ink sm:text-4xl md:text-5xl">
-          Plan Your Event at Zion
+          {headerCopy.title}
         </h1>
 
         <p className="mx-auto mt-3 max-w-2xl font-sans text-sm leading-relaxed text-ink/75 sm:text-base">
-          Move through each step from start to finish to craft your personalized event plan and
-          receive a complete Zion booking summary.
+          {headerCopy.subtitle}
         </p>
       </header>
 
-      {/* Flowing Liquid Wave Step Progress Bar */}
+      {/* Flowing Liquid Wave Step Progress Bar (Adapts seamlessly across Booking, Ocular Visit, and Inquiries) */}
       <div data-booking-no-print="true">
-        <JourneyMountainMap
-          phase={phase === 'journey' ? 'journey' : phase === 'loading' ? 'loading' : 'summary'}
-          currentStep={currentStep}
-          highestUnlocked={highestUnlocked}
-          progressPercent={progressPercent}
-          selectedEventType={form.eventType}
-          onSelectStep={jumpToStep}
-        />
+        {journeyMode === 'ocular' ? (
+          <JourneyMountainMap
+            phase={ocularPhase === 'summary' ? 'summary' : 'journey'}
+            currentStep={ocularStep}
+            highestUnlocked={ocularHighestUnlocked}
+            progressPercent={ocularProgressPercent}
+            selectedEventType=""
+            customSteps={OCULAR_VISIT_STEPS}
+            customEmotes={OCULAR_VISIT_EMOTES}
+            modeLabel="Ocular Visit"
+            onSelectStep={(target) => {
+              if (ocularPhase === 'journey' && target <= ocularHighestUnlocked && target <= 3) {
+                setOcularError('');
+                setOcularStep(target as 1 | 2 | 3);
+                scrollToTopOfJourney();
+              }
+            }}
+          />
+        ) : journeyMode === 'inquiry' ? (
+          <JourneyMountainMap
+            phase={inquiryPhase === 'summary' ? 'summary' : 'journey'}
+            currentStep={inquiryStep}
+            highestUnlocked={inquiryHighestUnlocked}
+            progressPercent={inquiryProgressPercent}
+            selectedEventType={inquiryFlowForm.eventType}
+            customSteps={INQUIRY_JOURNEY_STEPS}
+            customEmotes={INQUIRY_JOURNEY_EMOTES}
+            modeLabel="Event Inquiry"
+            onSelectStep={(target) => {
+              if (inquiryPhase === 'journey' && target <= inquiryHighestUnlocked) {
+                setInquiryFlowError('');
+                setInquiryStep(target);
+                scrollToTopOfJourney();
+              }
+            }}
+          />
+        ) : (
+          <JourneyMountainMap
+            phase={phase === 'journey' ? 'journey' : phase === 'loading' ? 'loading' : 'summary'}
+            currentStep={currentStep}
+            highestUnlocked={highestUnlocked}
+            progressPercent={progressPercent}
+            selectedEventType={form.eventType}
+            onSelectStep={jumpToStep}
+          />
+        )}
       </div>
 
-      {/* PHASE 1: Interactive 5-Step Journey */}
-      {phase === 'journey' ? (
+      {/* MODE A: OCULAR VISIT */}
+      {journeyMode === 'ocular' ? (
+        ocularPhase === 'journey' ? (
+          <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 xl:gap-9">
+            <OcularVisitStepPanel
+              step={ocularStep}
+              form={ocularForm}
+              stepError={ocularError}
+              isSubmitting={isSubmittingOcular}
+              onChangeForm={(patch) => {
+                setOcularForm((prev) => ({ ...prev, ...patch }));
+                setOcularError('');
+              }}
+              onSelectVisitorPhoto={handleSelectVisitorPhoto}
+              onPrevStep={handleOcularPrevStep}
+              onNextStep={handleOcularNextStep}
+              onSubmitVisit={() => void handleSubmitOcularVisit()}
+            />
+            {renderSidebarColumn()}
+          </div>
+        ) : ocularResult ? (
+          <OcularVisitSummaryView
+            form={ocularForm}
+            result={ocularResult}
+            onProceedToBooking={() => handleSwitchJourneyMode('booking')}
+            onSwitchToInquiry={() => handleSwitchJourneyMode('inquiry')}
+            onReset={handleResetOcularVisit}
+          />
+        ) : null
+      ) : null}
+
+      {/* MODE B: EVENT INQUIRIES */}
+      {journeyMode === 'inquiry' ? (
+        inquiryPhase === 'journey' ? (
+          <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 xl:gap-9">
+            <InquiryStepPanel
+              step={inquiryStep}
+              form={inquiryFlowForm}
+              stepError={inquiryFlowError}
+              isSubmitting={isSubmittingInquiryFlow}
+              onChangeForm={(patch) => {
+                setInquiryFlowForm((prev) => ({ ...prev, ...patch }));
+                setInquiryFlowError('');
+              }}
+              onPrevStep={handleInquiryPrevStep}
+              onNextStep={handleInquiryNextStep}
+              onSubmitInquiry={() => void handleSubmitInquiryFlow()}
+            />
+            {renderSidebarColumn()}
+          </div>
+        ) : inquiryFlowResult ? (
+          <InquirySummaryView
+            form={inquiryFlowForm}
+            result={inquiryFlowResult}
+            onProceedToBookThisEvent={handleProceedFromInquiryToBooking}
+            onSwitchToOcular={() => handleSwitchJourneyMode('ocular')}
+            onReset={handleResetInquiryFlow}
+          />
+        ) : null
+      ) : null}
+
+      {/* MODE C: EVENT BOOKING — PHASE 1: Interactive 5-Step Journey */}
+      {journeyMode === 'booking' && phase === 'journey' ? (
         <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-12 xl:gap-9">
           {/* Active Step Process Container */}
           <section
@@ -1255,6 +2303,33 @@ export default function BookingJourneyClient() {
                 {currentMeta.title}
               </h2>
               <p className="font-sans text-sm text-ink/75 sm:text-base">{currentMeta.subtitle}</p>
+              {conciergePrefillNotice ? (
+                <div
+                  role="status"
+                  className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--palette-gold)]/35 bg-[var(--palette-cream)]/70 px-4 py-2.5 text-xs text-ink"
+                >
+                  <span className="inline-flex items-center gap-2 font-sans font-medium">
+                    <CheckCircle2
+                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      Your primary details from Zeni are pre-filled on this booking form
+                      {conciergePrefillNotice.ticketNumber
+                        ? ` (${conciergePrefillNotice.ticketNumber})`
+                        : ''}
+                      . You may review or edit any field freely.
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetJourney}
+                    className="inline-flex min-h-8 items-center rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-3 py-1 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-paper)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
+                  >
+                    Clear Prefill
+                  </button>
+                </div>
+              ) : null}
             </div>
 
             {/* STEP 1: What are we Celebrating? */}
@@ -1519,13 +2594,27 @@ export default function BookingJourneyClient() {
             {/* STEP 3: Target Date With Strict Availability Status, Package Tier & Add-ons */}
             {currentStep === 3 ? (
               <div className="space-y-7">
-                <div>
-                  <label
-                    htmlFor="booking-event-date"
-                    className="mb-2 block font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]"
-                  >
-                    Target Celebration Date
-                  </label>
+                <div className="rounded-[1.75rem] border-2 border-[var(--palette-gold)]/45 bg-gradient-to-br from-[var(--palette-white)] via-[var(--palette-paper)] to-[var(--palette-cream)]/65 p-5 shadow-sm sm:p-6">
+                  <div className="mb-4 flex items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--palette-booklet-cover)]/60 text-ink shadow-2xs"
+                    >
+                      <Calendar className="h-5 w-5" strokeWidth={2} />
+                    </span>
+                    <div>
+                      <label
+                        htmlFor="booking-event-date"
+                        className="block font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]"
+                      >
+                        Target Celebration Date
+                      </label>
+                      <p className="mt-0.5 font-sans text-xs text-ink/75 sm:text-sm">
+                        Select an available date for your event.
+                      </p>
+                    </div>
+                  </div>
+
                   <ZionDatePicker
                     id="booking-event-date"
                     value={form.eventDate}
@@ -1565,24 +2654,17 @@ export default function BookingJourneyClient() {
                         {selectedDateStatus === 'inquired' ? (
                           <>
                             <p className="font-semibold text-ink">
-                              Available — High Demand on {formatReadableDate(form.eventDate)}
+                              High Demand — {formatReadableDate(form.eventDate)}
                             </p>
                             <p className="mt-1 text-xs leading-relaxed text-ink/80 sm:text-sm">
-                              Another client is currently inquiring about this date as well. Since
-                              Zion hosts only one exclusive event per day, we strongly remind you to
-                              secure this date right away to lock it in.
+                              Another client is also inquiring about this date. Complete your
+                              booking to lock it in.
                             </p>
                           </>
                         ) : selectedDateStatus === 'available' ? (
-                          <>
-                            <p className="font-semibold">
-                              Available — {formatReadableDate(form.eventDate)}
-                            </p>
-                            <p className="mt-1 text-xs leading-relaxed opacity-90 sm:text-sm">
-                              This date is currently open for an exclusive full-day celebration at
-                              Zion Events Place.
-                            </p>
-                          </>
+                          <p className="font-semibold">
+                            Available — {formatReadableDate(form.eventDate)}
+                          </p>
                         ) : selectedDateStatus === 'booked' ? (
                           <p className="font-semibold">
                             Already Booked — {formatReadableDate(form.eventDate)} is reserved.
@@ -1596,12 +2678,7 @@ export default function BookingJourneyClient() {
                         )}
                       </div>
                     </div>
-                  ) : (
-                    <p className="mt-2 font-sans text-xs text-ink/65">
-                      Open the calendar to see which dates are available, in high demand, booked, or
-                      unavailable.
-                    </p>
-                  )}
+                  ) : null}
 
                   {isIntimateWeekendConflict ? (
                     <div
@@ -2922,134 +3999,13 @@ export default function BookingJourneyClient() {
             </div>
           </section>
 
-          {/* Right Live Journey Summary Sidebar (Fixed Position) */}
-          <aside
-            aria-label="Live event selections"
-            className="rounded-[2rem] border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)]/90 p-6 shadow-sm lg:col-span-3"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--palette-gold)]/20 pb-4">
-              <div>
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
-                  Live Overview
-                </p>
-                <h3 className="mt-0.5 font-serif text-xl text-ink">
-                  {isVenueOnlySelected ? 'Venue Only Rental' : 'Your Celebration'}
-                </h3>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]">
-                <Sparkles className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-              </span>
-            </div>
-
-            <dl className="mt-5 space-y-4 font-sans text-sm">
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink/65">
-                  <PartyPopper
-                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                    aria-hidden="true"
-                  />
-                  <span>{isVenueOnlySelected ? 'Reservation' : 'Occasion'}</span>
-                </dt>
-                <dd className="text-right font-medium text-ink">
-                  {form.eventType || 'Not selected yet'}
-                </dd>
-              </div>
-
-              {!isVenueOnlySelected ? (
-                <div className="flex items-start justify-between gap-3">
-                  <dt className="flex items-center gap-2 text-ink/65">
-                    <Award
-                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                      aria-hidden="true"
-                    />
-                    <span>Theme</span>
-                  </dt>
-                  <dd className="text-right font-medium text-ink">
-                    {form.eventTheme || 'Not selected yet'}
-                  </dd>
-                </div>
-              ) : null}
-
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink/65">
-                  <Users
-                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                    aria-hidden="true"
-                  />
-                  <span>Guests</span>
-                </dt>
-                <dd className="text-right font-medium text-ink">{form.guestCount} pax</dd>
-              </div>
-
-              <div className="flex items-start justify-between gap-3">
-                <dt className="flex items-center gap-2 text-ink/65">
-                  <Calendar
-                    className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                    aria-hidden="true"
-                  />
-                  <span>Event Date</span>
-                </dt>
-                <dd className="text-right font-medium text-ink">
-                  {form.eventDate ? formatReadableDate(form.eventDate) : 'Not selected yet'}
-                </dd>
-              </div>
-
-              {isVenueOnlySelected ? (
-                <>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="flex items-center gap-2 text-ink/65">
-                      <Wallet
-                        className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                        aria-hidden="true"
-                      />
-                      <span>Fixed Total</span>
-                    </dt>
-                    <dd className="text-right font-semibold text-ink">
-                      {form.eventDate
-                        ? `${formatPhp(venueOnlyQuote.estimatedTotal)} (${isVenueOnlyPeakDate ? 'Peak' : 'Non-Peak'})`
-                        : '₱99,000 / ₱115,000'}
-                    </dd>
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <dt className="flex items-center gap-2 text-ink/65">
-                      <Lock
-                        className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                        aria-hidden="true"
-                      />
-                      <span>50% Down</span>
-                    </dt>
-                    <dd className="text-right font-semibold text-[var(--palette-gold-ink)]">
-                      {formatPhp(venueOnlyQuote.downpaymentAmount)}
-                    </dd>
-                  </div>
-                </>
-              ) : (
-                <div className="flex items-start justify-between gap-3">
-                  <dt className="flex items-center gap-2 text-ink/65">
-                    <Wallet
-                      className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
-                      aria-hidden="true"
-                    />
-                    <span>Budget</span>
-                  </dt>
-                  <dd className="text-right font-medium text-ink">
-                    {form.budgetRange || 'Not selected yet'}
-                  </dd>
-                </div>
-              )}
-            </dl>
-
-            <div className="mt-6 rounded-2xl bg-[var(--palette-cream)]/55 p-4 font-sans text-xs leading-relaxed text-ink/75">
-              {isVenueOnlySelected
-                ? 'Fixed official Venue Only rate (₱99k Non-Peak / ₱115k Peak). Complete all 5 steps to proceed directly to your 50% date-lock downpayment.'
-                : 'Complete all 5 steps to receive tailored package recommendations and generate your official Zion booking summary.'}
-            </div>
-          </aside>
+          {/* Right Live Overview + Mode Switcher Buttons */}
+          {renderSidebarColumn()}
         </div>
       ) : null}
 
       {/* PHASE 2: Zion Center-Logo Loading Screen */}
-      {phase === 'loading' ? (
+      {journeyMode === 'booking' && phase === 'loading' ? (
         <section
           aria-live="polite"
           aria-label="Preparing your booking summary"
@@ -3087,7 +4043,7 @@ export default function BookingJourneyClient() {
       ) : null}
 
       {/* PHASE 2B: Relevant Package Suggestions Ranked by Relevancy (Excluded for Venue Only) */}
-      {phase === 'suggestions' && !isVenueOnlySelected ? (
+      {journeyMode === 'booking' && phase === 'suggestions' && !isVenueOnlySelected ? (
         <PackageSuggestionsView
           eventType={form.eventType}
           eventTheme={form.eventTheme}
@@ -3110,7 +4066,7 @@ export default function BookingJourneyClient() {
       ) : null}
 
       {/* PHASE 2C: Required Downpayment to Secure Exclusive Date */}
-      {phase === 'downpayment' && selectedRecommendation ? (
+      {journeyMode === 'booking' && phase === 'downpayment' && selectedRecommendation ? (
         <DownpaymentView
           eventType={form.eventType}
           eventTheme={form.eventTheme}
@@ -3130,15 +4086,17 @@ export default function BookingJourneyClient() {
             scrollToTopOfJourney();
           }}
           onSubmitDownpayment={() => {
-            setBookingRef(generateBookingReference());
+            const generatedRef = generateBookingReference();
+            setBookingRef(generatedRef);
             setPhase('summary');
             scrollToTopOfJourney();
+            void handleSendToZion(generatedRef);
           }}
         />
       ) : null}
 
       {/* PHASE 3: Official Booking & Downpayment Receipt (PDF / Print Ready) */}
-      {phase === 'summary' ? (
+      {journeyMode === 'booking' && phase === 'summary' ? (
         <OfficialBookingReceipt
           bookingRef={bookingRef}
           eventType={form.eventType}
@@ -3159,7 +4117,9 @@ export default function BookingJourneyClient() {
           downpayment={downpayment}
           isSendingInquiry={isSendingInquiry}
           inquiryFeedback={inquiryFeedback}
-          onSendToZion={handleSendToZion}
+          emailSent={bookingEmailDelivery.emailSent}
+          emailQueued={bookingEmailDelivery.emailQueued}
+          onSendToZion={() => void handleSendToZion()}
           onResetJourney={handleResetJourney}
         />
       ) : null}

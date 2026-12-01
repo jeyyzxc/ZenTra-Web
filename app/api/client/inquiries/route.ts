@@ -8,6 +8,7 @@ import {
 } from '@/services/orchestration/operational-webhook.service';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
@@ -17,7 +18,13 @@ export async function POST(request: Request) {
     const response = {
       id: result.id,
       inquiryReference: result.inquiryReference,
+      bookingReference: result.bookingReference,
+      emailSent: result.emailSent,
+      emailQueued: result.emailQueued,
+      emailRecipient: result.emailRecipient,
       message: result.message,
+      ...(result.paymentProof ? { paymentProof: result.paymentProof } : {}),
+      ...(result.visitorPhoto ? { visitorPhoto: result.visitorPhoto } : {}),
     };
     if (await operationalWebhooksEnabled()) {
       const workflow = await queueOperationalWebhook({

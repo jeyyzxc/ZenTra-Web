@@ -9,7 +9,7 @@ import {
 } from '@/config/official-packages';
 import {
   conversationSummary,
-  formatConciergeTicketNumber,
+  resolveInquiryTicketNumber,
   type ReceptionistConversation,
 } from './conversation';
 import {
@@ -250,10 +250,17 @@ export function getNextSequentialInquiryStep(currentStep: GuidedInquiryStepKey):
   }
 }
 
-export function resetInquiryFormFields(state: ReceptionistConversation): void {
+/**
+ * Clears active draft and completed flow fields so a visitor starting a brand-new
+ * event booking, ocular visit, or inquiry gets a clean slate without carrying over
+ * stale details or previous entry references.
+ */
+export function resetEntryFieldsForNewFlow(state: ReceptionistConversation): void {
   state.client.name = '';
   state.client.email = '';
   state.client.phone = '';
+  state.client.facebookAccount = '';
+  state.booking.intent = null;
   state.booking.eventType = '';
   state.booking.packageId = '';
   state.booking.packageName = '';
@@ -261,14 +268,44 @@ export function resetInquiryFormFields(state: ReceptionistConversation): void {
   state.booking.dates = [];
   state.booking.venue = '';
   state.booking.timePreference = '';
-  state.flags.inquiryMode = true;
+  state.booking.startTime = '';
+  state.booking.endTime = '';
+  state.booking.resultExpiresAt = null;
+  state.booking.resultObservedAt = null;
+  state.booking.specialRequests = '';
+  state.booking.reference = '';
+  state.booking.termsAccepted = false;
+  state.booking.termsAcknowledgedAt = null;
+  state.booking.status = 'none';
+  state.booking.requestId = '';
+  state.booking.bookingReference = '';
+  state.flags.inquiryMode = false;
   state.flags.inquiryFinalized = false;
-  state.flags.inquiryStep = 'profile';
+  state.flags.inquiryStep = null;
+  state.flags.inquiryTicketReference = '';
+  state.flags.directBookingMode = false;
+  state.flags.directBookingFinalized = false;
+  state.flags.directBookingStep = null;
+  state.flags.directBookingReference = '';
+  state.flags.directBookingPaymentMethod = '';
+  state.flags.includeSiteVisitWithInquiry = false;
   state.flags.revisitingSteps = false;
   state.flags.siteVisitStatus = null;
   state.flags.siteVisitPreference = null;
   state.flags.siteVisitDate = '';
+  state.flags.siteVisitTimeSlot = '';
+  state.flags.siteVisitSpaces = '';
+  state.flags.siteVisitReference = '';
+  state.flags.siteVisitPhotoFileName = '';
+  state.flags.siteVisitPhotoUrl = '';
   state.awaiting = null;
+  state.pendingChanges = [];
+}
+
+export function resetInquiryFormFields(state: ReceptionistConversation): void {
+  resetEntryFieldsForNewFlow(state);
+  state.flags.inquiryMode = true;
+  state.flags.inquiryStep = 'profile';
 }
 
 export function isFreshCleanInquiryFormIntent(question: string): boolean {
@@ -415,16 +452,22 @@ export function getManilaDateParts(now = new Date()): {
 
 export function buildInquiryProfileStepReply(
   state: ReceptionistConversation,
-  options: { introOverride?: string } = {},
+  options: {
+    introOverride?: string;
+    now?: Date;
+    confirmedBookedDates?: ReadonlySet<string>;
+    activeInquiryDates?: ReadonlySet<string>;
+  } = {},
 ): ChatReply {
   state.flags.inquiryStep = 'profile';
+  const today = getManilaDateParts(options.now ?? new Date());
   const prefilledDate = state.booking.dates[0] || undefined;
   const prefilledDateReadable = prefilledDate ? formatReadableIsoDate(prefilledDate) : undefined;
   const message =
     options.introOverride ??
     (prefilledDateReadable
-      ? `I would be delighted to assist you with your inquiry for ${prefilledDateReadable}. Please complete your basic contact information below so we can begin.`
-      : 'I would be delighted to assist you with your event inquiry. Please complete your basic contact information below so we can begin.');
+      ? `Share your contact details below to begin your inquiry for ${prefilledDateReadable}.`
+      : 'Share your contact details below to begin your event inquiry.');
 
   return {
     kind: 'discovery',
@@ -437,8 +480,15 @@ export function buildInquiryProfileStepReply(
       initialName: state.client.name || undefined,
       initialEmail: state.client.email || undefined,
       initialPhone: state.client.phone || undefined,
+      initialFacebook: state.client.facebookAccount || undefined,
+      initialEventType: state.booking.eventType || undefined,
+      initialPackageName: state.booking.packageName || undefined,
+      initialGuests: state.booking.guests ?? undefined,
       prefilledDate,
       prefilledDateReadable,
+      todayIso: today.iso,
+      confirmedBookedDates: [...(options.confirmedBookedDates ?? [])],
+      activeInquiryDates: [...(options.activeInquiryDates ?? [])],
     },
     context: conversationSummary(state),
   };
@@ -454,7 +504,7 @@ export function buildEventSelectorStepReply(
     kind: 'discovery',
     message:
       options.messageOverride ??
-      `Thank you, ${firstName}. Please select the type of celebration you are planning at Zion Events Place.`,
+      `Thank you, ${firstName}. Select the type of event you are planning.`,
     sources: [],
     suggestions: [],
     actions: [],
@@ -483,7 +533,7 @@ export function buildPackageSelectorStepReply(
   const packages = getConciergePackageOptions(eventLabel);
   const message =
     options.messageOverride ??
-    `Thank you, ${firstName}. Which ${eventLabel} package are you considering? Tap a package below, or ask me to compare any tiers before you decide.`;
+    `Thank you, ${firstName}. Choose a ${eventLabel} package below or compare options.`;
 
   return {
     kind: 'discovery',
@@ -516,7 +566,7 @@ export function buildGuestSelectorStepReply(
     kind: 'discovery',
     message:
       options.messageOverride ??
-      `Great choice, ${firstName}. Approximately how many guests are you expecting for your ${eventLabel} (${packageLabel})?`,
+      `Great choice, ${firstName}. How many guests are you expecting for ${packageLabel}?`,
     sources: [],
     suggestions: [],
     actions: [],
@@ -573,12 +623,12 @@ export function buildCalendarStepReply(
   if (!message) {
     if (options.mode === 'select_site_visit_date') {
       message = firstName
-        ? `Certainly, ${firstName}. Please select your preferred on-site ocular visit date below (Tuesdays to Saturdays 10:00 AM to 6:00 PM, Sundays 2:00 PM to 6:00 PM; closed Mondays for venue maintenance).`
-        : 'Please select your preferred on-site ocular visit date below (Tuesdays to Saturdays 10:00 AM to 6:00 PM, Sundays 2:00 PM to 6:00 PM; closed Mondays).';
+        ? `Select your preferred ocular visit date below, ${firstName}.`
+        : 'Select your preferred ocular visit date below.';
     } else if (options.mode === 'select_inquiry_date') {
       message = firstName
-        ? `Almost finished, ${firstName}. Please choose your preferred event date from our calendar below.`
-        : 'Please select your preferred event date from our calendar below.';
+        ? `Select your preferred event date below, ${firstName}.`
+        : 'Select your preferred event date below.';
     } else if (targetIso) {
       const evaluation = evaluateConciergeDate(
         targetIso,
@@ -586,18 +636,18 @@ export function buildCalendarStepReply(
         options.activeInquiryDates,
       );
       if (evaluation.indicator === 'available') {
-        message = `Good news${firstName ? `, ${firstName}` : ''}. ${evaluation.readable} is currently available for your celebration at Zion Events Place. I have noted this date for you. Would you like to proceed with an inquiry using ${evaluation.readable}?`;
+        message = `${evaluation.readable} is available${firstName ? `, ${firstName}` : ''}. Would you like to start an inquiry for this date?`;
       } else if (evaluation.indicator === 'inquired') {
-        message = `${evaluation.readable} is currently available, though another prospective client is also inquiring about this date. I have noted this date for you and encourage securing it promptly. Would you like to start your inquiry now?`;
+        message = `${evaluation.readable} is open, though another inquiry is active for this date. Would you like to start your inquiry now?`;
       } else if (evaluation.indicator === 'holiday') {
-        message = `${evaluation.readable} is marked as unavailable due to ${evaluation.holidayName ?? 'a public holiday'}. Please browse our full-year calendar below to choose an available alternative date.`;
+        message = `${evaluation.readable} is unavailable (${evaluation.holidayName ?? 'Holiday'}). Select an open date below.`;
       } else if (evaluation.indicator === 'admin_unavailable') {
-        message = `${evaluation.readable} is currently unavailable due to scheduled venue maintenance or management commitments. Please select an open date on our calendar below.`;
+        message = `${evaluation.readable} is unavailable. Select an open date below.`;
       } else {
-        message = `${evaluation.readable} is already booked for an exclusive celebration. Please browse our full-year calendar below to explore open dates.`;
+        message = `${evaluation.readable} is already booked. Select an open date below.`;
       }
     } else {
-      message = `Here is our live full-year availability calendar for Zion Events Place. Browse any month to check open dates, concurrent inquiries, holidays, booked dates, and management holds. Click any available date to start your inquiry.`;
+      message = 'Select an available date on the calendar below.';
     }
   }
 
@@ -653,10 +703,7 @@ export function buildFinalizedInquirySummaryReply(
     activeInquiryDates?: ReadonlySet<string>;
   },
 ): ChatReply {
-  const ticketNumber =
-    state.escalationReference ||
-    state.booking.bookingReference ||
-    formatConciergeTicketNumber(state.id);
+  const ticketNumber = resolveInquiryTicketNumber(state);
   const firstName = extractFirstName(state.client.name) || 'Valued Guest';
   const eventType = normalizeConciergeEventType(state.booking.eventType);
   const packageName = normalizeConciergePackage(state.booking.packageName, eventType);
@@ -684,28 +731,22 @@ export function buildFinalizedInquirySummaryReply(
     packageName,
   });
 
-  const emailNote = options.emailSent
-    ? `A formal confirmation email with your inquiry summary and ticket number has been sent to ${state.client.email}.`
-    : options.emailQueued
-      ? `Our automated email service is currently experiencing temporary issues, so your confirmation email for ${state.client.email} has been safely queued under ticket ${ticketNumber} and will be sent automatically as soon as service returns to normal.`
-      : `Your complete inquiry summary has been prepared under ticket ${ticketNumber}. If you do not receive a confirmation email shortly, please check your Spam or Junk folder or reach our coordinators directly.`;
-
   const siteVisitPrompt = shouldPromptSiteVisit
-    ? `\n\nBefore we wrap up, ${firstName}, would you like to arrange a site visit (on-site ocular) at Zion Events Place to experience Selah Hall, Pavilion Garden, and our Pool Area in person, or are you simply inquiring for now while taking time to decide?`
+    ? `\n\nWould you also like to arrange an ocular visit of Selah Hall, Garden Hall, and our Pool Area, or are you inquiring for now?`
     : '';
 
-  const message = `Thank you, ${firstName}. Your event inquiry details are complete and recorded under ticket ${ticketNumber}. ${emailNote}${siteVisitPrompt}`;
+  const message = `Thank you, ${firstName}. Your inquiry is recorded under ${ticketNumber}.${siteVisitPrompt}`;
 
   const actions: ChatReply['actions'] = shouldPromptSiteVisit
     ? [
         {
           type: 'site_visit_decision',
-          label: 'Yes, arrange a site visit',
+          label: 'Yes, Arrange Visit',
           value: 'yes',
         },
         {
           type: 'site_visit_decision',
-          label: 'No, just inquiring for now',
+          label: 'No, Inquire Only',
           value: 'no',
         },
       ]
@@ -715,8 +756,16 @@ export function buildFinalizedInquirySummaryReply(
     kind: 'answer',
     message,
     sources: [],
-    suggestions: ['Payment Schedule', 'Directions', 'Facilities', 'Contact Team'],
+    suggestions: [],
     actions,
+    links: [
+      {
+        label: 'Open Zion Map',
+        href: BRAND.maps.directionsUrl,
+        emphasis: 'primary',
+        external: true,
+      },
+    ],
     widget: {
       type: 'inquiry_summary',
       ticketNumber,
@@ -724,6 +773,7 @@ export function buildFinalizedInquirySummaryReply(
       firstName,
       email: state.client.email,
       phone: state.client.phone,
+      facebookAccount: state.client.facebookAccount || undefined,
       eventType,
       packageName,
       guests: state.booking.guests ?? 0,
@@ -735,7 +785,9 @@ export function buildFinalizedInquirySummaryReply(
       emailSent: options.emailSent,
       emailQueued: Boolean(options.emailQueued),
       siteVisitDateReadable: state.flags.siteVisitDate
-        ? formatReadableIsoDate(state.flags.siteVisitDate)
+        ? state.flags.siteVisitTimeSlot
+          ? `${formatReadableIsoDate(state.flags.siteVisitDate)} · ${state.flags.siteVisitTimeSlot}`
+          : formatReadableIsoDate(state.flags.siteVisitDate)
         : undefined,
       siteVisitStatus: state.flags.siteVisitStatus ?? undefined,
       bookingAutoFillHref,
@@ -746,6 +798,7 @@ export function buildFinalizedInquirySummaryReply(
       firstName,
       inquiryFinalized: true,
     },
+    ...(!shouldPromptSiteVisit ? { flowCompleted: true } : {}),
   };
 }
 
@@ -759,7 +812,7 @@ export function buildSiteVisitTimingPromptReply(
 
   return {
     kind: 'discovery',
-    message: `I would be delighted to arrange your on-site ocular visit${firstName ? `, ${firstName}` : ''}. Would you like to visit us today (${today.readable}), or would you prefer to schedule your site visit for another day?`,
+    message: `Would you like to visit today (${today.readable}) or choose another date${firstName ? `, ${firstName}` : ''}?`,
     sources: [],
     suggestions: [],
     actions: [
@@ -770,7 +823,7 @@ export function buildSiteVisitTimingPromptReply(
       },
       {
         type: 'site_visit_timing',
-        label: 'Another Day (Choose Date)',
+        label: 'Choose Another Day',
         value: 'other_day',
       },
     ],
@@ -782,14 +835,11 @@ export function buildSiteVisitDeclinedReply(state: ReceptionistConversation): Ch
   state.flags.siteVisitStatus = 'declined';
   state.flags.siteVisitPreference = null;
   const firstName = extractFirstName(state.client.name);
-  const ticketNumber =
-    state.escalationReference ||
-    state.booking.bookingReference ||
-    formatConciergeTicketNumber(state.id);
+  const ticketNumber = resolveInquiryTicketNumber(state);
 
   return {
     kind: 'answer',
-    message: `Of course${firstName ? `, ${firstName}` : ''}, there is zero pressure at all. Take all the time you need to review your options and talk things over. Your inquiry details and reference ticket ${ticketNumber} remain safely recorded for you — whenever you are ready to arrange a site visit or proceed to booking, simply return here or reach out to our coordinators anytime.`,
+    message: `Of course${firstName ? `, ${firstName}` : ''}, zero pressure at all. Your inquiry (${ticketNumber}) stays saved whenever you are ready to visit or book.`,
     sources: [],
     suggestions: ['Packages', 'Payment Schedule', 'Directions', 'Contact Team'],
     actions: [],
@@ -802,6 +852,7 @@ export function buildSiteVisitDeclinedReply(state: ReceptionistConversation): Ch
       { label: 'Contact the Zion Team', href: '/contact#message-us', emphasis: 'secondary' },
     ],
     context: conversationSummary(state),
+    flowCompleted: true,
   };
 }
 
@@ -817,10 +868,7 @@ export function buildSiteVisitConfirmedReply(
 ): ChatReply {
   const now = options.now ?? new Date();
   const firstName = extractFirstName(state.client.name);
-  const ticketNumber =
-    state.escalationReference ||
-    state.booking.bookingReference ||
-    formatConciergeTicketNumber(state.id);
+  const ticketNumber = resolveInquiryTicketNumber(state);
   const [y, m, d] = options.dateIso.split('-').map(Number);
   const weekday = new Date(y, m - 1, d).getDay();
   const todayManila = getManilaDateParts(now);
@@ -854,12 +902,12 @@ export function buildSiteVisitConfirmedReply(
       return new Date(ay, am - 1, ad).getDay() !== 1;
     });
     const reason = isMonday
-      ? 'Zion Events Place is closed on Mondays for scheduled venue maintenance'
+      ? 'Zion Events Place is closed on Mondays'
       : isSameDayClosed
-        ? 'our viewing hours for today have already concluded at 6:00 PM'
-        : `it is currently marked as ${evalDate.label}`;
+        ? 'viewing hours for today have ended'
+        : `it is ${evalDate.label.toLowerCase()}`;
     const altNote = alternatives.length
-      ? ` Nearest open dates include ${alternatives.map((a) => a.readable).join(', ')}.`
+      ? ` Open dates nearby: ${alternatives.map((a) => a.readable).join(', ')}.`
       : '';
 
     return buildCalendarStepReply(state, {
@@ -868,7 +916,7 @@ export function buildSiteVisitConfirmedReply(
       confirmedBookedDates: options.confirmedBookedDates,
       activeInquiryDates: options.activeInquiryDates,
       highlightedDate: alternatives[0]?.iso,
-      messageOverride: `${firstName ? `${firstName}, ` : ''}${evalDate.readable} is unavailable for an on-site visit because ${reason}.${altNote} Please select another open date on our calendar below.`,
+      messageOverride: `${firstName ? `${firstName}, ` : ''}${evalDate.readable} is unavailable because ${reason}.${altNote} Select another date below.`,
     });
   }
 
@@ -877,31 +925,38 @@ export function buildSiteVisitConfirmedReply(
   state.flags.siteVisitDate = options.dateIso;
 
   const hoursWindow =
-    weekday === 0 ? 'Sunday, 2:00 PM to 6:00 PM' : 'Tuesday to Saturday, 10:00 AM to 6:00 PM';
+    weekday === 0 ? 'Sunday, 2:00 PM – 6:00 PM' : 'Tuesday – Saturday, 10:00 AM – 6:00 PM';
   const sameDayLead =
     options.preference === 'same_day'
-      ? `Wonderful${firstName ? `, ${firstName}` : ''}. I have noted your same-day on-site ocular visit request for today, ${evalDate.readable}.`
-      : `Wonderful${firstName ? `, ${firstName}` : ''}. I have noted your on-site ocular visit request for ${evalDate.readable}.`;
+      ? `Your same-day ocular visit is noted for today, ${evalDate.readable}${firstName ? `, ${firstName}` : ''}.`
+      : `Your ocular visit is noted for ${evalDate.readable}${firstName ? `, ${firstName}` : ''}.`;
 
   return {
     kind: 'answer',
     message: [
       sameDayLead,
       '',
-      `• Visit Date: ${evalDate.readable}`,
-      `• Visiting Hours: ${hoursWindow} (strictly by appointment)`,
-      `• Venue Address: ${BRAND.address.full}`,
-      `• Reference Ticket: ${ticketNumber} (kindly present this ticket alongside your name upon arrival)`,
+      `• Date: ${evalDate.readable}`,
+      `• Hours: ${hoursWindow}`,
+      `• Address: ${BRAND.address.full}`,
+      `• Reference: ${ticketNumber}`,
       '',
-      'Our coordinators look forward to welcoming you to Selah Hall, Pavilion Garden, and our Pool Area. If you would like to confirm your exact arrival time, you may message our team directly at 0956 361 2093 / 0929 532 9582.',
+      'Present your reference at arrival. Message 0956 361 2093 / 0929 532 9582 if you need to adjust your arrival time.',
     ].join('\n'),
     sources: [],
     suggestions: ['Directions', 'Facilities', 'Payment Schedule', 'Contact Team'],
     actions: [],
     links: [
-      { label: 'Contact the Zion Team', href: '/contact#message-us', emphasis: 'primary' },
-      { label: 'Explore Facilities', href: '/facilities', emphasis: 'secondary' },
+      {
+        label: 'Open Zion Map',
+        href: BRAND.maps.directionsUrl,
+        emphasis: 'primary',
+        external: true,
+      },
+      { label: 'Contact Map & Guide', href: '/contact#zion-map', emphasis: 'secondary' },
+      { label: 'Contact the Zion Team', href: '/contact#message-us', emphasis: 'secondary' },
     ],
     context: conversationSummary(state),
+    flowCompleted: true,
   };
 }

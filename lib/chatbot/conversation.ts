@@ -48,6 +48,7 @@ export const conversationSchema = z.object({
     name: z.string().max(100),
     email: z.string().max(254),
     phone: z.string().max(30),
+    facebookAccount: z.string().max(180).default(''),
     language: z.literal('en'),
   }),
   needs: z.object({
@@ -116,6 +117,16 @@ export const conversationSchema = z.object({
     inquiryMode: z.boolean().default(false),
     inquiryFinalized: z.boolean().default(false),
     inquiryStep: z.enum(['profile', 'event', 'package', 'guests', 'date']).nullable().default(null),
+    inquiryTicketReference: z.string().max(80).default(''),
+    directBookingMode: z.boolean().default(false),
+    directBookingFinalized: z.boolean().default(false),
+    directBookingStep: z
+      .enum(['event', 'package', 'guests', 'date', 'confirm'])
+      .nullable()
+      .default(null),
+    directBookingReference: z.string().max(80).default(''),
+    directBookingPaymentMethod: z.string().max(40).default(''),
+    includeSiteVisitWithInquiry: z.boolean().default(false),
     revisitingSteps: z.boolean().default(false),
     siteVisitStatus: z
       .enum(['prompted', 'awaiting_timing', 'awaiting_date', 'scheduled', 'declined'])
@@ -123,14 +134,41 @@ export const conversationSchema = z.object({
       .default(null),
     siteVisitPreference: z.enum(['same_day', 'other_day']).nullable().default(null),
     siteVisitDate: z.string().max(10).default(''),
+    siteVisitTimeSlot: z.string().max(40).default(''),
+    siteVisitSpaces: z.string().max(120).default(''),
+    siteVisitReference: z.string().max(80).default(''),
+    siteVisitPhotoFileName: z.string().max(160).default(''),
+    siteVisitPhotoUrl: z.string().max(400).default(''),
     outageNoticeShown: z.boolean().default(false),
   }),
   escalationReference: z.string().max(100),
+  startedAt: z.iso.datetime().optional(),
   expiresAt: z.iso.datetime(),
 });
 
 export type ReceptionistConversation = z.infer<typeof conversationSchema>;
 export const CONVERSATION_LIFETIME_SECONDS = 24 * 60 * 60;
+export const CONVERSATION_LIFETIME_MS = CONVERSATION_LIFETIME_SECONDS * 1000;
+
+/**
+ * Returns true once a conversation has reached or exceeded its 24-hour lifetime
+ * (either past its `expiresAt` timestamp or 24 hours after `startedAt`).
+ */
+export function isConversationExpired(
+  session: { startedAt?: string | null; expiresAt?: string | null },
+  now = new Date(),
+): boolean {
+  const nowMs = now.getTime();
+  if (session.expiresAt) {
+    const expiresMs = Date.parse(session.expiresAt);
+    if (Number.isFinite(expiresMs) && expiresMs <= nowMs) return true;
+  }
+  if (session.startedAt) {
+    const startedMs = Date.parse(session.startedAt);
+    if (Number.isFinite(startedMs) && nowMs - startedMs >= CONVERSATION_LIFETIME_MS) return true;
+  }
+  return false;
+}
 
 export function createConversation(id: string, now = new Date()): ReceptionistConversation {
   return {
@@ -139,7 +177,7 @@ export function createConversation(id: string, now = new Date()): ReceptionistCo
     revision: 0,
     turn: 0,
     stage: 'S0',
-    client: { name: '', email: '', phone: '', language: 'en' },
+    client: { name: '', email: '', phone: '', facebookAccount: '', language: 'en' },
     needs: { goal: '', preferences: [], budget: null },
     booking: {
       intent: null,
@@ -179,14 +217,27 @@ export function createConversation(id: string, now = new Date()): ReceptionistCo
       inquiryMode: false,
       inquiryFinalized: false,
       inquiryStep: null,
+      inquiryTicketReference: '',
+      directBookingMode: false,
+      directBookingFinalized: false,
+      directBookingStep: null,
+      directBookingReference: '',
+      directBookingPaymentMethod: '',
+      includeSiteVisitWithInquiry: false,
       revisitingSteps: false,
       siteVisitStatus: null,
       siteVisitPreference: null,
       siteVisitDate: '',
+      siteVisitTimeSlot: '',
+      siteVisitSpaces: '',
+      siteVisitReference: '',
+      siteVisitPhotoFileName: '',
+      siteVisitPhotoUrl: '',
       outageNoticeShown: false,
     },
     escalationReference: '',
-    expiresAt: new Date(now.getTime() + CONVERSATION_LIFETIME_SECONDS * 1000).toISOString(),
+    startedAt: now.toISOString(),
+    expiresAt: new Date(now.getTime() + CONVERSATION_LIFETIME_MS).toISOString(),
   };
 }
 
@@ -231,9 +282,19 @@ export function hasInquiryDetails(state: ReceptionistConversation): boolean {
   );
 }
 
+export function resolveInquiryTicketNumber(state: ReceptionistConversation): string {
+  return (
+    state.flags.inquiryTicketReference ||
+    state.escalationReference ||
+    state.booking.bookingReference ||
+    formatConciergeTicketNumber(state.id)
+  );
+}
+
 export function conversationSummary(state: ReceptionistConversation): ConversationSummary {
   const snapshot = operationalSnapshot(state);
   const ticketNumber =
+    state.flags.inquiryTicketReference ||
     state.escalationReference ||
     state.booking.bookingReference ||
     (hasInquiryDetails(state) ? formatConciergeTicketNumber(state.id) : undefined);
@@ -261,9 +322,15 @@ export function conversationSummary(state: ReceptionistConversation): Conversati
     inquiryMode: state.flags.inquiryMode || undefined,
     inquiryFinalized: state.flags.inquiryFinalized || undefined,
     inquiryStep: state.flags.inquiryStep ?? undefined,
+    directBookingMode: state.flags.directBookingMode || undefined,
+    directBookingStep: state.flags.directBookingStep ?? undefined,
+    includeSiteVisitWithInquiry: state.flags.includeSiteVisitWithInquiry || undefined,
     siteVisitStatus: state.flags.siteVisitStatus ?? undefined,
     siteVisitDate: state.flags.siteVisitDate || undefined,
+    siteVisitTimeSlot: state.flags.siteVisitTimeSlot || undefined,
+    siteVisitReference: state.flags.siteVisitReference || undefined,
     siteVisitPreference: state.flags.siteVisitPreference ?? undefined,
+    startedAt: state.startedAt,
     expiresAt: state.expiresAt,
   };
 }

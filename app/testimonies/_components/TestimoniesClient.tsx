@@ -4,26 +4,41 @@ import React, { FormEvent, useCallback, useEffect, useMemo, useRef, useState } f
 import Image from 'next/image';
 import {
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  Copy,
+  KeyRound,
   Loader2,
   MessageSquareQuote,
   Package,
+  Pencil,
   Send,
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Star,
+  Trash2,
   User,
   X,
 } from 'lucide-react';
 import ZionDatePicker from '@/components/client/ZionDatePicker';
 import ZionSelectPopover from '@/components/client/ZionSelectPopover';
 import { useReducedMotion } from '@/components/shared/useReducedMotion';
-import type { PublicTestimoniesResponse, PublicTestimony } from '@/lib/testimony-types';
+import {
+  TESTIMONY_EDIT_COOLDOWN_SECONDS,
+  TESTIMONY_EDIT_WINDOW_HOURS,
+  TESTIMONY_MAX_EDITS,
+  type PublicTestimoniesResponse,
+  type PublicTestimony,
+} from '@/lib/testimony-types';
+
+const TESTIMONIES_PER_GROUP = 3;
+const GROUP_AUTO_SWITCH_MS = 6000;
 
 const FALLBACK_EVENT_TYPES = [
   'Wedding Reception',
@@ -156,11 +171,17 @@ function RatingDetail({ label, value }: { label: string; value: number | null })
   );
 }
 
-function TestimonyCard({ testimony }: { testimony: PublicTestimony }) {
+function TestimonyCard({
+  testimony,
+  onEdit,
+}: {
+  testimony: PublicTestimony;
+  onEdit?: (entry: PublicTestimony) => void;
+}) {
   return (
-    <article className="group overflow-hidden rounded-[2rem] border border-white/80 bg-surface/75 shadow-[0_18px_60px_color-mix(in_srgb,var(--palette-night)_8%,transparent)] backdrop-blur-md transition duration-500 hover:-translate-y-1 hover:shadow-[0_24px_70px_color-mix(in_srgb,var(--palette-gold)_16%,transparent)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-[2rem] border border-white/80 bg-surface/75 shadow-[0_18px_60px_color-mix(in_srgb,var(--palette-night)_8%,transparent)] backdrop-blur-md transition duration-500 hover:-translate-y-1 hover:shadow-[0_24px_70px_color-mix(in_srgb,var(--palette-gold)_16%,transparent)]">
       {testimony.photoUrl && (
-        <div className="relative h-56 overflow-hidden">
+        <div className="relative h-56 shrink-0 overflow-hidden">
           <Image
             src={testimony.photoUrl}
             alt={`${testimony.clientName}'s ${testimony.eventType} at Zion Events Place`}
@@ -170,7 +191,7 @@ function TestimonyCard({ testimony }: { testimony: PublicTestimony }) {
           />
         </div>
       )}
-      <div className="p-6 md:p-7">
+      <div className="flex flex-1 flex-col p-6 md:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="font-sahitya text-2xl font-bold text-ink">{testimony.clientName}</p>
@@ -186,7 +207,7 @@ function TestimonyCard({ testimony }: { testimony: PublicTestimony }) {
         </div>
 
         {testimony.packageName && (
-          <p className="mt-4 inline-flex rounded-full bg-[var(--palette-forest)]/8 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-ink">
+          <p className="mt-4 inline-flex w-fit rounded-full bg-[var(--palette-forest)]/8 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-ink">
             {testimony.packageName}
           </p>
         )}
@@ -207,7 +228,49 @@ function TestimonyCard({ testimony }: { testimony: PublicTestimony }) {
           <RatingDetail label="Venue" value={testimony.venueRating} />
           <RatingDetail label="Communication" value={testimony.communicationRating} />
         </div>
-        <p className="mt-4 text-xs text-neutral-400">Shared {formatDate(testimony.submittedAt)}</p>
+
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 border-t border-zion-accent/15 pt-4">
+          <p className="text-xs text-muted">
+            Shared {formatDate(testimony.submittedAt)}
+            {testimony.isEdited ? (
+              <span className="ml-1.5 inline-flex items-center rounded-full border border-zion-accent/25 bg-[var(--palette-paper)] px-2 py-0.5 font-sans text-xs font-semibold text-ink/75">
+                Edited
+              </span>
+            ) : null}
+          </p>
+
+          {onEdit ? (
+            testimony.editPolicy?.lockedReason ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-zion-accent/20 bg-[var(--palette-paper)] px-3 py-1.5 font-sans text-xs font-medium text-muted">
+                <Clock className="h-3.5 w-3.5 shrink-0 text-accent-ink" aria-hidden="true" />
+                <span>{testimony.editPolicy.lockedReason}</span>
+              </span>
+            ) : testimony.canEdit && testimony.editPolicy ? (
+              <button
+                type="button"
+                onClick={() => onEdit(testimony)}
+                aria-label={`Edit your testimony for ${testimony.eventType}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-cream)] px-4 py-2 font-sans text-xs font-bold text-ink shadow-2xs transition-all duration-200 hover:bg-[var(--palette-client-button)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+              >
+                <Pencil className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
+                <span>Edit</span>
+                <span className="rounded-full bg-[var(--palette-white)] px-2 py-0.5 text-xs font-semibold text-ink/80">
+                  {testimony.editPolicy.remainingEdits}/{testimony.editPolicy.maxEdits}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onEdit(testimony)}
+                aria-label={`Edit testimony by ${testimony.clientName}`}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-zion-accent/35 bg-[var(--palette-paper)] px-4 py-2 font-sans text-xs font-semibold text-ink shadow-2xs transition-all duration-200 hover:border-zion-accent hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+              >
+                <Pencil className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                <span>Edit</span>
+              </button>
+            )
+          ) : null}
+        </div>
       </div>
     </article>
   );
@@ -319,18 +382,30 @@ export default function TestimoniesClient({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingTestimony, setEditingTestimony] = useState<PublicTestimony | null>(null);
+  const [verifyTarget, setVerifyTarget] = useState<PublicTestimony | null>(null);
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyError, setVerifyError] = useState('');
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+  const [copiedEditCode, setCopiedEditCode] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [removeExistingPhoto, setRemoveExistingPhoto] = useState(false);
+  const [honeypot, setHoneypot] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [submissionNotice, setSubmissionNotice] = useState<{
     message: string;
     flagged: boolean;
     reasons: string[];
+    editCode?: string | null;
+    entry?: PublicTestimony | null;
   } | null>(null);
   const reducedMotion = useReducedMotion();
-  const [rotationIndex, setRotationIndex] = useState(0);
-  const [isGridPaused, setIsGridPaused] = useState(false);
+  const [trackIndex, setTrackIndex] = useState(1);
+  const [isTrackAnimated, setIsTrackAnimated] = useState(true);
+  const [isHoverPaused, setIsHoverPaused] = useState(false);
+  const isSteppingRef = useRef(false);
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const [typedLength, setTypedLength] = useState(0);
   const [isDeletingPlaceholder, setIsDeletingPlaceholder] = useState(false);
@@ -356,7 +431,9 @@ export default function TestimoniesClient({
       const payload = (await response.json()) as PublicTestimoniesResponse;
       if (!response.ok) throw new Error(payload.error || 'Unable to load testimonies.');
       setTestimonies(payload.testimonies);
-      setRotationIndex(0);
+      setIsTrackAnimated(false);
+      setTrackIndex(1);
+      isSteppingRef.current = false;
       setFilterOptions({
         eventTypes: payload.filterOptions.eventTypes.length
           ? payload.filterOptions.eventTypes
@@ -385,6 +462,112 @@ export default function TestimoniesClient({
       | 'communicationRating',
     value: number,
   ) => setForm((current) => ({ ...current, [key]: value }));
+
+  const closeModal = useCallback(() => {
+    setIsFormOpen(false);
+    setEditingTestimony(null);
+    setRemoveExistingPhoto(false);
+    setPhoto(null);
+    setHoneypot('');
+    setSubmitError('');
+  }, []);
+
+  const openCreateModal = useCallback(() => {
+    setEditingTestimony(null);
+    setForm(EMPTY_FORM);
+    setPhoto(null);
+    setRemoveExistingPhoto(false);
+    setHoneypot('');
+    setSubmitError('');
+    setIsFormOpen(true);
+  }, []);
+
+  const openEditModal = useCallback((entry: PublicTestimony) => {
+    setEditingTestimony(entry);
+    setForm({
+      clientName: entry.clientName,
+      eventType: entry.eventType,
+      eventDate: entry.eventDate.slice(0, 10),
+      packageName: entry.packageName ?? '',
+      overallRating: entry.overallRating,
+      approachRating: entry.approachRating,
+      foodRating: entry.foodRating,
+      serviceRating: entry.serviceRating,
+      venueRating: entry.venueRating ?? 0,
+      communicationRating: entry.communicationRating ?? 0,
+      comment: entry.comment,
+      consent: true,
+    });
+    setPhoto(null);
+    setRemoveExistingPhoto(false);
+    setHoneypot('');
+    setSubmitError('');
+    setIsFormOpen(true);
+  }, []);
+
+  const closeVerifyModal = useCallback(() => {
+    setVerifyTarget(null);
+    setVerifyCode('');
+    setVerifyError('');
+    setHoneypot('');
+  }, []);
+
+  const handleRequestEdit = useCallback(
+    (entry: PublicTestimony) => {
+      if (entry.canEdit) {
+        openEditModal(entry);
+        return;
+      }
+      setVerifyTarget(entry);
+      setVerifyCode('');
+      setVerifyError('');
+      setHoneypot('');
+    },
+    [openEditModal],
+  );
+
+  const handleVerifyEditCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!verifyTarget) return;
+    const trimmed = verifyCode.trim();
+    if (!trimmed) {
+      setVerifyError('Please enter your private edit code.');
+      return;
+    }
+
+    setIsVerifyingCode(true);
+    setVerifyError('');
+    try {
+      const response = await fetch(
+        `/api/client/testimonies/${encodeURIComponent(verifyTarget.id)}`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ editCode: trimmed, website: honeypot }),
+        },
+      );
+      const payload = (await response.json()) as {
+        error?: string;
+        testimony?: PublicTestimony;
+      };
+      if (!response.ok || !payload.testimony) {
+        throw new Error(payload.error || 'Invalid edit code.');
+      }
+
+      const unlocked = payload.testimony;
+      setTestimonies((current) =>
+        current.map((item) => (item.id === unlocked.id ? unlocked : item)),
+      );
+      closeVerifyModal();
+      openEditModal(unlocked);
+    } catch (caughtError) {
+      setVerifyError(
+        caughtError instanceof Error ? caughtError.message : 'Unable to verify edit code.',
+      );
+    } finally {
+      setIsVerifyingCode(false);
+    }
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -421,38 +604,80 @@ export default function TestimoniesClient({
     setIsSubmitting(true);
     try {
       const body = new FormData();
-      Object.entries(form).forEach(([key, value]) => body.set(key, String(value)));
+      Object.entries(form).forEach(([key, value]) => {
+        if ((key === 'venueRating' || key === 'communicationRating') && Number(value) === 0) {
+          body.set(key, '');
+          return;
+        }
+        body.set(key, String(value));
+      });
+      body.set('website', honeypot);
+      if (editingTestimony) {
+        body.set('removePhoto', String(removeExistingPhoto));
+      }
       if (photo) body.set('photo', photo);
-      const response = await fetch('/api/client/testimonies', { method: 'POST', body });
+
+      const endpoint = editingTestimony
+        ? `/api/client/testimonies/${encodeURIComponent(editingTestimony.id)}`
+        : '/api/client/testimonies';
+      const method = editingTestimony ? 'PATCH' : 'POST';
+
+      const response = await fetch(endpoint, { method, body });
       const payload = (await response.json()) as {
         error?: string;
         message?: string;
         flagged?: boolean;
         flagReasons?: string[];
+        editCode?: string | null;
         testimony?: PublicTestimony | null;
       };
-      if (!response.ok) throw new Error(payload.error || 'Unable to submit testimony.');
-
-      if (!payload.flagged && payload.testimony) {
-        const created = payload.testimony;
-        setTestimonies((current) => [created, ...current.filter((item) => item.id !== created.id)]);
-        void loadTestimonies();
+      if (!response.ok) {
+        throw new Error(
+          payload.error ||
+            (editingTestimony ? 'Unable to update testimony.' : 'Unable to submit testimony.'),
+        );
       }
 
+      if (editingTestimony) {
+        if (payload.flagged) {
+          setTestimonies((current) => current.filter((item) => item.id !== editingTestimony.id));
+        } else if (payload.testimony) {
+          const updated = payload.testimony;
+          setTestimonies((current) =>
+            current.map((item) => (item.id === updated.id ? updated : item)),
+          );
+        }
+        void loadTestimonies();
+      } else if (!payload.flagged && payload.testimony) {
+        const created = payload.testimony;
+        setTestimonies((current) => [created, ...current.filter((item) => item.id !== created.id)]);
+        setIsTrackAnimated(false);
+        setTrackIndex(1);
+        isSteppingRef.current = false;
+      }
+
+      setCopiedEditCode(false);
       setSubmissionNotice({
         message: payload.flagged
           ? payload.message ||
             'Your testimony was automatically tagged for safety review and placed on hold.'
-          : 'Your testimony has been successfully shared and is now visible below.',
+          : editingTestimony
+            ? payload.message || 'Your testimony has been updated and is live below.'
+            : 'Your testimony is now live. You can edit it directly from this browser for 24 hours, or save your private edit code below.',
         flagged: Boolean(payload.flagged),
         reasons: payload.flagReasons ?? [],
+        editCode: !editingTestimony ? (payload.editCode ?? null) : null,
+        entry: !payload.flagged ? (payload.testimony ?? null) : null,
       });
       setForm(EMPTY_FORM);
-      setPhoto(null);
-      setIsFormOpen(false);
+      closeModal();
     } catch (caughtError) {
       setSubmitError(
-        caughtError instanceof Error ? caughtError.message : 'Unable to submit testimony.',
+        caughtError instanceof Error
+          ? caughtError.message
+          : editingTestimony
+            ? 'Unable to update testimony.'
+            : 'Unable to submit testimony.',
       );
     } finally {
       setIsSubmitting(false);
@@ -460,10 +685,14 @@ export default function TestimoniesClient({
   };
 
   useEffect(() => {
-    if (!isFormOpen) return;
+    if (!isFormOpen && !verifyTarget) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsFormOpen(false);
+        if (verifyTarget) {
+          closeVerifyModal();
+        } else {
+          closeModal();
+        }
       }
     };
     const previousBodyOverflow = document.body.style.overflow;
@@ -476,35 +705,107 @@ export default function TestimoniesClient({
       document.documentElement.style.overflow = previousHtmlOverflow;
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isFormOpen]);
+  }, [isFormOpen, verifyTarget, closeModal, closeVerifyModal]);
 
   useEffect(() => {
-    if (!submissionNotice) return;
-    const timeout = window.setTimeout(() => setSubmissionNotice(null), 3000);
+    if (!submissionNotice || submissionNotice.editCode) return;
+    const timeout = window.setTimeout(() => setSubmissionNotice(null), 6500);
     return () => window.clearTimeout(timeout);
   }, [submissionNotice]);
 
-  const stepEntries = useCallback(
-    (direction: 1 | -1) => {
-      setRotationIndex((current) => {
-        if (testimonies.length < 2) return 0;
-        return (current + direction + testimonies.length) % testimonies.length;
-      });
+  const testimonyGroups = useMemo(() => {
+    const chunks: PublicTestimony[][] = [];
+    for (let i = 0; i < testimonies.length; i += TESTIMONIES_PER_GROUP) {
+      chunks.push(testimonies.slice(i, i + TESTIMONIES_PER_GROUP));
+    }
+    return chunks;
+  }, [testimonies]);
+
+  const totalGroups = testimonyGroups.length;
+
+  // Seamless circular track: [lastGroupClone, ...realGroups, firstGroupClone]
+  const circularSlides = useMemo(() => {
+    if (totalGroups <= 1) {
+      return testimonyGroups.map((items, index) => ({
+        key: `group-${index}`,
+        items,
+      }));
+    }
+    return [
+      { key: `clone-last-${totalGroups - 1}`, items: testimonyGroups[totalGroups - 1] },
+      ...testimonyGroups.map((items, index) => ({
+        key: `group-${index}`,
+        items,
+      })),
+      { key: 'clone-first-0', items: testimonyGroups[0] },
+    ];
+  }, [testimonyGroups, totalGroups]);
+
+  const effectiveTrackIndex =
+    totalGroups <= 1 ? 0 : Math.min(Math.max(trackIndex, 0), totalGroups + 1);
+
+  const snapLoopBoundaryIfNeeded = useCallback(
+    (index: number) => {
+      if (totalGroups <= 1) return;
+      if (index === totalGroups + 1) {
+        setIsTrackAnimated(false);
+        setTrackIndex(1);
+      } else if (index === 0) {
+        setIsTrackAnimated(false);
+        setTrackIndex(totalGroups);
+      }
+      isSteppingRef.current = false;
     },
-    [testimonies.length],
+    [totalGroups],
   );
 
+  const stepGroup = useCallback(
+    (direction: 1 | -1) => {
+      if (totalGroups < 2) return;
+      if (reducedMotion) {
+        setIsTrackAnimated(false);
+        setTrackIndex((current) => {
+          const currentReal =
+            current <= 0 ? totalGroups - 1 : current > totalGroups ? 0 : current - 1;
+          const nextReal = (currentReal + direction + totalGroups) % totalGroups;
+          return nextReal + 1;
+        });
+        return;
+      }
+      if (isSteppingRef.current) return;
+      isSteppingRef.current = true;
+      setIsTrackAnimated(true);
+      setTrackIndex((current) => {
+        const clamped = Math.min(Math.max(current, 1), totalGroups);
+        return clamped + direction;
+      });
+    },
+    [reducedMotion, totalGroups],
+  );
+
+  // Safety release in case transitionend doesn't fire (e.g., backgrounded tab)
   useEffect(() => {
-    if (isGridPaused || isFormOpen || testimonies.length < 2) return;
-    if (
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
+    if (totalGroups < 2 || reducedMotion) return;
+    if (effectiveTrackIndex === 0 || effectiveTrackIndex === totalGroups + 1) {
+      const timer = window.setTimeout(() => {
+        snapLoopBoundaryIfNeeded(effectiveTrackIndex);
+      }, 760);
+      return () => window.clearTimeout(timer);
     }
-    const interval = window.setInterval(() => stepEntries(1), 4000);
+    if (isSteppingRef.current) {
+      const release = window.setTimeout(() => {
+        isSteppingRef.current = false;
+      }, 760);
+      return () => window.clearTimeout(release);
+    }
+  }, [effectiveTrackIndex, reducedMotion, snapLoopBoundaryIfNeeded, totalGroups]);
+
+  useEffect(() => {
+    if (isHoverPaused || isFormOpen || verifyTarget || totalGroups < 2) return;
+    if (reducedMotion) return;
+    const interval = window.setInterval(() => stepGroup(1), GROUP_AUTO_SWITCH_MS);
     return () => window.clearInterval(interval);
-  }, [isGridPaused, isFormOpen, stepEntries, testimonies.length]);
+  }, [isHoverPaused, isFormOpen, verifyTarget, reducedMotion, stepGroup, totalGroups]);
 
   const activePlaceholderText =
     TESTIMONY_PLACEHOLDERS[placeholderIndex] ?? TESTIMONY_PLACEHOLDERS[0];
@@ -556,12 +857,6 @@ export default function TestimoniesClient({
     return () => window.clearInterval(blink);
   }, [shouldAnimatePlaceholder, isPlaceholderPaused]);
 
-  const rotatedTestimonies = useMemo(() => {
-    if (testimonies.length < 2) return testimonies;
-    const start = rotationIndex % testimonies.length;
-    return [...testimonies.slice(start), ...testimonies.slice(0, start)];
-  }, [rotationIndex, testimonies]);
-
   const modalInputClasses =
     'w-full rounded-2xl border border-zion-accent/25 bg-surface/85 py-3.5 pl-11 pr-4 font-sans text-sm font-normal text-ink shadow-sm transition-all duration-300 placeholder:text-muted/70 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15';
 
@@ -581,7 +876,7 @@ export default function TestimoniesClient({
             type="button"
             onClick={() => {
               if (allowSubmissions) {
-                setIsFormOpen(true);
+                openCreateModal();
               } else {
                 setSubmissionNotice(null);
                 setSubmitError(disabledMessage);
@@ -630,6 +925,55 @@ export default function TestimoniesClient({
                     : 'Successfully shared'}
                 </p>
                 <p className="mt-0.5 font-sans text-sm text-ink/85">{submissionNotice.message}</p>
+                {submissionNotice.editCode && !submissionNotice.flagged ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-3.5 py-1.5 font-mono text-xs font-bold tracking-wider text-ink">
+                      <KeyRound className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                      <span>Edit Code: {submissionNotice.editCode}</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (submissionNotice.editCode) {
+                          void navigator.clipboard
+                            ?.writeText(submissionNotice.editCode)
+                            .then(() => {
+                              setCopiedEditCode(true);
+                              window.setTimeout(() => setCopiedEditCode(false), 2000);
+                            })
+                            .catch(() => undefined);
+                        }
+                      }}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-cream)]"
+                    >
+                      {copiedEditCode ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-[var(--palette-success)]" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Copy Code</span>
+                        </>
+                      )}
+                    </button>
+                    {submissionNotice.entry && allowSubmissions ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (submissionNotice.entry) {
+                            openEditModal(submissionNotice.entry);
+                          }
+                        }}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-3.5 py-1.5 font-sans text-xs font-bold text-ink transition-colors hover:bg-[var(--palette-client-button-hover)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Edit Now</span>
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
                 {submissionNotice.flagged && submissionNotice.reasons.length > 0 && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {submissionNotice.reasons.map((reason) => (
@@ -723,7 +1067,7 @@ export default function TestimoniesClient({
           </div>
         ) : isLoading ? (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-            {[1, 2, 3, 4, 5, 6].map((item) => (
+            {[1, 2, 3].map((item) => (
               <div
                 key={item}
                 className="h-96 animate-pulse rounded-[2rem] border border-white/70 bg-surface/50"
@@ -741,25 +1085,25 @@ export default function TestimoniesClient({
         ) : (
           <div
             className="relative"
-            onMouseEnter={() => setIsGridPaused(true)}
-            onMouseLeave={() => setIsGridPaused(false)}
-            onFocusCapture={() => setIsGridPaused(true)}
-            onBlurCapture={() => setIsGridPaused(false)}
+            onMouseEnter={() => setIsHoverPaused(true)}
+            onMouseLeave={() => setIsHoverPaused(false)}
+            onFocusCapture={() => setIsHoverPaused(true)}
+            onBlurCapture={() => setIsHoverPaused(false)}
           >
-            {testimonies.length > 1 && (
+            {totalGroups > 1 && (
               <>
                 <button
                   type="button"
-                  onClick={() => stepEntries(-1)}
-                  aria-label="Previous testimonies"
+                  onClick={() => stepGroup(-1)}
+                  aria-label="Previous testimony group"
                   className="touch-target absolute left-1 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-zion-accent/30 bg-surface/95 text-ink shadow-md backdrop-blur-md transition-all duration-300 hover:scale-105 hover:border-zion-accent hover:bg-[var(--palette-client-button)] motion-reduce:transform-none sm:-left-4 lg:-left-5"
                 >
                   <ChevronLeft className="h-5 w-5" aria-hidden="true" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => stepEntries(1)}
-                  aria-label="Next testimonies"
+                  onClick={() => stepGroup(1)}
+                  aria-label="Next testimony group"
                   className="touch-target absolute right-1 top-1/2 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-zion-accent/30 bg-surface/95 text-ink shadow-md backdrop-blur-md transition-all duration-300 hover:scale-105 hover:border-zion-accent hover:bg-[var(--palette-client-button)] motion-reduce:transform-none sm:-right-4 lg:-right-5"
                 >
                   <ChevronRight className="h-5 w-5" aria-hidden="true" />
@@ -767,19 +1111,171 @@ export default function TestimoniesClient({
               </>
             )}
 
-            <div
-              key={rotationIndex}
-              className={`grid grid-cols-1 items-start gap-6 animate-[fadeInUp_500ms_ease-out] motion-reduce:animate-none md:grid-cols-2 xl:grid-cols-3 ${
-                testimonies.length > 1 ? 'px-12 sm:px-8' : ''
-              }`}
-            >
-              {rotatedTestimonies.map((testimony) => (
-                <TestimonyCard key={testimony.id} testimony={testimony} />
-              ))}
+            <div className="overflow-hidden py-3 -my-3">
+              <div
+                onTransitionEnd={(event) => {
+                  if (event.target !== event.currentTarget || event.propertyName !== 'transform') {
+                    return;
+                  }
+                  snapLoopBoundaryIfNeeded(effectiveTrackIndex);
+                }}
+                style={{
+                  transform: `translate3d(-${effectiveTrackIndex * 100}%, 0, 0)`,
+                }}
+                className={`flex will-change-transform ${
+                  isTrackAnimated && !reducedMotion
+                    ? 'transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]'
+                    : 'transition-none'
+                }`}
+              >
+                {circularSlides.map((slide, slideIdx) => {
+                  const isActiveSlide = slideIdx === effectiveTrackIndex;
+                  const isSnapPartner =
+                    (effectiveTrackIndex === totalGroups + 1 && slideIdx === 1) ||
+                    (effectiveTrackIndex === 0 && slideIdx === totalGroups);
+                  return (
+                    <div
+                      key={slide.key}
+                      aria-hidden={!isActiveSlide}
+                      inert={!isActiveSlide}
+                      className={`w-full shrink-0 ${
+                        isTrackAnimated && !reducedMotion
+                          ? 'transition-opacity duration-500 ease-out'
+                          : 'transition-none'
+                      } ${isActiveSlide || isSnapPartner ? 'opacity-100' : 'opacity-50'}`}
+                    >
+                      <div
+                        className={`grid grid-cols-1 items-stretch gap-6 md:grid-cols-2 xl:grid-cols-3 ${
+                          totalGroups > 1 ? 'px-12 sm:px-8' : ''
+                        }`}
+                      >
+                        {slide.items.map((testimony) => (
+                          <TestimonyCard
+                            key={`${slide.key}-${testimony.id}`}
+                            testimony={testimony}
+                            onEdit={allowSubmissions ? handleRequestEdit : undefined}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         )}
       </section>
+
+      {verifyTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="verify-edit-title"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeVerifyModal();
+            }
+          }}
+          className="fixed inset-0 z-[160] flex items-center justify-center overscroll-contain bg-black/55 px-4 py-6 backdrop-blur-md animate-[fadeIn_200ms_ease-out]"
+        >
+          <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-zion-accent/30 bg-[var(--palette-paper)] p-6 shadow-[0_32px_90px_-24px_color-mix(in_srgb,var(--palette-night)_45%,transparent)] sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-client-button)]/30 px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink">
+                  <KeyRound className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                  Verify Ownership
+                </span>
+                <h2
+                  id="verify-edit-title"
+                  className="mt-2 font-sahitya text-2xl font-bold text-ink sm:text-3xl"
+                >
+                  Edit {verifyTarget.clientName}&apos;s entry
+                </h2>
+              </div>
+              <button
+                type="button"
+                aria-label="Close edit verification dialog"
+                onClick={closeVerifyModal}
+                className="touch-target flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-zion-accent/25 bg-surface/80 text-muted transition-colors hover:border-[var(--palette-client-button)] hover:bg-[var(--palette-client-button)] hover:text-ink"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="mt-3 font-sans text-xs leading-relaxed text-ink/75 sm:text-sm">
+              Enter the private edit code provided when this entry was submitted. Entries submitted
+              from this browser unlock automatically for {TESTIMONY_EDIT_WINDOW_HOURS} hours.
+            </p>
+
+            <form onSubmit={handleVerifyEditCode} className="mt-5 space-y-4">
+              <input
+                type="text"
+                name="website"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="sr-only"
+              />
+
+              <div>
+                <label
+                  htmlFor="testimony-verify-code"
+                  className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                >
+                  Private Edit Code
+                </label>
+                <input
+                  id="testimony-verify-code"
+                  type="text"
+                  required
+                  maxLength={16}
+                  autoComplete="off"
+                  value={verifyCode}
+                  onChange={(event) => {
+                    setVerifyCode(event.target.value.toUpperCase());
+                    setVerifyError('');
+                  }}
+                  placeholder="e.g., AB3-9KM"
+                  className="w-full min-h-12 rounded-2xl border-2 border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-4 py-3 font-mono text-sm font-semibold tracking-wider text-ink placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-muted/70 focus:border-zion-accent focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                />
+              </div>
+
+              {verifyError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-2.5 font-sans text-xs font-semibold text-[var(--palette-danger)]"
+                >
+                  {verifyError}
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={closeVerifyModal}
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-zion-accent/30 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-muted transition-colors hover:bg-surface hover:text-ink"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isVerifyingCode}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-xs transition-colors hover:bg-[var(--palette-client-button-hover)] disabled:opacity-60"
+                >
+                  {isVerifyingCode ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  <span>{isVerifyingCode ? 'Verifying…' : 'Unlock & Edit'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {isFormOpen && (
         <div
@@ -788,7 +1284,7 @@ export default function TestimoniesClient({
           aria-labelledby="share-experience-title"
           onPointerDown={(event) => {
             if (event.target === event.currentTarget) {
-              setIsFormOpen(false);
+              closeModal();
             }
           }}
           className="fixed inset-0 z-[160] flex items-center justify-center overscroll-contain bg-black/55 px-3 py-6 backdrop-blur-md animate-[fadeIn_200ms_ease-out]"
@@ -805,14 +1301,18 @@ export default function TestimoniesClient({
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-client-button)]/25 px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.2em] text-ink">
-                    <Sparkles className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-                    Client Testimony
+                    {editingTestimony ? (
+                      <Pencil className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                    )}
+                    {editingTestimony ? 'Edit Your Entry' : 'Client Testimony'}
                   </span>
                   <h2
                     id="share-experience-title"
                     className="mt-2 font-sahitya text-3xl text-ink md:text-4xl"
                   >
-                    Share your Zion experience
+                    {editingTestimony ? 'Update your Zion testimony' : 'Share your Zion experience'}
                   </h2>
                   <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-zion-accent/25 bg-[var(--palette-gold-soft)]/45 px-4 py-3 text-left">
                     <ShieldCheck
@@ -820,16 +1320,37 @@ export default function TestimoniesClient({
                       aria-hidden="true"
                     />
                     <p className="font-sans text-xs leading-relaxed text-ink/90">
-                      <span className="font-bold text-ink">Community reminder:</span> Please use
-                      proper, respectful, and ethical words when sharing your experience, and avoid
-                      curses, profanity, or any inappropriate or unethical remarks and photos.
+                      {editingTestimony && editingTestimony.editPolicy ? (
+                        <>
+                          <span className="font-bold text-ink">
+                            Edit protection ({editingTestimony.editPolicy.remainingEdits} of{' '}
+                            {editingTestimony.editPolicy.maxEdits} edits remaining):
+                          </span>{' '}
+                          To prevent spam and abuse, entries may be edited up to{' '}
+                          {TESTIMONY_MAX_EDITS} times within {TESTIMONY_EDIT_WINDOW_HOURS} hours of
+                          submission ({Math.round(TESTIMONY_EDIT_COOLDOWN_SECONDS / 60)}-minute
+                          cooldown between edits). Updated content is automatically re-screened for
+                          community safety.
+                        </>
+                      ) : (
+                        <>
+                          <span className="font-bold text-ink">Community reminder:</span> Please use
+                          proper, respectful, and ethical words when sharing your experience, and
+                          avoid curses, profanity, or any inappropriate or unethical remarks and
+                          photos.
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  aria-label="Close share experience dialog"
-                  onClick={() => setIsFormOpen(false)}
+                  aria-label={
+                    editingTestimony
+                      ? 'Close edit testimony dialog'
+                      : 'Close share experience dialog'
+                  }
+                  onClick={closeModal}
                   className="touch-target flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-zion-accent/25 bg-surface/80 text-muted transition-all duration-300 hover:border-[var(--palette-client-button)] hover:bg-[var(--palette-client-button)] hover:text-ink"
                 >
                   <X className="h-5 w-5" aria-hidden="true" />
@@ -838,6 +1359,17 @@ export default function TestimoniesClient({
             </div>
 
             <form onSubmit={submit} className="space-y-8 p-6 md:p-10">
+              {/* Anti-bot honeypot field */}
+              <input
+                type="text"
+                name="website"
+                value={honeypot}
+                onChange={(event) => setHoneypot(event.target.value)}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="sr-only"
+              />
               {/* Section 01: Your Celebration */}
               <section className="space-y-5">
                 <div className="flex items-center gap-3">
@@ -1059,47 +1591,76 @@ export default function TestimoniesClient({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block font-sans text-sm font-bold text-ink">
-                        Optional event photo
+                        {editingTestimony && editingTestimony.photoUrl && !removeExistingPhoto
+                          ? 'Replace existing event photo (optional)'
+                          : 'Optional event photo'}
                       </span>
                       <span className="mt-0.5 block truncate font-sans text-xs text-muted">
-                        {photo ? photo.name : 'Click to upload JPG, PNG, or WebP (up to 4 MB)'}
+                        {photo
+                          ? photo.name
+                          : editingTestimony && editingTestimony.photoUrl && !removeExistingPhoto
+                            ? 'Current photo will remain attached unless replaced or removed.'
+                            : 'Click to upload JPG, PNG, or WebP (up to 4 MB)'}
                       </span>
                     </span>
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
-                      onChange={(event) => setPhoto(event.target.files?.[0] ?? null)}
+                      onChange={(event) => {
+                        setPhoto(event.target.files?.[0] ?? null);
+                        setRemoveExistingPhoto(false);
+                      }}
                       className="sr-only"
                     />
                   </label>
-                  {photo && (
+                  {photo ? (
                     <button
                       type="button"
                       onClick={() => setPhoto(null)}
                       aria-label="Remove selected photo"
-                      className="inline-flex items-center gap-1.5 self-start rounded-full border border-zion-accent/25 bg-surface px-3 py-1.5 font-sans text-xs font-semibold text-muted transition-colors hover:border-zion-accent hover:text-ink sm:self-center"
+                      className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-full border border-zion-accent/25 bg-surface px-3.5 py-2 font-sans text-xs font-semibold text-muted transition-colors hover:border-zion-accent hover:text-ink sm:self-center"
                     >
                       <X className="h-3.5 w-3.5" aria-hidden="true" />
                       Remove
                     </button>
-                  )}
+                  ) : editingTestimony && editingTestimony.photoUrl && !removeExistingPhoto ? (
+                    <button
+                      type="button"
+                      onClick={() => setRemoveExistingPhoto(true)}
+                      aria-label="Remove existing event photo"
+                      className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-full border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-2 font-sans text-xs font-semibold text-[var(--palette-danger)] transition-colors hover:border-[var(--palette-danger)] sm:self-center"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Remove Photo
+                    </button>
+                  ) : editingTestimony && editingTestimony.photoUrl && removeExistingPhoto ? (
+                    <button
+                      type="button"
+                      onClick={() => setRemoveExistingPhoto(false)}
+                      className="inline-flex min-h-11 items-center gap-1.5 self-start rounded-full border border-zion-accent/35 bg-surface px-3.5 py-2 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-cream)] sm:self-center"
+                    >
+                      Keep Current Photo
+                    </button>
+                  ) : null}
                 </div>
 
-                <label className="flex cursor-pointer items-start gap-3.5 rounded-2xl border border-zion-accent/20 bg-surface/75 p-4 text-sm leading-6 text-muted transition-colors hover:border-zion-accent/35">
-                  <input
-                    required
-                    type="checkbox"
-                    checked={form.consent}
-                    onChange={(event) =>
-                      setForm((current) => ({ ...current, consent: event.target.checked }))
-                    }
-                    className="mt-1 h-4 w-4 flex-shrink-0 accent-[var(--palette-gold-ink)]"
-                  />
-                  <span className="font-serif">
-                    I consent to Zion Events Place publishing my ratings, written testimony, and any
-                    attached photo publicly right away.
-                  </span>
-                </label>
+                {!editingTestimony ? (
+                  <label className="flex cursor-pointer items-start gap-3.5 rounded-2xl border border-zion-accent/20 bg-surface/75 p-4 text-sm leading-6 text-muted transition-colors hover:border-zion-accent/35">
+                    <input
+                      required
+                      type="checkbox"
+                      checked={form.consent}
+                      onChange={(event) =>
+                        setForm((current) => ({ ...current, consent: event.target.checked }))
+                      }
+                      className="mt-1 h-4 w-4 flex-shrink-0 accent-[var(--palette-gold-ink)]"
+                    />
+                    <span className="font-serif">
+                      I consent to Zion Events Place publishing my ratings, written testimony, and
+                      any attached photo publicly right away.
+                    </span>
+                  </label>
+                ) : null}
               </section>
 
               {submitError && (
@@ -1114,7 +1675,7 @@ export default function TestimoniesClient({
               <div className="flex flex-col-reverse gap-3 border-t border-zion-accent/15 pt-6 sm:flex-row sm:items-center sm:justify-end">
                 <button
                   type="button"
-                  onClick={() => setIsFormOpen(false)}
+                  onClick={closeModal}
                   className="inline-flex min-h-12 items-center justify-center rounded-full border border-zion-accent/30 bg-transparent px-7 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-muted transition-colors duration-300 hover:border-zion-accent hover:bg-surface hover:text-ink"
                 >
                   Cancel
@@ -1131,13 +1692,21 @@ export default function TestimoniesClient({
                   <span className="relative z-10 inline-flex items-center gap-2">
                     {isSubmitting ? (
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : editingTestimony ? (
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
                     ) : (
                       <Send
                         className="h-4 w-4 transition-transform duration-300 group-hover/submit:-translate-y-0.5 group-hover/submit:translate-x-0.5 motion-reduce:transform-none"
                         aria-hidden="true"
                       />
                     )}
-                    {isSubmitting ? 'Submitting...' : 'Submit Testimony'}
+                    {isSubmitting
+                      ? editingTestimony
+                        ? 'Saving Changes...'
+                        : 'Submitting...'
+                      : editingTestimony
+                        ? 'Save Changes'
+                        : 'Submit Testimony'}
                   </span>
                 </button>
               </div>

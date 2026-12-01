@@ -100,7 +100,7 @@ export function receptionistIntent(message: string): ReceptionistIntent {
   )
     return 'comparison';
   if (
-    /\b(weather|forecast|joke|poem|politics|news|homework|assignment|essay|thesis|quiz|exam|english|programming|adobo|menudo|caldereta|afritada|tinola|kare-kare|pancit|lumpia|ingredients?|recipe|pasta|pastry|pastries|bake|baking|cook|cooking|sinigang|magellan|world war|compositional layers|debug(?:ging)?|calculus|algebra|physics|chemistry|biology|math|history|science|translate)\b/i.test(
+    /\b(weather|forecast|poem|politics|news|homework|assignment|essay|thesis|quiz|exam|english|programming|adobo|menudo|caldereta|afritada|tinola|kare-kare|pancit|lumpia|ingredients?|recipe|pasta|pastry|pastries|bake|baking|cook|cooking|sinigang|magellan|world war|compositional layers|debug(?:ging)?|calculus|algebra|physics|chemistry|biology|math|history|science|translate)\b/i.test(
       message,
     ) &&
     !/\b(venue|garden|hall|event|outdoor|indoor|rain|transfer|policy|zion|catering|package|wedding|debut|birthday|christening|ocular)\b/i.test(

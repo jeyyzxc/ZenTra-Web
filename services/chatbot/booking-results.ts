@@ -63,7 +63,7 @@ function missingQuestion(
     venue_id: {
       field: 'venue',
       present: Boolean(state.booking.venue),
-      question: 'Which venue should I check: Selah Hall, Pavilion Garden, or the pool and grounds?',
+      question: 'Which setting should I check: Selah Hall, Garden Hall, or the pool and grounds?',
     },
     party_size: {
       field: 'guests',

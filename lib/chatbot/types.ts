@@ -21,12 +21,18 @@ export type ConciergeDateIndicator =
 
 export type GuidedInquiryStepKey = 'profile' | 'event' | 'package' | 'guests' | 'date';
 
+export type GuidedBookingStepKey = 'event' | 'package' | 'guests' | 'date' | 'confirm';
+
+export type GuidedFlowMode = 'inquiry' | 'direct_booking';
+
 export type SiteVisitFlowStatus =
   'prompted' | 'awaiting_timing' | 'awaiting_date' | 'scheduled' | 'declined';
 
 export type ReceptionistAction = {
   type:
     | 'start_booking'
+    | 'start_direct_booking'
+    | 'submit_direct_booking'
     | 'check_availability'
     | 'select_package'
     | 'accept_terms'
@@ -37,7 +43,9 @@ export type ReceptionistAction = {
     | 'confirm_change'
     | 'resume'
     | 'start_inquiry'
+    | 'start_inquiry_with_site_visit'
     | 'submit_inquiry_profile'
+    | 'submit_complete_inquiry'
     | 'select_event_type'
     | 'select_inquiry_package'
     | 'compare_packages'
@@ -45,10 +53,13 @@ export type ReceptionistAction = {
     | 'select_event_date'
     | 'previous_inquiry_step'
     | 'restart_inquiry'
+    | 'start_site_visit'
+    | 'submit_site_visit'
     | 'site_visit_decision'
     | 'site_visit_timing'
     | 'select_site_visit_date'
     | 'edit_inquiry_details'
+    | 'update_inquiry_inline'
     | 'show_calendar';
   label: string;
   value?: string;
@@ -58,6 +69,7 @@ export type ChatReplyLink = {
   label: string;
   href: string;
   emphasis?: 'primary' | 'secondary';
+  external?: boolean;
 };
 
 export type VisualPackageCardItem = {
@@ -102,12 +114,35 @@ export type ChatReplyWidget =
       initialName?: string;
       initialEmail?: string;
       initialPhone?: string;
+      initialFacebook?: string;
+      initialEventType?: string;
+      initialPackageName?: string;
+      initialGuests?: number;
       prefilledDate?: string;
       prefilledDateReadable?: string;
+      todayIso?: string;
+      confirmedBookedDates?: string[];
+      activeInquiryDates?: string[];
+    }
+  | {
+      type: 'booking_journey';
+      initialEventType?: string;
+      initialPackageTier?: string;
+      initialGuests?: number;
+      initialDate?: string;
+      initialName?: string;
+      initialEmail?: string;
+      initialPhone?: string;
+      initialFacebook?: string;
+      initialNotes?: string;
+      todayIso: string;
+      confirmedBookedDates: string[];
+      activeInquiryDates: string[];
     }
   | {
       type: 'event_selector';
       firstName: string;
+      flowMode?: GuidedFlowMode;
       selectedEvent?: string;
       canGoBack?: boolean;
       options: Array<{ id: string; label: string; tagline: string }>;
@@ -115,6 +150,7 @@ export type ChatReplyWidget =
   | {
       type: 'package_selector';
       firstName: string;
+      flowMode?: GuidedFlowMode;
       eventType: string;
       selectedPackage?: string;
       showComparison?: boolean;
@@ -133,6 +169,7 @@ export type ChatReplyWidget =
   | {
       type: 'guest_selector';
       firstName: string;
+      flowMode?: GuidedFlowMode;
       eventType: string;
       packageName: string;
       selectedGuests?: number;
@@ -145,11 +182,112 @@ export type ChatReplyWidget =
       initialMonth: number;
       selectedDate?: string;
       highlightedDate?: string;
-      mode: 'browse' | 'select_inquiry_date' | 'select_site_visit_date';
+      mode: 'browse' | 'select_inquiry_date' | 'select_booking_date' | 'select_site_visit_date';
       canGoBack?: boolean;
       promptToInquire?: boolean;
       confirmedBookedDates: string[];
       activeInquiryDates: string[];
+    }
+  | {
+      type: 'direct_booking_form';
+      eventType: string;
+      packageName: string;
+      guests: number;
+      targetDate: string;
+      targetDateReadable: string;
+      venueAccess: string;
+      estimatedTotal: number;
+      estimatedTotalLabel: string;
+      downpaymentPercent: number;
+      downpaymentAmount: number;
+      downpaymentLabel: string;
+      remainingBalanceLabel: string;
+      excessSummary?: string;
+      scheduleWarning?: string;
+      initialName?: string;
+      initialEmail?: string;
+      initialPhone?: string;
+      initialPaymentMethod?: string;
+      initialNotes?: string;
+      canGoBack?: boolean;
+    }
+  | {
+      type: 'booking_confirmation';
+      bookingReference: string;
+      inquiryReference?: string;
+      fullName: string;
+      firstName: string;
+      email: string;
+      phone: string;
+      facebookAccount?: string;
+      eventType: string;
+      eventTheme?: string;
+      isVenueOnly?: boolean;
+      isPeakRate?: boolean;
+      venueCartCount?: number;
+      addOns?: string[];
+      packageName: string;
+      venue: string;
+      guests: number;
+      targetDate: string;
+      targetDateReadable: string;
+      estimatedTotalLabel: string;
+      downpaymentLabel: string;
+      remainingBalanceLabel: string;
+      paymentMethod: string;
+      paymentModeLabel?: string;
+      paymentSenderName?: string;
+      paymentReferenceNumber?: string;
+      proofFileName?: string;
+      proofUrl?: string;
+      notes?: string;
+      savedToBookingSystem: boolean;
+      emailSent: boolean;
+      emailQueued?: boolean;
+      bookingAutoFillHref: string;
+    }
+  | {
+      type: 'site_visit_form';
+      purpose: 'visit_only' | 'visit_and_inquiry';
+      initialName?: string;
+      initialEmail?: string;
+      initialPhone?: string;
+      initialFacebook?: string;
+      initialDate?: string;
+      initialTimeSlot?: string;
+      initialNotes?: string;
+      initialPhotoUrl?: string;
+      initialPhotoFileName?: string;
+      todayIso: string;
+      todayReadable: string;
+      canVisitToday: boolean;
+      todayClosedReason?: string;
+      confirmedBookedDates: string[];
+      activeInquiryDates?: string[];
+      canGoBack?: boolean;
+    }
+  | {
+      type: 'site_visit_summary';
+      visitReference: string;
+      purpose: 'visit_only' | 'visit_and_inquiry';
+      fullName: string;
+      firstName: string;
+      email: string;
+      phone: string;
+      facebookAccount?: string;
+      visitDate: string;
+      visitDateReadable: string;
+      timeSlot: string;
+      visitingHours: string;
+      spacesToTour?: string;
+      notes?: string;
+      visitorPhotoUrl?: string;
+      visitorPhotoFileName?: string;
+      todayIso?: string;
+      confirmedBookedDates?: string[];
+      savedToRegistry: boolean;
+      emailSent?: boolean;
+      emailQueued?: boolean;
     }
   | {
       type: 'inquiry_summary';
@@ -158,6 +296,7 @@ export type ChatReplyWidget =
       firstName: string;
       email: string;
       phone: string;
+      facebookAccount?: string;
       eventType: string;
       packageName: string;
       guests: number;
@@ -223,9 +362,15 @@ export type ConversationSummary = {
   inquiryMode?: boolean;
   inquiryFinalized?: boolean;
   inquiryStep?: GuidedInquiryStepKey;
+  directBookingMode?: boolean;
+  directBookingStep?: GuidedBookingStepKey;
+  includeSiteVisitWithInquiry?: boolean;
   siteVisitStatus?: SiteVisitFlowStatus;
   siteVisitDate?: string;
+  siteVisitTimeSlot?: string;
+  siteVisitReference?: string;
   siteVisitPreference?: 'same_day' | 'other_day';
+  startedAt?: string;
   expiresAt: string;
 };
 
@@ -248,6 +393,8 @@ export type ChatReply = {
   context?: ConversationSummary;
   fallbackActive?: boolean;
   degradedNotice?: string;
+  sessionReset?: boolean;
+  flowCompleted?: boolean;
 };
 
 export type PublicFaq = { id: string; question: string; answer: string; tags?: string[] };

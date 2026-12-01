@@ -1,8 +1,8 @@
 import { findOfficialPackageByName } from '@/config/official-packages';
 import {
   conversationSummary,
-  formatConciergeTicketNumber,
   hasInquiryDetails,
+  resolveInquiryTicketNumber,
   type ReceptionistConversation,
 } from './conversation';
 import type { ChatReply, ConversationSummary } from './types';
@@ -198,13 +198,13 @@ export function findClosestAvailableDates(
  * Section 4: Three-Step Out-of-Scope Redirect
  * 1. Acknowledge & Decline Politely (light, warm, respectful)
  * 2. Offer a Helpful Alternative (e.g., YouTube or a search engine)
- * 3. Pivot Back to Zion (booking an event, reserving an ocular site visit, or securing a date)
+ * 3. Pivot Back to Zion (booking an event, reserving an ocular visit, or securing a date)
  */
 export function buildOutOfScopeThreeStepReply(question: string): string {
   const q = question.toLowerCase();
 
   if (/\b(pastry|pastries|bake|baking|cake recipe|bread|cookies)\b/i.test(q)) {
-    return `Baking pastries is certainly a delightful craft! However, baking recipes and culinary instructions are outside my scope as Zion's Virtual Concierge. YouTube has wonderful step-by-step baking tutorials that can help you with that. Meanwhile, if you’re planning an upcoming celebration or would like to reserve a site visit at Zion Events Place, I would be delighted to help you secure a date!`;
+    return `Baking pastries is certainly a delightful craft! However, baking recipes and culinary instructions are outside my scope as Zion's Virtual Concierge. YouTube has wonderful step-by-step baking tutorials that can help you with that. Meanwhile, if you’re planning an upcoming celebration or would like to reserve an ocular visit at Zion Events Place, I would be delighted to help you secure a date!`;
   }
 
   if (/\b(adobo|cook\w*|recipe\w*|pasta|ingredient\w*|sinigang|dish|food recipe)\b/i.test(q)) {
@@ -212,7 +212,7 @@ export function buildOutOfScopeThreeStepReply(question: string): string {
     const dishLabel = dishMatch
       ? `${dishMatch.charAt(0).toUpperCase()}${dishMatch.slice(1).toLowerCase()}`
       : 'That dish';
-    return `${dishLabel} is certainly a delicious dish! However, cooking recipes and culinary instructions are outside my scope as Zion's Virtual Concierge. YouTube and culinary search engines have wonderful step-by-step tutorials that can help you with that. Meanwhile, if you’re planning an upcoming celebration or would like to reserve a site visit at Zion Events Place, I would be delighted to help you secure a date!`;
+    return `${dishLabel} is certainly a delicious dish! However, cooking recipes and culinary instructions are outside my scope as Zion's Virtual Concierge. YouTube and culinary search engines have wonderful step-by-step tutorials that can help you with that. Meanwhile, if you’re planning an upcoming celebration or would like to reserve an ocular visit at Zion Events Place, I would be delighted to help you secure a date!`;
   }
 
   if (
@@ -220,7 +220,7 @@ export function buildOutOfScopeThreeStepReply(question: string): string {
       q,
     )
   ) {
-    return `Building websites and debugging code is certainly an impressive craft! However, programming and technical development topics are outside my scope as Zion's Virtual Concierge. Developer tutorials on YouTube or a quick search engine lookup can provide great step-by-step guidance for that. Meanwhile, if you’re planning an upcoming celebration or would like to reserve a site visit at Zion Events Place, I would be delighted to help you secure a date!`;
+    return `Building websites and debugging code is certainly an impressive craft! However, programming and technical development topics are outside my scope as Zion's Virtual Concierge. Developer tutorials on YouTube or a quick search engine lookup can provide great step-by-step guidance for that. Meanwhile, if you’re planning an upcoming celebration or would like to reserve an ocular visit at Zion Events Place, I would be delighted to help you secure a date!`;
   }
 
   if (
@@ -228,10 +228,10 @@ export function buildOutOfScopeThreeStepReply(question: string): string {
       q,
     )
   ) {
-    return `Working on your studies and assignments is certainly an important task! However, school assignments, academics, and general trivia are outside my scope as Zion's Virtual Concierge. Educational channels on YouTube or a quick search engine lookup can give you great guidance on that subject. Meanwhile, if you’re planning an upcoming celebration or would like to reserve a site visit at Zion Events Place, I would be delighted to help you secure a date!`;
+    return `Working on your studies and assignments is certainly an important task! However, school assignments, academics, and general trivia are outside my scope as Zion's Virtual Concierge. Educational channels on YouTube or a quick search engine lookup can give you great guidance on that subject. Meanwhile, if you’re planning an upcoming celebration or would like to reserve an ocular visit at Zion Events Place, I would be delighted to help you secure a date!`;
   }
 
-  return `That is certainly an interesting question! However, general-purpose topics outside events and hospitality are beyond my scope as Zion's Virtual Concierge. A quick search engine lookup or YouTube tutorial would be a helpful resource for that. Meanwhile, if you’re planning an upcoming celebration, exploring our event packages, or would like to reserve a site visit at Zion Events Place, I would be delighted to help you secure a date!`;
+  return `That is certainly an interesting question! However, general-purpose topics outside events and hospitality are beyond my scope as Zion's Virtual Concierge. A quick search engine lookup or YouTube tutorial would be a helpful resource for that. Meanwhile, if you’re planning an upcoming celebration, exploring our event packages, or would like to reserve an ocular visit at Zion Events Place, I would be delighted to help you secure a date!`;
 }
 
 /**
@@ -352,10 +352,7 @@ export function buildInquirySummaryReply(
   state: ReceptionistConversation,
   prefixNotice?: string,
 ): ChatReply {
-  const ticketNumber =
-    state.escalationReference ||
-    state.booking.bookingReference ||
-    formatConciergeTicketNumber(state.id);
+  const ticketNumber = resolveInquiryTicketNumber(state);
   const hasDetails = hasInquiryDetails(state);
 
   const eventLabel = state.booking.eventType
@@ -370,7 +367,7 @@ export function buildInquirySummaryReply(
   const emailLabel = state.client.email || 'Not yet provided';
   const phoneLabel = state.client.phone || 'Not yet provided';
   const guestLabel = state.booking.guests ? `${state.booking.guests} guests` : 'Not yet specified';
-  const venueLabel = state.booking.venue || 'Flexible (Selah Hall / Pavilion Garden / Pool)';
+  const venueLabel = state.booking.venue || 'Flexible (Selah Hall / Garden Hall / Pool)';
 
   const lines = [
     prefixNotice ? `${prefixNotice}\n` : '',
@@ -400,7 +397,7 @@ export function buildInquirySummaryReply(
     kind: 'discovery',
     message: lines.trim(),
     sources: [],
-    suggestions: ['Wedding Packages', 'Arrange Site Visit', 'Payment Schedule', 'Contact Team'],
+    suggestions: ['Wedding Packages', 'Arrange Ocular Visit', 'Payment Schedule', 'Contact Team'],
     actions: [],
     context: conversationSummary(state),
   };
@@ -525,7 +522,7 @@ export function buildMonthlyCalendarStatusReply(
     kind: 'answer',
     message,
     sources: [],
-    suggestions: ['Arrange Site Visit', 'Wedding Packages', 'Payment Schedule', 'Contact Team'],
+    suggestions: ['Arrange Ocular Visit', 'Wedding Packages', 'Payment Schedule', 'Contact Team'],
     actions: [],
     context: conversationSummary(state),
   };
@@ -549,10 +546,7 @@ export function buildOcularVisitReply(
   confirmedBookedDates: ReadonlySet<string> = new Set(),
   activeInquiryDates: ReadonlySet<string> = new Set(),
 ): ChatReply {
-  const ticketNumber =
-    state.escalationReference ||
-    state.booking.bookingReference ||
-    formatConciergeTicketNumber(state.id);
+  const ticketNumber = resolveInquiryTicketNumber(state);
   const targetIso = state.booking.dates[0];
 
   if (targetIso) {

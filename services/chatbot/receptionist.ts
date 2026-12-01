@@ -8,6 +8,7 @@ import {
   buildMonthlyCalendarStatusReply,
   buildOcularVisitReply,
   evaluateConciergeDate,
+  formatReadableIsoDate,
   isExplicitInquiryEditCommand,
   isInquiryRecallRequest,
   isMonthlyCalendarStatusRequest,
@@ -18,6 +19,27 @@ import {
   DEGRADED_AUTOMATION_NOTICE,
   DEGRADED_AUTOMATION_SHORT_NOTICE,
 } from '@/lib/chatbot/fallback-brain';
+import {
+  buildBookingJourneyReply,
+  buildDirectBookingConfirmationReply,
+  buildDirectBookingStepReply,
+  buildSiteVisitFormReply,
+  buildSiteVisitSummaryReply,
+  computeDirectBookingPricing,
+  getNextSequentialDirectBookingStep,
+  getPreviousDirectBookingStep,
+  isDirectBookingIntent,
+  isInquiryWithSiteVisitIntent,
+  isStandaloneSiteVisitIntent,
+  nextMissingDirectBookingStep,
+  validateSiteVisitSubmission,
+} from '@/lib/chatbot/direct-booking-flow';
+import {
+  validateEmail,
+  validateFacebookAccount,
+  validateFullName,
+} from '@/lib/booking/booking-helpers';
+import { PAYMENT_CHANNELS } from '@/config/payment-channels';
 import {
   buildCalendarStepReply,
   buildEventSelectorStepReply,
@@ -45,16 +67,27 @@ import {
   normalizeConciergePackage,
   parseSiteVisitDecision,
   parseSiteVisitTiming,
+  resetEntryFieldsForNewFlow,
   resetInquiryFormFields,
   type GuidedInquiryStep,
 } from '@/lib/chatbot/inquiry-flow';
+import { BRAND } from '@/config/brand';
 import { buildIntelligentPackageComparison } from '@/lib/chatbot/package-comparison';
-import { extractFirstName, sanitizeConciergeText } from '@/lib/chatbot/format-reply';
-import { conversationSummary, type ReceptionistConversation } from '@/lib/chatbot/conversation';
+import {
+  detectConversationTone,
+  extractFirstName,
+  sanitizeConciergeText,
+} from '@/lib/chatbot/format-reply';
+import {
+  conversationSummary,
+  formatConciergeTicketNumber,
+  type ReceptionistConversation,
+} from '@/lib/chatbot/conversation';
 import { enrichReplyWithVisualsAndLinks } from '@/lib/chatbot/visual-cards';
 import type {
   ChatReply,
   ChatSource,
+  GuidedBookingStepKey,
   GuidedInquiryStepKey,
   ReceptionistAction,
 } from '@/lib/chatbot/types';
@@ -71,8 +104,10 @@ import {
 } from '@/services/orchestration/receptionist-booking.contract';
 import { bookingRequestLedger, canonicalBookingRequest, operationId } from './request-ledger';
 import { bookingResultReply } from './booking-results';
+import { persistDirectEventBooking, persistStandaloneSiteVisit } from './direct-booking';
 import { submitReceptionistEscalation } from './escalation';
 import {
+  dispatchZeniConfirmationEmail,
   enqueuePendingInquiryFinalization,
   triggerPendingInquiryFlushIfDue,
 } from './pending-inquiry-queue';
@@ -86,6 +121,7 @@ import {
 
 const venueIds: Record<string, string> = {
   'Selah Hall': 'selah-hall',
+  'Garden Hall': 'garden-hall',
   'Pavilion Garden': 'pavilion-garden',
   'Pool and grounds': 'pool',
 };
@@ -286,12 +322,16 @@ async function renderGuidedInquiryStep(
   now: Date,
   dependencies: WorkflowDependencies,
   messageOverride?: string,
+  options: { promptSiteVisit?: boolean } = {},
 ): Promise<ChatReply> {
   if (step === 'profile') {
-    return buildInquiryProfileStepReply(
-      state,
-      messageOverride ? { introOverride: messageOverride } : {},
-    );
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now);
+    return buildInquiryProfileStepReply(state, {
+      ...(messageOverride ? { introOverride: messageOverride } : {}),
+      now,
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
   }
   if (step === 'event') {
     return buildEventSelectorStepReply(state, messageOverride ? { messageOverride } : {});
@@ -324,29 +364,50 @@ async function renderGuidedInquiryStep(
   let automationFailed = false;
 
   if (dependencies.finalizeInquiry) {
-    delivery = await dependencies.finalizeInquiry({ state, turnId: command.turnId });
-    if (!delivery.emailSent) {
+    try {
+      delivery = await dependencies.finalizeInquiry({ state, turnId: command.turnId });
+    } catch {
+      delivery = {
+        savedToSheet: false,
+        emailSent: false,
+        errorMessage: 'Automation endpoint threw an error; stored in temporary DB backup.',
+      };
+    }
+    if (!delivery.savedToSheet || !delivery.emailSent) {
       automationFailed = true;
       const payload = await buildInquiryFinalizationPayload({ state, turnId: command.turnId });
       const queuedResult = await enqueuePendingInquiryFinalization(
         payload,
-        delivery.errorMessage || 'Email automation temporarily unavailable; queued for auto-send.',
+        delivery.errorMessage ||
+          'Automation temporarily unavailable; stored in database for up to 7 days pending auto-sync.',
+        now,
       );
-      emailQueued = queuedResult.queued;
+      emailQueued = queuedResult.queued || queuedResult.savedToDatabase;
     }
   } else if (process.env.NODE_ENV !== 'test' && isN8nWebhookConfigured()) {
     delivery = await finalizeInquiryViaN8n({ state, turnId: command.turnId });
-    if (delivery.emailSent) {
+    if (delivery.savedToSheet && delivery.emailSent) {
       triggerPendingInquiryFlushIfDue(true);
     } else {
       automationFailed = true;
       const payload = await buildInquiryFinalizationPayload({ state, turnId: command.turnId });
       const queuedResult = await enqueuePendingInquiryFinalization(
         payload,
-        delivery.errorMessage || 'Automation temporarily unavailable; queued for automatic email.',
+        delivery.errorMessage ||
+          'Automation temporarily unavailable; stored in database for up to 7 days pending auto-sync.',
+        now,
       );
-      emailQueued = queuedResult.queued;
+      emailQueued = queuedResult.queued || queuedResult.savedToDatabase;
     }
+  } else if (process.env.NODE_ENV !== 'test') {
+    // Even if n8n webhook URL is unconfigured, store the finalized inquiry safely in PostgreSQL.
+    const payload = await buildInquiryFinalizationPayload({ state, turnId: command.turnId });
+    const queuedResult = await enqueuePendingInquiryFinalization(
+      payload,
+      'Automation webhook unconfigured; stored inquiry in database.',
+      now,
+    );
+    emailQueued = queuedResult.queued || queuedResult.savedToDatabase;
   }
 
   state.flags.inquiryFinalized = true;
@@ -359,11 +420,32 @@ async function renderGuidedInquiryStep(
     savedToSheet: delivery.savedToSheet,
     emailSent: delivery.emailSent,
     emailQueued,
+    promptSiteVisit: options.promptSiteVisit,
     confirmedBookedDates,
     activeInquiryDates,
   });
 
   return automationFailed ? withOutageBanner(state, summaryReply) : summaryReply;
+}
+
+async function advanceDirectBooking(
+  state: ReceptionistConversation,
+  now: Date,
+  justCompletedStep?: GuidedBookingStepKey,
+  messageOverride?: string,
+): Promise<ChatReply> {
+  const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now);
+  const step =
+    state.flags.revisitingSteps && justCompletedStep
+      ? getNextSequentialDirectBookingStep(justCompletedStep)
+      : nextMissingDirectBookingStep(state);
+
+  return buildDirectBookingStepReply(state, step, {
+    now,
+    confirmedBookedDates,
+    activeInquiryDates,
+    messageOverride,
+  });
 }
 
 async function advanceGuidedInquiry(
@@ -409,14 +491,24 @@ async function runPackageComparisonTurn(input: {
 
   if (canTryN8n) {
     const runner = dependencies.executeN8nTurn ?? executeN8nReceptionistTurn;
-    const remote = await runner({ state, command, sources });
+    let remote: N8nTurnExecutionResult;
+    try {
+      remote = await runner({ state, command, sources });
+    } catch {
+      remote = { status: 'degraded', reason: 'Automation runner threw an unexpected error.' };
+    }
     if (remote.status === 'ok') {
-      triggerPendingInquiryFlushIfDue();
+      triggerPendingInquiryFlushIfDue(true);
       return {
         kind: 'answer',
         message: remote.reply.message,
         sources: [],
-        suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Site Visit', 'Payment Schedule'],
+        suggestions: [
+          'Start Inquiry',
+          'Event Calendar',
+          'Arrange Ocular Visit',
+          'Payment Schedule',
+        ],
         actions: localComparison.actions,
         context: conversationSummary(state),
       };
@@ -426,7 +518,12 @@ async function runPackageComparisonTurn(input: {
         kind: 'answer',
         message: localComparison.message,
         sources: [],
-        suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Site Visit', 'Payment Schedule'],
+        suggestions: [
+          'Start Inquiry',
+          'Event Calendar',
+          'Arrange Ocular Visit',
+          'Payment Schedule',
+        ],
         actions: localComparison.actions,
         context: conversationSummary(state),
       });
@@ -437,7 +534,7 @@ async function runPackageComparisonTurn(input: {
     kind: 'answer',
     message: localComparison.message,
     sources: [],
-    suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Site Visit', 'Payment Schedule'],
+    suggestions: ['Start Inquiry', 'Event Calendar', 'Arrange Ocular Visit', 'Payment Schedule'],
     actions: localComparison.actions,
     context: conversationSummary(state),
   };
@@ -457,13 +554,13 @@ async function syncSiteVisitUpdate(
     const res = await finalizeInquiryViaN8n({ state, turnId }).catch(() => ({
       savedToSheet: false,
       emailSent: false,
-      errorMessage: 'Site visit sync deferred.',
+      errorMessage: 'Ocular visit sync deferred.',
     }));
-    if (!res.emailSent) {
+    if (!res.savedToSheet || !res.emailSent) {
       const payload = await buildInquiryFinalizationPayload({ state, turnId });
       await enqueuePendingInquiryFinalization(
         payload,
-        res.errorMessage || 'Site visit update queued for automatic sync.',
+        res.errorMessage || 'Ocular visit update queued in database for automatic sync.',
       );
     }
   }
@@ -511,11 +608,19 @@ export async function executeReceptionistTurn(
   }
 
   if (actionType === 'restart_inquiry') {
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
     if (actionValue === 'fresh') {
+      const hadFinalizedInquiry = state.flags.inquiryFinalized;
       resetInquiryFormFields(state);
+      if (hadFinalizedInquiry) {
+        state.flags.inquiryTicketReference = formatConciergeTicketNumber(command.turnId);
+      }
       return buildInquiryProfileStepReply(state, {
         introOverride:
           'Certainly. Here is a fresh, clean inquiry form starting at Step 1. Please enter your basic contact information below to begin.',
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
       });
     }
     state.flags.inquiryMode = true;
@@ -526,12 +631,617 @@ export async function executeReceptionistTurn(
     const firstName = extractFirstName(state.client.name);
     return buildInquiryProfileStepReply(state, {
       introOverride: `Of course${firstName ? `, ${firstName}` : ''}. Here is Step 1 of your inquiry form so you can review or update your details from the beginning.`,
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
+  }
+
+  if (actionType === 'start_direct_booking') {
+    type StartDirectBookingPayload = {
+      newEntry?: boolean;
+      eventType?: string;
+      packageName?: string;
+      guests?: number;
+      date?: string;
+    };
+    let isFreshNewEntry = false;
+    let parsedBookingPayload: StartDirectBookingPayload | null = null;
+    if (actionValue.startsWith('{')) {
+      try {
+        parsedBookingPayload = JSON.parse(actionValue) as StartDirectBookingPayload;
+        isFreshNewEntry = parsedBookingPayload?.newEntry === true;
+      } catch {
+        parsedBookingPayload = null;
+      }
+    }
+    if (isFreshNewEntry) {
+      resetEntryFieldsForNewFlow(state);
+    }
+    state.flags.directBookingMode = true;
+    state.flags.directBookingFinalized = false;
+    state.flags.inquiryMode = false;
+    state.flags.inquiryStep = null;
+    state.flags.revisitingSteps = false;
+    state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    if (/^\d{4}-\d{2}-\d{2}$/.test(actionValue)) {
+      const evalResult = evaluateConciergeDate(
+        actionValue,
+        confirmedBookedDates,
+        activeInquiryDates,
+      );
+      if (evalResult.indicator === 'available' || evalResult.indicator === 'inquired') {
+        state.booking.dates = [actionValue];
+      }
+    } else if (parsedBookingPayload) {
+      if (parsedBookingPayload.eventType) {
+        state.booking.eventType = normalizeConciergeEventType(parsedBookingPayload.eventType);
+      }
+      if (parsedBookingPayload.packageName) {
+        state.booking.packageName = normalizeConciergePackage(
+          parsedBookingPayload.packageName,
+          state.booking.eventType,
+        );
+      }
+      if (
+        typeof parsedBookingPayload.guests === 'number' &&
+        Number.isFinite(parsedBookingPayload.guests) &&
+        parsedBookingPayload.guests >= 10 &&
+        parsedBookingPayload.guests <= 500
+      ) {
+        state.booking.guests = Math.round(parsedBookingPayload.guests);
+      }
+      if (parsedBookingPayload.date && /^\d{4}-\d{2}-\d{2}$/.test(parsedBookingPayload.date)) {
+        state.booking.dates = [parsedBookingPayload.date];
+      }
+    }
+    return buildBookingJourneyReply(state, {
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+      ...(isFreshNewEntry
+        ? { messageOverride: 'Certainly! Complete your new event booking details below.' }
+        : {}),
+    });
+  }
+
+  if (actionType === 'submit_direct_booking') {
+    let parsed: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      facebookAccount?: string;
+      paymentMethod?: string;
+      paymentMode?: string;
+      paymentModeLabel?: string;
+      senderName?: string;
+      referenceNumber?: string;
+      proofFileName?: string;
+      proofUrl?: string;
+      notes?: string;
+      acceptedTerms?: boolean;
+      eventType?: string;
+      eventTheme?: string;
+      budgetRange?: string;
+      packageName?: string;
+      guests?: number;
+      targetDate?: string;
+      addOns?: unknown;
+      venueCartCount?: number;
+      strictBookingParity?: boolean;
+    } = {};
+    try {
+      parsed = JSON.parse(actionValue) as typeof parsed;
+    } catch {
+      parsed = {};
+    }
+
+    if (typeof parsed.eventType === 'string' && parsed.eventType.trim()) {
+      state.booking.eventType = normalizeConciergeEventType(parsed.eventType);
+    }
+    if (typeof parsed.packageName === 'string' && parsed.packageName.trim()) {
+      state.booking.packageName = normalizeConciergePackage(
+        parsed.packageName,
+        state.booking.eventType,
+      );
+    }
+    if (
+      typeof parsed.guests === 'number' &&
+      Number.isFinite(parsed.guests) &&
+      parsed.guests >= 10 &&
+      parsed.guests <= 500
+    ) {
+      state.booking.guests = Math.round(parsed.guests);
+    }
+    if (typeof parsed.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.targetDate)) {
+      state.booking.dates = [parsed.targetDate];
+    }
+
+    const strictBookingParity = parsed.strictBookingParity === true;
+    const cleanName = (parsed.name ?? state.client.name ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 100);
+    const cleanEmail = (parsed.email ?? state.client.email ?? '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 254);
+    const cleanPhone = (parsed.phone ?? state.client.phone ?? '').trim().slice(0, 30);
+    const cleanFacebook = (parsed.facebookAccount ?? state.client.facebookAccount ?? '')
+      .trim()
+      .slice(0, 180);
+    const matchedChannel =
+      typeof parsed.paymentMethod === 'string'
+        ? PAYMENT_CHANNELS.find((channel) => channel.id === parsed.paymentMethod)
+        : undefined;
+    const paymentMethod =
+      matchedChannel?.label ??
+      ((parsed.paymentMethod ?? 'Bank Transfer').trim().slice(0, 60) || 'Bank Transfer');
+    const paymentModeLabel =
+      typeof parsed.paymentModeLabel === 'string' && parsed.paymentModeLabel.trim()
+        ? parsed.paymentModeLabel.trim().slice(0, 60)
+        : matchedChannel?.qrCode && parsed.paymentMode === 'qr'
+          ? 'QR Scan'
+          : matchedChannel?.kind === 'cash'
+            ? 'On-Hand Cash Payment'
+            : matchedChannel
+              ? 'Account / Number Transfer'
+              : undefined;
+    const paymentSenderName = (parsed.senderName ?? '').trim().slice(0, 120);
+    const paymentReferenceNumber = (parsed.referenceNumber ?? '').trim().slice(0, 80);
+    const proofFileName = (parsed.proofFileName ?? '').trim().slice(0, 140);
+    const rawProofUrl = (parsed.proofUrl ?? '').trim().slice(0, 260);
+    let proofUrl = '';
+    if (rawProofUrl.startsWith('/uploads/payment-proofs/')) {
+      proofUrl = rawProofUrl;
+    } else if (rawProofUrl) {
+      try {
+        const parsedUrl = new URL(rawProofUrl);
+        if (parsedUrl.protocol === 'https:') {
+          proofUrl = parsedUrl.toString();
+        }
+      } catch {
+        proofUrl = '';
+      }
+    }
+
+    const eventTheme = (parsed.eventTheme ?? '').trim().slice(0, 60);
+    const budgetRange = (parsed.budgetRange ?? '').trim().slice(0, 80);
+    const addOns = Array.isArray(parsed.addOns)
+      ? parsed.addOns
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 80))
+          .slice(0, 12)
+      : [];
+    const venueCartCount =
+      typeof parsed.venueCartCount === 'number' && Number.isFinite(parsed.venueCartCount)
+        ? Math.max(0, Math.min(10, Math.round(parsed.venueCartCount)))
+        : 0;
+    const notes = (parsed.notes ?? '').trim().slice(0, 260);
+    const acceptedTerms = Boolean(parsed.acceptedTerms);
+
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+
+    const returnBookingError = (
+      messageOverride: string,
+      fallbackStep: GuidedBookingStepKey = 'confirm',
+    ) =>
+      strictBookingParity
+        ? buildBookingJourneyReply(state, {
+            now: now(),
+            confirmedBookedDates,
+            activeInquiryDates,
+            messageOverride,
+          })
+        : buildDirectBookingStepReply(state, fallbackStep, {
+            now: now(),
+            confirmedBookedDates,
+            activeInquiryDates,
+            messageOverride,
+          });
+
+    if (strictBookingParity) {
+      const nameErr = validateFullName(cleanName);
+      if (nameErr) return returnBookingError(nameErr);
+      const emailErr = validateEmail(cleanEmail);
+      if (emailErr) return returnBookingError(emailErr);
+      if (!isValidInquiryPhone(cleanPhone)) {
+        return returnBookingError('Please enter a valid active mobile number.');
+      }
+      const fbErr = validateFacebookAccount(cleanFacebook);
+      if (fbErr) return returnBookingError(fbErr);
+      if (paymentSenderName.length < 3) {
+        return returnBookingError('Please enter the sender or payer full name.');
+      }
+      const minRefLength = matchedChannel?.kind === 'cash' ? 4 : 6;
+      if (paymentReferenceNumber.length < minRefLength) {
+        return returnBookingError('Please enter a valid payment reference or receipt number.');
+      }
+      if (!proofFileName || !proofUrl) {
+        return returnBookingError('Please upload your payment confirmation screenshot.');
+      }
+      if (!acceptedTerms) {
+        return returnBookingError('Please confirm your booking details before submitting.');
+      }
+    } else if (
+      cleanName.length < 2 ||
+      !isValidInquiryEmail(cleanEmail) ||
+      !isValidInquiryPhone(cleanPhone) ||
+      !acceptedTerms
+    ) {
+      return returnBookingError(
+        'Please make sure your full name, active email, mobile number, and booking acknowledgement are complete before confirming.',
+        'confirm',
+      );
+    }
+
+    const targetDate = state.booking.dates[0] ?? '';
+    const dateEval = targetDate
+      ? evaluateConciergeDate(targetDate, confirmedBookedDates, activeInquiryDates)
+      : null;
+    if (!dateEval || (dateEval.indicator !== 'available' && dateEval.indicator !== 'inquired')) {
+      state.booking.dates = [];
+      return returnBookingError(
+        'Your selected event date is no longer open. Please choose another available date on our calendar below.',
+        'date',
+      );
+    }
+
+    state.client.name = cleanName;
+    state.client.email = cleanEmail;
+    state.client.phone = cleanPhone;
+    if (cleanFacebook) {
+      state.client.facebookAccount = cleanFacebook;
+    }
+    state.booking.specialRequests = notes;
+    state.booking.termsAccepted = true;
+    state.booking.termsAcknowledgedAt = now().toISOString();
+    state.booking.consentToShare = true;
+    state.flags.directBookingPaymentMethod = paymentMethod;
+
+    const eventType = normalizeConciergeEventType(state.booking.eventType || 'Wedding');
+    const isVenueOnly = eventType === 'Venue Only';
+    const packageName = isVenueOnly
+      ? 'Venue Only'
+      : normalizeConciergePackage(state.booking.packageName || 'Zion Classic', eventType);
+    state.booking.eventType = eventType;
+    state.booking.packageName = packageName;
+    const guests = state.booking.guests ?? 100;
+    const pricing = computeDirectBookingPricing(
+      eventType,
+      packageName,
+      guests,
+      targetDate,
+      isVenueOnly ? venueCartCount : 0,
+    );
+
+    const persisted = await persistDirectEventBooking({
+      state,
+      turnId: command.turnId,
+      paymentMethod,
+      paymentModeLabel,
+      paymentSenderName: paymentSenderName || undefined,
+      paymentReferenceNumber: paymentReferenceNumber || undefined,
+      proofFileName: proofFileName || undefined,
+      proofUrl: proofUrl || undefined,
+      facebookAccount: cleanFacebook || undefined,
+      eventTheme: isVenueOnly ? undefined : eventTheme || undefined,
+      budgetRange: isVenueOnly ? undefined : budgetRange || undefined,
+      addOns: addOns.length > 0 ? addOns : undefined,
+      venueCartCount: isVenueOnly ? venueCartCount : 0,
+      notes,
+      pricing,
+      settings,
+      now: now(),
+    });
+
+    if (!persisted.ok) {
+      if (persisted.conflict) {
+        state.booking.dates = [];
+        return returnBookingError(persisted.error, 'date');
+      }
+      return returnBookingError(persisted.error, 'confirm');
+    }
+
+    state.booking.bookingReference = persisted.bookingReference;
+    let emailSent = false;
+    let emailQueued = false;
+    let automationFailed = false;
+
+    if (dependencies.finalizeInquiry) {
+      const delivery = await dependencies.finalizeInquiry({ state, turnId: command.turnId });
+      emailSent = delivery.emailSent;
+      if (!emailSent) {
+        automationFailed = true;
+        const payload = await buildInquiryFinalizationPayload({ state, turnId: command.turnId });
+        emailQueued = (
+          await enqueuePendingInquiryFinalization(
+            payload,
+            delivery.errorMessage || 'Direct booking email queued for automatic send.',
+          )
+        ).queued;
+      }
+    } else if (process.env.NODE_ENV !== 'test' && isN8nWebhookConfigured()) {
+      const delivery = await dispatchZeniConfirmationEmail(
+        {
+          submissionKind: 'booking',
+          referenceNumber: persisted.bookingReference,
+          conversationId: state.id,
+          turnId: command.turnId,
+          fullName: state.client.name,
+          email: state.client.email,
+          phone: state.client.phone,
+          facebookAccount: cleanFacebook || undefined,
+          eventType: state.booking.eventType,
+          eventTheme: isVenueOnly ? undefined : eventTheme || undefined,
+          packageName: state.booking.packageName,
+          guestCount: state.booking.guests ?? 50,
+          targetDateIso: state.booking.dates[0] ?? '',
+          venue: pricing.venue,
+          estimatedTotalLabel: pricing.estimatedTotalLabel,
+          downpaymentLabel: pricing.downpaymentLabel,
+          remainingBalanceLabel: pricing.remainingBalanceLabel,
+          paymentChannel: paymentMethod,
+          paymentModeLabel,
+          paymentSenderName: paymentSenderName || undefined,
+          paymentReferenceNumber: paymentReferenceNumber || undefined,
+          proofFileName: proofFileName || undefined,
+          notes: notes || undefined,
+          sourceLabel: isVenueOnly
+            ? 'Zeni Virtual Concierge — Venue Only Reservation'
+            : 'Zeni Virtual Concierge — Event Booking',
+        },
+        { skipInquiryUpsert: persisted.savedToBookingSystem },
+      );
+      emailSent = delivery.emailSent;
+      emailQueued = delivery.emailQueued;
+      if (!emailSent) {
+        automationFailed = true;
+      }
+    }
+
+    const confirmation = buildDirectBookingConfirmationReply(state, {
+      bookingReference: persisted.bookingReference,
+      inquiryReference: persisted.inquiryReference,
+      venue: pricing.venue,
+      eventTheme: isVenueOnly ? undefined : eventTheme || undefined,
+      isVenueOnly: pricing.isVenueOnly,
+      isPeakRate: pricing.isPeakRate,
+      venueCartCount: pricing.venueCartCount,
+      addOns: addOns.length > 0 ? addOns : undefined,
+      estimatedTotalLabel: pricing.estimatedTotalLabel,
+      downpaymentLabel: pricing.downpaymentLabel,
+      remainingBalanceLabel: pricing.remainingBalanceLabel,
+      paymentMethod,
+      paymentModeLabel,
+      paymentSenderName: paymentSenderName || undefined,
+      paymentReferenceNumber: paymentReferenceNumber || undefined,
+      proofFileName: proofFileName || undefined,
+      proofUrl: proofUrl || undefined,
+      notes: notes || undefined,
+      savedToBookingSystem: persisted.savedToBookingSystem,
+      emailSent,
+      emailQueued,
+    });
+
+    return automationFailed ? withOutageBanner(state, confirmation) : confirmation;
+  }
+
+  if (actionType === 'start_site_visit') {
+    let isFreshNewEntry = false;
+    if (actionValue.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(actionValue) as { newEntry?: boolean };
+        isFreshNewEntry = parsed.newEntry === true;
+      } catch {
+        isFreshNewEntry = false;
+      }
+    }
+    if (isFreshNewEntry) {
+      resetEntryFieldsForNewFlow(state);
+    }
+    state.flags.directBookingMode = false;
+    state.flags.inquiryMode = false;
+    state.flags.includeSiteVisitWithInquiry = false;
+    state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    return buildSiteVisitFormReply(state, {
+      purpose: 'visit_only',
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+      ...(isFreshNewEntry
+        ? {
+            messageOverride:
+              'Certainly! Choose your preferred date and viewing time for your new ocular visit below.',
+          }
+        : {}),
+    });
+  }
+
+  if (actionType === 'start_inquiry_with_site_visit') {
+    state.flags.directBookingMode = false;
+    state.flags.inquiryMode = true;
+    state.flags.inquiryFinalized = false;
+    state.flags.includeSiteVisitWithInquiry = true;
+    state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    return buildSiteVisitFormReply(state, {
+      purpose: 'visit_and_inquiry',
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
+  }
+
+  if (actionType === 'submit_site_visit') {
+    let parsed: Record<string, unknown> = {};
+    try {
+      parsed = JSON.parse(actionValue) as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    const validated = validateSiteVisitSubmission(
+      parsed,
+      now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    );
+    const requestedPurpose =
+      parsed.purpose === 'visit_and_inquiry' || state.flags.includeSiteVisitWithInquiry
+        ? 'visit_and_inquiry'
+        : 'visit_only';
+
+    if (!validated.ok) {
+      return buildSiteVisitFormReply(state, {
+        purpose: requestedPurpose,
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
+        messageOverride: validated.error,
+      });
+    }
+
+    const submission = validated.data;
+    const todayManila = getManilaDateParts(now());
+    const existingReference =
+      typeof parsed.existingReference === 'string' && parsed.existingReference.trim()
+        ? parsed.existingReference.trim().slice(0, 80)
+        : undefined;
+    state.client.name = submission.name;
+    state.client.email = submission.email;
+    state.client.phone = submission.phone;
+    if (submission.facebookAccount) {
+      state.client.facebookAccount = submission.facebookAccount;
+    } else if (Object.prototype.hasOwnProperty.call(parsed, 'facebookAccount')) {
+      state.client.facebookAccount = '';
+    }
+    state.flags.siteVisitStatus = 'scheduled';
+    state.flags.siteVisitDate = submission.date;
+    state.flags.siteVisitTimeSlot = submission.timeSlot;
+    state.flags.siteVisitSpaces = submission.spaces;
+    state.flags.siteVisitPhotoFileName = submission.visitorPhotoFileName;
+    state.flags.siteVisitPhotoUrl = submission.visitorPhotoUrl;
+    state.flags.siteVisitPreference =
+      submission.date === todayManila.iso ? 'same_day' : 'other_day';
+
+    const saved = await persistStandaloneSiteVisit({
+      submission,
+      settings,
+      existingReference,
+      now: now(),
+    });
+    if (!saved.ok && saved.slotFull) {
+      return buildSiteVisitFormReply(state, {
+        purpose: requestedPurpose,
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
+        messageOverride: saved.error,
+      });
+    }
+    const visitReference = saved.ok
+      ? saved.visitReference
+      : existingReference || `ZION-VST-${command.turnId.slice(0, 6).toUpperCase()}`;
+    state.flags.siteVisitReference = visitReference;
+
+    // Combined flow: Site visit is booked first -> seamlessly continue into Event Inquiry with contact info pre-filled!
+    if (requestedPurpose === 'visit_and_inquiry') {
+      state.flags.inquiryMode = true;
+      state.flags.inquiryFinalized = false;
+      state.flags.includeSiteVisitWithInquiry = true;
+      state.flags.revisitingSteps = false;
+      state.awaiting = null;
+      const firstName = extractFirstName(submission.name) || 'there';
+      const readableVisit = formatReadableIsoDate(submission.date);
+      const nextStep = nextMissingInquiryStep(state);
+      const reply = await renderGuidedInquiryStep(
+        state,
+        nextStep,
+        command,
+        now(),
+        dependencies,
+        `Your ocular visit is scheduled for ${readableVisit} at ${submission.timeSlot} (${visitReference}). Let’s continue your event inquiry, ${firstName}.`,
+      );
+      return {
+        ...reply,
+        links: [
+          {
+            label: 'Open Zion Map',
+            href: BRAND.maps.directionsUrl,
+            emphasis: 'primary',
+            external: true,
+          },
+          { label: 'Contact Map & Guide', href: '/contact#zion-map', emphasis: 'secondary' },
+        ],
+      };
+    }
+
+    let visitEmailSent = false;
+    let visitEmailQueued = false;
+    if (process.env.NODE_ENV !== 'test' && isN8nWebhookConfigured()) {
+      const visitDelivery = await dispatchZeniConfirmationEmail(
+        {
+          submissionKind: 'ocular_visit',
+          referenceNumber: visitReference,
+          conversationId: state.id,
+          turnId: command.turnId,
+          fullName: submission.name,
+          email: submission.email,
+          phone: submission.phone,
+          facebookAccount: submission.facebookAccount || undefined,
+          siteVisitDateIso: submission.date,
+          siteVisitTimeSlot: submission.timeSlot,
+          visitorPhotoFileName: submission.visitorPhotoFileName || undefined,
+          visitorPhotoUrl: submission.visitorPhotoUrl || undefined,
+          notes: submission.notes || undefined,
+          sourceLabel: 'Zeni Virtual Concierge — Ocular Visit',
+        },
+        { skipInquiryUpsert: saved.ok && saved.savedToRegistry },
+      ).catch(() => ({ savedToSheet: false, emailSent: false, emailQueued: false }));
+      visitEmailSent = visitDelivery.emailSent;
+      visitEmailQueued = visitDelivery.emailQueued;
+    }
+
+    return buildSiteVisitSummaryReply(state, {
+      visitReference,
+      purpose: 'visit_only',
+      dateIso: submission.date,
+      timeSlot: submission.timeSlot,
+      spacesToTour: submission.spaces,
+      notes: submission.notes || undefined,
+      visitorPhotoFileName: submission.visitorPhotoFileName || undefined,
+      visitorPhotoUrl: submission.visitorPhotoUrl || undefined,
+      todayIso: todayManila.iso,
+      confirmedBookedDates: [...confirmedBookedDates],
+      savedToRegistry: saved.ok && saved.savedToRegistry,
+      emailSent: visitEmailSent,
+      emailQueued: visitEmailQueued,
     });
   }
 
   if (actionType === 'previous_inquiry_step') {
     if (actionValue === 'site_visit_date') {
       return buildSiteVisitTimingPromptReply(state, now());
+    }
+    if (state.flags.directBookingMode) {
+      const currentBookingStep = (
+        ['event', 'package', 'guests', 'date', 'confirm'].includes(actionValue)
+          ? actionValue
+          : (state.flags.directBookingStep ?? nextMissingDirectBookingStep(state))
+      ) as GuidedBookingStepKey;
+      const targetStep = getPreviousDirectBookingStep(currentBookingStep) ?? 'event';
+      state.flags.directBookingStep = targetStep;
+      state.flags.revisitingSteps = true;
+      const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+      return buildDirectBookingStepReply(state, targetStep, {
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
+        messageOverride: `Certainly${extractFirstName(state.client.name) ? `, ${extractFirstName(state.client.name)}` : ''}. You may update this booking step below.`,
+      });
     }
     const currentStep = (
       ['profile', 'event', 'package', 'guests', 'date'].includes(actionValue)
@@ -566,13 +1276,33 @@ export async function executeReceptionistTurn(
   }
 
   if (actionType === 'start_inquiry') {
+    type StartInquiryPayload = {
+      newEntry?: boolean;
+      eventType?: string;
+      packageName?: string;
+      date?: string;
+    };
+    let isFreshNewEntry = false;
+    let parsedInquiryPayload: StartInquiryPayload | null = null;
+    if (actionValue.startsWith('{')) {
+      try {
+        parsedInquiryPayload = JSON.parse(actionValue) as StartInquiryPayload;
+        isFreshNewEntry = parsedInquiryPayload?.newEntry === true;
+      } catch {
+        parsedInquiryPayload = null;
+      }
+    }
+    if (isFreshNewEntry) {
+      resetEntryFieldsForNewFlow(state);
+      state.flags.inquiryTicketReference = formatConciergeTicketNumber(command.turnId);
+    }
     state.flags.inquiryMode = true;
     state.flags.inquiryFinalized = false;
     state.flags.revisitingSteps = false;
     state.flags.siteVisitStatus = null;
     state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
     if (/^\d{4}-\d{2}-\d{2}$/.test(actionValue)) {
-      const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
       const evalResult = evaluateConciergeDate(
         actionValue,
         confirmedBookedDates,
@@ -581,30 +1311,31 @@ export async function executeReceptionistTurn(
       if (evalResult.indicator === 'available' || evalResult.indicator === 'inquired') {
         state.booking.dates = [actionValue];
       }
-    } else if (actionValue.startsWith('{')) {
-      try {
-        const parsed = JSON.parse(actionValue) as {
-          eventType?: string;
-          packageName?: string;
-          date?: string;
-        };
-        if (parsed.eventType) {
-          state.booking.eventType = normalizeConciergeEventType(parsed.eventType);
-        }
-        if (parsed.packageName) {
-          state.booking.packageName = normalizeConciergePackage(
-            parsed.packageName,
-            state.booking.eventType,
-          );
-        }
-        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
-          state.booking.dates = [parsed.date];
-        }
-      } catch {
-        // Ignore malformed optional payload cleanly.
+    } else if (parsedInquiryPayload) {
+      if (parsedInquiryPayload.eventType) {
+        state.booking.eventType = normalizeConciergeEventType(parsedInquiryPayload.eventType);
+      }
+      if (parsedInquiryPayload.packageName) {
+        state.booking.packageName = normalizeConciergePackage(
+          parsedInquiryPayload.packageName,
+          state.booking.eventType,
+        );
+      }
+      if (parsedInquiryPayload.date && /^\d{4}-\d{2}-\d{2}$/.test(parsedInquiryPayload.date)) {
+        state.booking.dates = [parsedInquiryPayload.date];
       }
     }
-    return advanceGuidedInquiry(state, command, now(), dependencies);
+    return buildInquiryProfileStepReply(state, {
+      ...(isFreshNewEntry
+        ? {
+            introOverride:
+              'Certainly! Here is a fresh inquiry form starting at Step 1. Share your contact details below to begin.',
+          }
+        : {}),
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
   }
 
   if (actionType === 'edit_inquiry_details') {
@@ -613,37 +1344,256 @@ export async function executeReceptionistTurn(
     state.flags.inquiryStep = 'profile';
     state.flags.revisitingSteps = true;
     state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
     return buildInquiryProfileStepReply(state, {
-      introOverride:
-        'Certainly. You may review or update your contact information below, or type which specific inquiry detail you would like to change.',
+      introOverride: 'Update your inquiry details below.',
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
     });
   }
 
-  if (actionType === 'submit_inquiry_profile') {
-    let parsed: { name?: string; email?: string; phone?: string } = {};
+  if (actionType === 'update_inquiry_inline') {
+    let parsed: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      facebookAccount?: string;
+      eventType?: string;
+      packageName?: string;
+      guests?: number;
+      targetDate?: string;
+      strictBookingParity?: boolean;
+    } = {};
     try {
-      parsed = JSON.parse(actionValue) as { name?: string; email?: string; phone?: string };
+      parsed = JSON.parse(actionValue) as typeof parsed;
     } catch {
       parsed = {};
     }
-    const cleanName = (parsed.name ?? '').trim().slice(0, 100);
+
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    const strictBookingParity = parsed.strictBookingParity === true;
+    const nextName =
+      typeof parsed.name === 'string'
+        ? parsed.name.trim().replace(/\s+/g, ' ').slice(0, 100)
+        : state.client.name;
+    const nextEmail =
+      typeof parsed.email === 'string'
+        ? parsed.email.trim().toLowerCase().slice(0, 254)
+        : state.client.email;
+    const nextPhone =
+      typeof parsed.phone === 'string' ? parsed.phone.trim().slice(0, 30) : state.client.phone;
+    const nextFacebook =
+      typeof parsed.facebookAccount === 'string'
+        ? parsed.facebookAccount.trim().slice(0, 180)
+        : state.client.facebookAccount;
+    const nextEvent =
+      typeof parsed.eventType === 'string' && parsed.eventType.trim()
+        ? normalizeConciergeEventType(parsed.eventType)
+        : state.booking.eventType;
+    const nextPackage =
+      typeof parsed.packageName === 'string' && parsed.packageName.trim()
+        ? normalizeConciergePackage(parsed.packageName, nextEvent)
+        : state.booking.packageName;
+    const nextGuests =
+      typeof parsed.guests === 'number' &&
+      Number.isFinite(parsed.guests) &&
+      parsed.guests >= 10 &&
+      parsed.guests <= 500
+        ? Math.round(parsed.guests)
+        : state.booking.guests;
+    const nextDate =
+      typeof parsed.targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(parsed.targetDate)
+        ? parsed.targetDate
+        : (state.booking.dates[0] ?? '');
+
+    const inlineContactError = strictBookingParity
+      ? validateFullName(nextName) ||
+        validateEmail(nextEmail) ||
+        (!isValidInquiryPhone(nextPhone) ? 'Please provide a valid active mobile number.' : null) ||
+        validateFacebookAccount(nextFacebook)
+      : nextName.length < 2 || !isValidInquiryEmail(nextEmail) || !isValidInquiryPhone(nextPhone)
+        ? 'Please provide a valid full name, email address, and mobile number.'
+        : null;
+
+    if (inlineContactError) {
+      const reply = buildFinalizedInquirySummaryReply(state, {
+        savedToSheet: false,
+        emailSent: false,
+        promptSiteVisit: false,
+        confirmedBookedDates,
+        activeInquiryDates,
+      });
+      return {
+        ...reply,
+        message: inlineContactError,
+      };
+    }
+
+    if (nextDate) {
+      const todayManila = getManilaDateParts(now());
+      const dateEval = evaluateConciergeDate(nextDate, confirmedBookedDates, activeInquiryDates);
+      if (
+        nextDate < todayManila.iso ||
+        (dateEval.indicator !== 'available' && dateEval.indicator !== 'inquired')
+      ) {
+        const reply = buildFinalizedInquirySummaryReply(state, {
+          savedToSheet: false,
+          emailSent: false,
+          promptSiteVisit: false,
+          confirmedBookedDates,
+          activeInquiryDates,
+        });
+        return {
+          ...reply,
+          message: `${dateEval.readable} is unavailable (${dateEval.label}). Please choose another open date.`,
+        };
+      }
+    }
+
+    state.client.name = nextName;
+    state.client.email = nextEmail;
+    state.client.phone = nextPhone;
+    state.client.facebookAccount = nextFacebook;
+    if (nextEvent) state.booking.eventType = nextEvent;
+    if (nextPackage) state.booking.packageName = nextPackage;
+    if (nextGuests) state.booking.guests = nextGuests;
+    if (nextDate) state.booking.dates = [nextDate];
+
+    return renderGuidedInquiryStep(state, 'complete', command, now(), dependencies, undefined, {
+      promptSiteVisit: false,
+    });
+  }
+
+  if (actionType === 'submit_complete_inquiry') {
+    let parsed: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      facebookAccount?: string;
+      eventType?: string;
+      packageName?: string;
+      guests?: number;
+      targetDate?: string;
+      notes?: string;
+      strictBookingParity?: boolean;
+    } = {};
+    try {
+      parsed = JSON.parse(actionValue) as typeof parsed;
+    } catch {
+      parsed = {};
+    }
+
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    const strictBookingParity = parsed.strictBookingParity === true;
+    const cleanName = (parsed.name ?? '').trim().replace(/\s+/g, ' ').slice(0, 100);
     const cleanEmail = (parsed.email ?? '').trim().toLowerCase().slice(0, 254);
     const cleanPhone = (parsed.phone ?? '').trim().slice(0, 30);
+    const cleanFacebook = (parsed.facebookAccount ?? '').trim().slice(0, 180);
+    const cleanEvent = normalizeConciergeEventType(parsed.eventType || 'Wedding');
+    const cleanPackage = normalizeConciergePackage(
+      parsed.packageName || 'Zion Classic',
+      cleanEvent,
+    );
+    const cleanGuests =
+      typeof parsed.guests === 'number' && Number.isFinite(parsed.guests)
+        ? Math.round(parsed.guests)
+        : 0;
+    const cleanDate = (parsed.targetDate ?? '').trim();
+    const cleanNotes = (parsed.notes ?? '').trim().slice(0, 260);
 
+    const validationError =
+      (strictBookingParity
+        ? validateFullName(cleanName)
+        : cleanName.length < 2
+          ? 'Please enter your full name.'
+          : null) ||
+      validateEmail(cleanEmail) ||
+      (!isValidInquiryPhone(cleanPhone) ? 'Please enter a valid active mobile number.' : null) ||
+      (strictBookingParity ? validateFacebookAccount(cleanFacebook) : null) ||
+      (cleanGuests < 10 || cleanGuests > 500
+        ? 'Please enter an estimated guest count between 10 and 500.'
+        : null) ||
+      (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate) ? 'Please select a valid target event date.' : null);
+
+    if (validationError) {
+      return buildInquiryProfileStepReply(state, {
+        introOverride: validationError,
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
+      });
+    }
+
+    const todayManila = getManilaDateParts(now());
+    const dateEval = evaluateConciergeDate(cleanDate, confirmedBookedDates, activeInquiryDates);
     if (
-      cleanName.length < 2 ||
-      !isValidInquiryEmail(cleanEmail) ||
-      !isValidInquiryPhone(cleanPhone)
+      cleanDate < todayManila.iso ||
+      (dateEval.indicator !== 'available' && dateEval.indicator !== 'inquired')
     ) {
       return buildInquiryProfileStepReply(state, {
-        introOverride:
-          'Please make sure your full name, active email address, and active mobile number are complete and valid before continuing.',
+        introOverride: `${dateEval.readable} is unavailable (${dateEval.label}). Please choose another open date.`,
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
       });
     }
 
     state.client.name = cleanName;
     state.client.email = cleanEmail;
     state.client.phone = cleanPhone;
+    state.client.facebookAccount = cleanFacebook;
+    state.booking.eventType = cleanEvent;
+    state.booking.packageName = cleanPackage;
+    state.booking.guests = cleanGuests;
+    state.booking.dates = [cleanDate];
+    if (cleanNotes) state.booking.specialRequests = cleanNotes;
+    state.flags.inquiryMode = true;
+    state.flags.inquiryFinalized = false;
+    state.flags.revisitingSteps = false;
+    state.awaiting = null;
+
+    return renderGuidedInquiryStep(state, 'complete', command, now(), dependencies, undefined, {
+      promptSiteVisit: false,
+    });
+  }
+
+  if (actionType === 'submit_inquiry_profile') {
+    let parsed: { name?: string; email?: string; phone?: string; facebookAccount?: string } = {};
+    try {
+      parsed = JSON.parse(actionValue) as {
+        name?: string;
+        email?: string;
+        phone?: string;
+        facebookAccount?: string;
+      };
+    } catch {
+      parsed = {};
+    }
+    const cleanName = (parsed.name ?? '').trim().slice(0, 100);
+    const cleanEmail = (parsed.email ?? '').trim().toLowerCase().slice(0, 254);
+    const cleanPhone = (parsed.phone ?? '').trim().slice(0, 30);
+    const cleanFacebook = (parsed.facebookAccount ?? '').trim().slice(0, 180);
+
+    if (
+      cleanName.length < 2 ||
+      !isValidInquiryEmail(cleanEmail) ||
+      !isValidInquiryPhone(cleanPhone)
+    ) {
+      const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+      return buildInquiryProfileStepReply(state, {
+        introOverride:
+          'Please make sure your full name, active email address, and active mobile number are complete and valid before continuing.',
+        now: now(),
+        confirmedBookedDates,
+        activeInquiryDates,
+      });
+    }
+
+    state.client.name = cleanName;
+    state.client.email = cleanEmail;
+    state.client.phone = cleanPhone;
+    state.client.facebookAccount = cleanFacebook;
     state.flags.inquiryMode = true;
     state.flags.inquiryFinalized = false;
     state.awaiting = null;
@@ -657,6 +1607,9 @@ export async function executeReceptionistTurn(
       state.booking.packageId = '';
     }
     state.booking.eventType = nextEvent;
+    if (state.flags.directBookingMode) {
+      return advanceDirectBooking(state, now(), 'event');
+    }
     state.flags.inquiryMode = true;
     state.flags.inquiryFinalized = false;
     return advanceGuidedInquiry(state, command, now(), dependencies, 'event');
@@ -677,6 +1630,9 @@ export async function executeReceptionistTurn(
 
   if (actionType === 'select_inquiry_package' && actionValue) {
     state.booking.packageName = normalizeConciergePackage(actionValue, state.booking.eventType);
+    if (state.flags.directBookingMode) {
+      return advanceDirectBooking(state, now(), 'package');
+    }
     state.flags.inquiryMode = true;
     state.flags.inquiryFinalized = false;
     return advanceGuidedInquiry(state, command, now(), dependencies, 'package');
@@ -686,9 +1642,15 @@ export async function executeReceptionistTurn(
     const parsedGuests = Number.parseInt(actionValue, 10);
     if (Number.isFinite(parsedGuests) && parsedGuests >= 1 && parsedGuests <= 10000) {
       state.booking.guests = parsedGuests;
+      if (state.flags.directBookingMode) {
+        return advanceDirectBooking(state, now(), 'guests');
+      }
       state.flags.inquiryMode = true;
       state.flags.inquiryFinalized = false;
       return advanceGuidedInquiry(state, command, now(), dependencies, 'guests');
+    }
+    if (state.flags.directBookingMode) {
+      return buildDirectBookingStepReply(state, 'guests', { now: now() });
     }
     return buildGuestSelectorStepReply(state);
   }
@@ -697,6 +1659,14 @@ export async function executeReceptionistTurn(
     const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
     const evaluation = evaluateConciergeDate(actionValue, confirmedBookedDates, activeInquiryDates);
     if (evaluation.indicator !== 'available' && evaluation.indicator !== 'inquired') {
+      if (state.flags.directBookingMode) {
+        return buildDirectBookingStepReply(state, 'date', {
+          now: now(),
+          confirmedBookedDates,
+          activeInquiryDates,
+          messageOverride: `${evaluation.readable} is unavailable (${evaluation.label}). Please choose an open date from the calendar below.`,
+        });
+      }
       return buildCalendarStepReply(state, {
         mode: 'select_inquiry_date',
         now: now(),
@@ -707,6 +1677,9 @@ export async function executeReceptionistTurn(
       });
     }
     state.booking.dates = [actionValue];
+    if (state.flags.directBookingMode) {
+      return advanceDirectBooking(state, now(), 'date');
+    }
     state.flags.inquiryMode = true;
     return advanceGuidedInquiry(state, command, now(), dependencies, 'date');
   }
@@ -760,16 +1733,18 @@ export async function executeReceptionistTurn(
     return reply;
   }
 
-  if (actionType === 'decline' && state.flags.inquiryMode) {
+  if (actionType === 'decline' && (state.flags.inquiryMode || state.flags.directBookingMode)) {
     state.flags.inquiryMode = false;
     state.flags.inquiryStep = null;
+    state.flags.directBookingMode = false;
+    state.flags.directBookingStep = null;
     state.flags.revisitingSteps = false;
     const firstName = extractFirstName(state.client.name);
     return {
       kind: 'discovery',
-      message: `Of course${firstName ? `, ${firstName}` : ''}. Take all the time you need. Feel free to ask any questions about Zion Events Place, and let me know whenever you would like to continue your inquiry.`,
+      message: `Of course${firstName ? `, ${firstName}` : ''}. Take all the time you need. Feel free to ask any questions about Zion Events Place, and let me know whenever you would like to continue.`,
       sources: [],
-      suggestions: ['Packages', 'Facilities', 'Event Calendar', 'Visiting Hours'],
+      suggestions: ['Packages', 'Facilities', 'Event Calendar', 'Arrange Ocular Visit'],
       actions: [],
       context: conversationSummary(state),
     };
@@ -1101,6 +2076,93 @@ export async function executeReceptionistTurn(
     }
   }
 
+  // 5b. Natural-language handling while inside the Direct Event Booking flow.
+  if (!command.action && state.flags.directBookingMode && !state.flags.directBookingFinalized) {
+    if (/^(?:cancel|stop|not now|maybe later|just browsing|never mind)[!.\s]*$/i.test(text)) {
+      state.flags.directBookingMode = false;
+      state.flags.directBookingStep = null;
+      state.flags.revisitingSteps = false;
+      const firstName = extractFirstName(state.client.name);
+      return {
+        kind: 'discovery',
+        message: `Of course${firstName ? `, ${firstName}` : ''}. I have paused your direct booking for now—let me know whenever you are ready to continue or explore packages.`,
+        sources: [],
+        suggestions: ['Book an Event', 'Arrange Ocular Visit', 'Packages', 'Event Calendar'],
+        actions: [],
+        context: conversationSummary(state),
+      };
+    }
+
+    const activeBookingStep = state.flags.directBookingStep ?? nextMissingDirectBookingStep(state);
+
+    if (activeBookingStep === 'package') {
+      if (isPackageComparisonQuestion(text)) {
+        return runPackageComparisonTurn({
+          state,
+          command,
+          sources,
+          inInquiryFlow: true,
+          dependencies,
+        });
+      }
+      const tierMatch = text.match(
+        /\b(Zion\s+Classic|Zion\s+Premium\s+Hassle-?Free|Zion\s+Premium|Zion\s+Ultimate|Intimate\s+Wedding|Zion\s+Essential|Zion\s+Prestige|Classic\s+Gender\s+Reveal|Premium\s+Gender\s+Reveal|Starry\s+Night|Christening\s+Package|Venue\s+Only|Zion\s+Signature|Zion\s+Grand|Custom\s+Proposal)\b/i,
+      );
+      if (
+        tierMatch &&
+        !/\?|\b(compare|difference|differentiate|what|which|how|include|tell)\b/i.test(text)
+      ) {
+        state.booking.packageName = normalizeConciergePackage(
+          tierMatch[1],
+          state.booking.eventType,
+        );
+        return advanceDirectBooking(state, now(), 'package');
+      }
+    }
+
+    if (activeBookingStep === 'event') {
+      const prevEvent = state.booking.eventType;
+      applyPassiveSlots();
+      if (state.booking.eventType && state.booking.eventType !== prevEvent) {
+        state.booking.eventType = normalizeConciergeEventType(state.booking.eventType);
+        return advanceDirectBooking(state, now(), 'event');
+      }
+    }
+
+    if (activeBookingStep === 'guests') {
+      const numMatch =
+        text.match(/\b(\d{2,4})\s*(?:guests?|pax|people|persons?)?\b/i)?.[1] ??
+        (/^\d{2,4}$/.test(text) ? text : undefined);
+      if (numMatch && !/\?/.test(text)) {
+        const count = Number.parseInt(numMatch, 10);
+        if (count >= 10 && count <= 500) {
+          state.booking.guests = count;
+          return advanceDirectBooking(state, now(), 'guests');
+        }
+      }
+    }
+
+    if (activeBookingStep === 'date') {
+      const prevDate = state.booking.dates[0];
+      applyPassiveSlots();
+      const newDate = state.booking.dates[0];
+      if (newDate && newDate !== prevDate) {
+        const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+        const evalResult = evaluateConciergeDate(newDate, confirmedBookedDates, activeInquiryDates);
+        if (evalResult.indicator === 'available' || evalResult.indicator === 'inquired') {
+          return advanceDirectBooking(state, now(), 'date');
+        }
+        state.booking.dates = [];
+        return buildDirectBookingStepReply(state, 'date', {
+          now: now(),
+          confirmedBookedDates,
+          activeInquiryDates,
+          messageOverride: `${evalResult.readable} is unavailable (${evalResult.label}). Please choose an open date from the calendar below.`,
+        });
+      }
+    }
+  }
+
   // 6. Natural-language internal package comparison OUTSIDE the inquiry form!
   if (!command.action && isPackageComparisonQuestion(text)) {
     applyPassiveSlots();
@@ -1114,15 +2176,77 @@ export async function executeReceptionistTurn(
     return enrichReplyWithVisualsAndLinks(compared, text);
   }
 
-  // 7. Natural-language trigger: Client explicitly says they want to inquire.
-  if (!command.action && isStartInquiryIntent(text)) {
+  // 7a. Combined Intent: Client wants BOTH to inquire AND arrange a site visit first!
+  if (!command.action && isInquiryWithSiteVisitIntent(text)) {
     applyPassiveSlots();
+    state.flags.directBookingMode = false;
     state.flags.inquiryMode = true;
     state.flags.inquiryFinalized = false;
+    state.flags.includeSiteVisitWithInquiry = true;
+    state.flags.revisitingSteps = false;
+    state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    return buildSiteVisitFormReply(state, {
+      purpose: 'visit_and_inquiry',
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
+  }
+
+  // 7b. Standalone Site Visit ONLY: Client wants to arrange/book a site visit WITHOUT filling out an inquiry form!
+  if (!command.action && isStandaloneSiteVisitIntent(text)) {
+    applyPassiveSlots();
+    state.flags.directBookingMode = false;
+    state.flags.inquiryMode = false;
+    state.flags.includeSiteVisitWithInquiry = false;
+    state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    return buildSiteVisitFormReply(state, {
+      purpose: 'visit_only',
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
+  }
+
+  // 7c. Direct Event Booking (and Venue Only) inside Zeni!
+  if (!command.action && isDirectBookingIntent(text)) {
+    applyPassiveSlots();
+    if (/\bvenue\s*only\b/i.test(text)) {
+      state.booking.eventType = 'Venue Only';
+      state.booking.packageName = 'Venue Only';
+    }
+    state.flags.directBookingMode = true;
+    state.flags.directBookingFinalized = false;
+    state.flags.inquiryMode = false;
+    state.flags.inquiryStep = null;
+    state.flags.revisitingSteps = false;
+    state.awaiting = null;
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    return buildBookingJourneyReply(state, {
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
+  }
+
+  // 7d. Natural-language trigger: Client explicitly says they want to inquire.
+  if (!command.action && isStartInquiryIntent(text)) {
+    applyPassiveSlots();
+    state.flags.directBookingMode = false;
+    state.flags.inquiryMode = true;
+    state.flags.inquiryFinalized = false;
+    state.flags.includeSiteVisitWithInquiry = false;
     state.flags.revisitingSteps = false;
     state.flags.siteVisitStatus = null;
     state.awaiting = null;
-    return advanceGuidedInquiry(state, command, now(), dependencies);
+    const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
+    return buildInquiryProfileStepReply(state, {
+      now: now(),
+      confirmedBookedDates,
+      activeInquiryDates,
+    });
   }
 
   // 8. Recall completed inquiry summary cleanly with the modern interactive card.
@@ -1195,14 +2319,19 @@ export async function executeReceptionistTurn(
   if (canDelegateToN8n) {
     applyPassiveSlots();
     const runner = dependencies.executeN8nTurn ?? executeN8nReceptionistTurn;
-    const remoteResult = await runner({
-      state,
-      command,
-      sources,
-    });
+    let remoteResult: N8nTurnExecutionResult;
+    try {
+      remoteResult = await runner({
+        state,
+        command,
+        sources,
+      });
+    } catch {
+      remoteResult = { status: 'degraded', reason: 'Automation runner threw an unexpected error.' };
+    }
 
     if (remoteResult.status === 'ok') {
-      triggerPendingInquiryFlushIfDue();
+      triggerPendingInquiryFlushIfDue(true);
       state.awaiting = null;
       if (state.booking.status === 'collecting') {
         state.booking.intent = null;
@@ -1231,6 +2360,20 @@ export async function executeReceptionistTurn(
   }
 
   // 11. Local deterministic pipeline (also used in NODE_ENV === 'test' without n8n).
+  if (!command.action && !state.awaiting) {
+    const localTone = detectConversationTone(text);
+    if (localTone === 'playful' || localTone === 'sympathetic' || localTone === 'empathetic') {
+      const expressiveReply = buildFallbackConciergeReply({
+        state,
+        question: text,
+        sources,
+        now: now(),
+        isDegradedOutage: false,
+      });
+      return enrichReplyWithVisualsAndLinks(expressiveReply, text);
+    }
+  }
+
   if (!command.action && isMonthlyCalendarStatusRequest(text)) {
     const { confirmedBookedDates, activeInquiryDates } = await loadCalendarStatusSets(now());
     return enrichReplyWithVisualsAndLinks(
