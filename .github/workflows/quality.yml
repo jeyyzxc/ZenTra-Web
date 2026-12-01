@@ -20,3 +20,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+        env:
+          DATABASE_URL: postgresql://localhost:5432/verify
