@@ -35,6 +35,7 @@ yarn-error.log*
 
 # local tool/runtime artifacts
 .codex-logs/
+.codex-*/
 outputs/
 /tmp/
 
