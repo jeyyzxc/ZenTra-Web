@@ -13,9 +13,11 @@ import {
   Maximize2,
   Sparkles,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import { BRAND } from '@/config/brand';
@@ -27,6 +29,13 @@ import {
   type BookingEventTypeId,
   type OfficialPackageDefinition,
 } from '@/config/official-packages';
+import {
+  createFlipbookSoundEngine,
+  readFlipbookSoundMutedPreference,
+  subscribeFlipbookSoundPreference,
+  writeFlipbookSoundMutedPreference,
+  type FlipbookSoundEngine,
+} from '@/lib/events/flipbook-sound';
 import { optimizedPublicMediaPath } from '@/lib/public-media';
 
 import styles from './PackageFlipbook.module.css';
@@ -117,8 +126,44 @@ export default function PackageFlipbook({
   const insideCoverButtonRef = useRef<HTMLButtonElement>(null);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
   const closeModalButtonRef = useRef<HTMLButtonElement>(null);
+  const soundEngineRef = useRef<FlipbookSoundEngine | null>(null);
   const hasInteractedRef = useRef(false);
   const hasOpenedModalRef = useRef(false);
+
+  const isSoundMuted = useSyncExternalStore(
+    subscribeFlipbookSoundPreference,
+    readFlipbookSoundMutedPreference,
+    () => false,
+  );
+
+  const getSoundEngine = useCallback((): FlipbookSoundEngine => {
+    if (!soundEngineRef.current) {
+      soundEngineRef.current = createFlipbookSoundEngine();
+    }
+    soundEngineRef.current.setMuted(isSoundMuted);
+    return soundEngineRef.current;
+  }, [isSoundMuted]);
+
+  const toggleSound = useCallback(() => {
+    const nextMuted = !isSoundMuted;
+    writeFlipbookSoundMutedPreference(nextMuted);
+    const engine = getSoundEngine();
+    engine.setMuted(nextMuted);
+    if (!nextMuted) {
+      engine.unlock();
+    }
+  }, [getSoundEngine, isSoundMuted]);
+
+  useEffect(() => {
+    soundEngineRef.current?.setMuted(isSoundMuted);
+  }, [isSoundMuted]);
+
+  useEffect(() => {
+    return () => {
+      soundEngineRef.current?.dispose();
+      soundEngineRef.current = null;
+    };
+  }, []);
 
   const label = PACKAGE_LABELS[eventType];
 
@@ -176,11 +221,14 @@ export default function PackageFlipbook({
     (nextIndex: number) => {
       const clamped = Math.max(0, Math.min(totalPages - 1, nextIndex));
       if (clamped === pageIndex) return;
-      setTurnDirection(clamped > pageIndex ? 'next' : 'prev');
+      const direction: 'next' | 'prev' = clamped > pageIndex ? 'next' : 'prev';
+      const pageDelta = Math.abs(clamped - pageIndex);
+      getSoundEngine().play(direction === 'next' ? 'page-next' : 'page-prev', { pageDelta });
+      setTurnDirection(direction);
       setPageIndex(clamped);
       setTurnVersion((prev) => prev + 1);
     },
-    [pageIndex, totalPages],
+    [getSoundEngine, pageIndex, totalPages],
   );
 
   const goPrev = useCallback(() => goToPage(pageIndex - 1), [goToPage, pageIndex]);
@@ -247,6 +295,7 @@ export default function PackageFlipbook({
 
   const handleOpenCover = () => {
     hasInteractedRef.current = true;
+    getSoundEngine().play('cover-open');
     setPageIndex(0);
     setTurnVersion(0);
     setIsOpen(true);
@@ -254,6 +303,7 @@ export default function PackageFlipbook({
 
   const handleCloseCover = () => {
     hasInteractedRef.current = true;
+    getSoundEngine().play('cover-close');
     setIsFullscreen(false);
     setIsOpen(false);
   };
@@ -752,6 +802,20 @@ export default function PackageFlipbook({
                     Page {pageIndex + 1} of {totalPages}
                   </span>
                   <button
+                    type="button"
+                    onClick={toggleSound}
+                    aria-label="Page flip sound"
+                    aria-pressed={!isSoundMuted}
+                    title={isSoundMuted ? 'Page flip sound is muted' : 'Page flip sound is on'}
+                    className={`${styles.soundToggleBtn} ${isSoundMuted ? styles.soundToggleMuted : ''}`}
+                  >
+                    {isSoundMuted ? (
+                      <VolumeX size={17} strokeWidth={2} aria-hidden="true" />
+                    ) : (
+                      <Volume2 size={17} strokeWidth={2} aria-hidden="true" />
+                    )}
+                  </button>
+                  <button
                     ref={closeModalButtonRef}
                     type="button"
                     onClick={closeFullscreen}
@@ -847,12 +911,28 @@ export default function PackageFlipbook({
               {isOpen ? (
                 <>
                   <div className={styles.pageTopBar}>
-                    <span className={styles.pageKicker}>
+                    <span className={`${styles.pageKicker} min-w-0 truncate`}>
                       {activeEntry.kind === 'toc' ? 'Contents' : activeEntry.tabLabel}
                     </span>
-                    <span className={styles.pageNumberBadge}>
-                      Page {pageIndex + 1} / {totalPages}
-                    </span>
+                    <div className={styles.pageTopMeta}>
+                      <span className={styles.pageNumberBadge}>
+                        Page {pageIndex + 1} / {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={toggleSound}
+                        aria-label="Page flip sound"
+                        aria-pressed={!isSoundMuted}
+                        title={isSoundMuted ? 'Page flip sound is muted' : 'Page flip sound is on'}
+                        className={`${styles.soundToggleBtn} ${isSoundMuted ? styles.soundToggleMuted : ''}`}
+                      >
+                        {isSoundMuted ? (
+                          <VolumeX size={16} strokeWidth={2} aria-hidden="true" />
+                        ) : (
+                          <Volume2 size={16} strokeWidth={2} aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   {turnVersion > 0 ? (

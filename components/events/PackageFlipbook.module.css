@@ -185,7 +185,48 @@
   gap: 0.5rem;
   border-bottom: 1px solid color-mix(in srgb, var(--palette-gold) 24%, transparent);
   background: color-mix(in srgb, var(--palette-cream) 52%, var(--palette-paper));
-  padding: 0.6rem 0.95rem 0.6rem 1.25rem;
+  padding: 0.4rem 0.65rem 0.4rem 1.25rem;
+}
+
+.pageTopMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.soundToggleBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--layout-touch-target);
+  min-height: var(--layout-touch-target);
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 35%, transparent);
+  background: var(--palette-white);
+  color: var(--palette-ink);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
+}
+
+.soundToggleBtn:hover {
+  border-color: var(--palette-booklet-cover);
+  background: var(--palette-booklet-cover);
+  color: var(--palette-ink);
+}
+
+.soundToggleBtn:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.soundToggleMuted {
+  border-color: color-mix(in srgb, var(--palette-gold) 26%, transparent);
+  background: color-mix(in srgb, var(--palette-cream) 65%, var(--palette-paper));
+  color: var(--palette-muted);
 }
 
 .pageKicker {
@@ -865,6 +906,7 @@
   .flipHint,
   .tocItemButton,
   .turnBtn,
+  .soundToggleBtn,
   .tierPill,
   .chapterTab {
     transition: none;

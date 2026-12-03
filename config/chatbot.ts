@@ -1,5 +1,7 @@
 import { BRAND } from './brand';
+import { houseRulesData } from './house-rules';
 import { policiesData } from './policies';
+import { privacyData } from './privacy';
 import { termsData } from './terms';
 import { publicFacilities } from './public-facilities';
 import { eventPackagePages } from './event-package-pages';
@@ -107,6 +109,10 @@ export const websiteChatSources: ChatSource[] = [
       'pinpoint',
       'waze',
       'route',
+      'father masi',
+      'san antonio',
+      'holiday hills',
+      '923p+6p',
       'san pedro',
       'laguna',
     ],
@@ -176,12 +182,22 @@ export const websiteChatSources: ChatSource[] = [
     {
       path: '/policies',
       data: policiesData,
-      extraKeywords: ['policy', 'policies', 'rules', 'event'],
+      extraKeywords: ['policy', 'policies', 'event'],
     },
     {
       path: '/terms',
       data: termsData,
       extraKeywords: ['terms', 'conditions', 'contract', 'agreement', 'policy'],
+    },
+    {
+      path: '/rules',
+      data: houseRulesData,
+      extraKeywords: ['house', 'rules', 'venue', 'regulations', 'pool', 'room', 'smoking', 'decor'],
+    },
+    {
+      path: '/privacy',
+      data: privacyData,
+      extraKeywords: ['privacy', 'data', 'marketing', 'media', 'photos', 'release'],
     },
   ].flatMap(({ path, data, extraKeywords }) =>
     data.flatMap((category) =>

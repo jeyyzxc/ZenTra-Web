@@ -3,6 +3,13 @@ import Link from 'next/link';
 import { BRAND } from '@/config/brand';
 import SocialLinks from './SocialLinks';
 
+const LEGAL_LINKS = [
+  { label: 'Terms & Conditions', href: '/terms' },
+  { label: 'Event Policies', href: '/policies' },
+  { label: 'House Rules', href: '/rules' },
+  { label: 'Privacy Policy', href: '/privacy' },
+] as const;
+
 export default function Footer() {
   return (
     <footer className="relative z-10 bg-surface/95 dark:bg-[var(--palette-night)]/95 backdrop-blur-xl w-full mt-auto shadow-[0_-20px_50px_-15px_color-mix(in_srgb,var(--palette-night)_5%,transparent)] overflow-hidden">
@@ -115,34 +122,34 @@ export default function Footer() {
         </div>
 
         {/* Bottom Legal & Attribution Bar */}
-        <div className="mt-2 flex flex-col items-center justify-between gap-3 border-t border-neutral-900/10 px-4 py-2.5 text-center font-sans text-sm text-neutral-900 dark:border-[var(--palette-night-border)] dark:text-ink sm:gap-4 md:flex-row md:px-12 md:text-left md:text-base">
-          <div className="flex flex-col items-center gap-y-1 md:items-start lg:flex-row lg:items-center lg:gap-x-3">
+        <div className="mt-2 flex flex-col items-center justify-between gap-2.5 border-t border-neutral-900/10 px-4 py-3 text-center font-sans text-sm text-neutral-900 dark:border-[var(--palette-night-border)] dark:text-ink lg:flex-row lg:gap-6 lg:px-12 lg:text-left">
+          <div className="flex flex-col items-center gap-y-1 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-x-3 lg:justify-start">
             <p>&copy; 2026 {BRAND.legalName}. All rights reserved.</p>
             <span
               aria-hidden="true"
-              className="hidden h-3.5 w-px bg-neutral-900/20 dark:bg-[var(--palette-night-border)] lg:inline-block"
+              className="hidden h-3.5 w-px bg-neutral-900/20 dark:bg-[var(--palette-night-border)] sm:inline-block"
             />
-            <p className="inline-flex flex-wrap items-baseline justify-center gap-1 text-xs tracking-[0.03em] text-neutral-600 dark:text-muted md:justify-start md:text-sm">
+            <p className="inline-flex flex-wrap items-baseline justify-center gap-1 text-xs tracking-[0.03em] text-neutral-600 dark:text-muted sm:text-sm">
               <span>{BRAND.poweredBy.label}</span>
-              <strong className="font-serif text-sm font-semibold tracking-[0.03em] text-neutral-900 dark:text-ink md:text-[0.9375rem]">
+              <strong className="font-serif text-sm font-semibold tracking-[0.03em] text-neutral-900 dark:text-ink">
                 {BRAND.poweredBy.name}
               </strong>
             </p>
           </div>
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 md:justify-end">
-            <Link
-              href="/terms"
-              className="relative transition-all duration-300 opacity-80 hover:opacity-100 hover:text-[var(--palette-gold-hover)] hover:drop-shadow-[0_0_4px_color-mix(in_srgb,var(--palette-gold)_50%,transparent)] after:content-[''] after:absolute after:w-full after:scale-x-0 after:h-[1px] after:-bottom-0.5 after:left-0 after:bg-[var(--palette-gold-hover)] after:origin-bottom-right hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300"
-            >
-              Terms & Condition
-            </Link>
-            <Link
-              href="/policies"
-              className="relative transition-all duration-300 opacity-80 hover:opacity-100 hover:text-[var(--palette-gold-hover)] hover:drop-shadow-[0_0_4px_color-mix(in_srgb,var(--palette-gold)_50%,transparent)] after:content-[''] after:absolute after:w-full after:scale-x-0 after:h-[1px] after:-bottom-0.5 after:left-0 after:bg-[var(--palette-gold-hover)] after:origin-bottom-right hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300"
-            >
-              Event Policies
-            </Link>
-          </div>
+          <nav
+            aria-label="Legal and venue policies"
+            className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-xs sm:text-sm lg:justify-end"
+          >
+            {LEGAL_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="relative whitespace-nowrap rounded-sm py-0.5 opacity-80 transition-all duration-300 hover:text-[var(--palette-gold-hover)] hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] after:absolute after:-bottom-0.5 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 after:bg-[var(--palette-gold-hover)] after:transition-transform after:duration-300 after:content-[''] hover:after:origin-bottom-left hover:after:scale-x-100 motion-reduce:transition-none"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </div>
     </footer>

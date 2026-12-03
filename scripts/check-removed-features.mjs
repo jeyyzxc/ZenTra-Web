@@ -100,4 +100,4 @@ if (failures.length > 0) {
   process.exit(1);
 }
 
-console.log('Smart Assistant and online booking boundaries are absent.');
+console.log('Retired public routes and legacy database models are absent.');

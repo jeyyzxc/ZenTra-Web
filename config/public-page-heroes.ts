@@ -198,32 +198,96 @@ export const publicPageHeroes = {
   ],
   rules: [
     {
-      title: 'Celebrate With Care',
+      title: 'House Rules',
       subtitle:
-        'Review the venue guidelines that help every Zion event remain safe, smooth, and enjoyable.',
+        'Review the on-site venue guidelines that help every Zion celebration remain safe, respectful, and enjoyable.',
       imageSrc: '/images/events/gender-reveals/gender-reveal-4.webp',
       imageAlt: 'The grounds of Zion Events Place',
     },
     {
       title: 'Prepare for a Smooth Setup',
       subtitle:
-        'Coordinate schedules, suppliers, and venue access with the Zion team before event day.',
+        'Coordinate pre-event access, venue care, and supplier setups with the Zion team before event day.',
       imageSrc: '/images/events/gender-reveals/gender-reveal-2-2.webp',
       imageAlt: 'A professionally prepared Zion event space',
     },
     {
       title: 'Keep Every Guest Safe',
       subtitle:
-        'Respect approved layouts, venue boundaries, and safety instructions throughout your celebration.',
+        'Respect room, non-smoking, and swimming pool guidelines across all indoor and outdoor spaces.',
       imageSrc: '/images/events/gender-reveals/gender-reveal-3.webp',
       imageAlt: 'The pool and event grounds at Zion',
     },
     {
       title: 'End the Event Responsibly',
       subtitle:
-        'Follow the agreed program, supplier pull-out schedule, and venue closeout process.',
+        'Help keep the venue clean, safeguard belongings, and complete an orderly closeout with your team.',
       imageSrc: '/images/events/debuts-birthdays/birthday-2.webp',
       imageAlt: 'A completed event ready for an orderly closeout',
+    },
+  ],
+  policies: [
+    {
+      title: 'Event & Venue Policies',
+      subtitle:
+        'Operational guidelines covering booking changes, schedules, seating, guest counts, and styling.',
+      imageSrc:
+        '/images/events/weddings/spring-garden-wedding-of-ej-jaira-khim-cruz-wedding-and-event-designer-florist-stylist.webp',
+      imageAlt: 'A wedding reception hosted at Zion Events Place',
+    },
+    {
+      title: 'Plan Your Timeline Clearly',
+      subtitle:
+        'Understand event hours, curfew schedules, and weather transfer arrangements ahead of time.',
+      imageSrc:
+        '/images/events/weddings/spring-garden-inspired-wedding-of-carlo-isabel-khim-cruz-wedding-and-event-designer-florist-stylist.webp',
+      imageAlt: 'Selah Hall prepared for an indoor celebration',
+    },
+    {
+      title: 'Confirm Seating & Guest Counts',
+      subtitle:
+        'Review final guest count deadlines, table layouts, and catering adjustments for your celebration.',
+      imageSrc: '/images/events/debuts-birthdays/debut-party.webp',
+      imageAlt: 'An arranged reception dining layout at Zion',
+    },
+    {
+      title: 'Align Styling & Logistics',
+      subtitle:
+        'Coordinate styling concepts, floral upgrades, and supplier meals smoothly with our team.',
+      imageSrc:
+        '/images/events/holidays/elegant-christmas-wedding-ideas-for-a-timeless-holiday-celebration.webp',
+      imageAlt: 'Styled floral tables and event lighting at Zion',
+    },
+  ],
+  privacy: [
+    {
+      title: 'Privacy Policy',
+      subtitle:
+        'How Zion Events Place handles your event media preferences, inquiries, and booking information.',
+      imageSrc:
+        '/images/events/weddings/spring-garden-inspired-wedding-of-carlo-isabel-khim-cruz-wedding-and-event-designer-florist-stylist.webp',
+      imageAlt: 'A serene indoor view of Selah Hall at Zion Events Place',
+    },
+    {
+      title: 'Respecting Your Celebration',
+      subtitle:
+        'Submit a written privacy request ahead of your event if you prefer private photo and video coverage.',
+      imageSrc: '/images/events/weddings/gorgeous-wedding-decor.webp',
+      imageAlt: 'An intimate wedding setup at Zion Events Place',
+    },
+    {
+      title: 'Responsible Client Care',
+      subtitle:
+        'Your booking, inquiry, and ocular visit details are collected only to coordinate your experience.',
+      imageSrc: '/images/events/corporate/corporate-meeting.webp',
+      imageAlt: 'A welcoming coordination space at Zion Events Place',
+    },
+    {
+      title: 'Direct Support Anytime',
+      subtitle:
+        'Reach the Zion Events Place team directly whenever you wish to update or review your privacy preferences.',
+      imageSrc: '/images/events/christenings/christening-5.webp',
+      imageAlt: 'The scenic grounds of Zion Events Place',
     },
   ],
   terms: [

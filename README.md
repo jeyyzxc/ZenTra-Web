@@ -1,10 +1,13 @@
-# Zion Client Web
+# ZenTra Web
 
-This folder is the isolated client-facing Zion Events Place application. It preserves the public design, event-package browsing, contact inquiry journey, managed public content, testimonials, client API handlers, database access, and the bundled media used by those experiences.
+ZenTra Web serves the Zion Events Place public website and its authenticated staff and developer workspaces.
 
-## Boundary
+## Application surfaces
 
-The public application includes **Ask Zion**, a [source-based visitor chatbot](docs/chatbot.md). Online booking, online payments, and the legacy Smart Assistant remain excluded. Staff operations are isolated under `/admin`. The independent developer Command Center under `/developer` manages connections, approved n8n workflows, task templates, assistant knowledge, governed public content, developer access, and audit records. Developer access is disabled until explicitly provisioned; client and staff accounts do not grant developer permissions. See [developer setup and production ingress](docs/developer-panel.md).
+- The public website includes venue and package browsing, managed content, testimonials, and `/booking` for event requests, ocular visits, and inquiries. Visitors can submit payment proof for review through the booking flow.
+- **Ask Zion** is the visitor-facing receptionist. See [the chatbot guide](docs/chatbot.md).
+- `/admin` is the authenticated staff workspace for bookings, payments, contracts, and operations. See [the admin guide](docs/admin-panel.md).
+- `/developer` is the separately authenticated Command Center for connections, approved n8n workflows, task templates, knowledge, and published content. See [developer setup and production ingress](docs/developer-panel.md).
 
 Run `npm run check:client-boundary` to verify the separation.
 
@@ -19,7 +22,7 @@ The application follows the architecture and dependency rules in [`docs/architec
 
 Zentra Web uses port **3001** for both `npm run dev` and `npm start` (after a production build). Keep `NEXT_PUBLIC_APP_URL`, `AUTH_URL`, and the local `DEVELOPER_ORIGIN` set to `http://localhost:3001`. The admin panel is at `http://localhost:3001/admin`.
 
-The included Prisma schema reflects the existing shared database contract. This extraction does not include database migrations or seed scripts, so it cannot accidentally take ownership of administrator-side database evolution.
+`prisma/` contains the application schemas and the additive SQL contracts for staff operations, developer operations, and the receptionist. See the panel guides for environment setup and schema installation.
 
 ## Verification
 
@@ -28,7 +31,7 @@ The [design and engineering standard](docs/design-standard.md) and `AGENTS.md` g
 - `npm run check:client-boundary` checks forbidden panel paths/imports and missing static media references.
 - `npm run check:hygiene` checks the standard project layout and rejects tracked generated artifacts.
 - `npm run typecheck` validates TypeScript.
-- `npm run test` checks the legacy feature boundaries and runs chatbot, admin, and developer tests.
+- `npm run test` checks retired feature boundaries and discovers colocated test files across the application, including booking, chatbot, admin, developer, and orchestration tests.
 - `npm run test:chatbot` verifies visitor answers, request validation, and public-source boundaries in an isolated test database.
 - `npm run lint` runs Next.js, accessibility, and dependency-boundary rules with zero warnings allowed.
 - `npm run build` creates the production bundle.

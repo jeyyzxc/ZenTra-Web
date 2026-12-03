@@ -1,12 +1,12 @@
 import { AdminError, adminResponse, checkMutationOrigin, requireAdmin } from '@/lib/admin/access';
 import { processAdminNotifications } from '@/lib/admin/notifications';
 import { prisma } from '@/lib/prisma';
-import { adminRead } from '@/lib/admin/service';
+import { readAdminNotifications } from '@/services/admin/notification-queries';
 
 export async function GET() {
   try {
     const actor = await requireAdmin();
-    return adminResponse(await adminRead('notifications', new URLSearchParams(), actor));
+    return adminResponse(await readAdminNotifications(actor));
   } catch (error) {
     return adminResponse(
       {

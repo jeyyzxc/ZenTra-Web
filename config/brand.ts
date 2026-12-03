@@ -1,6 +1,6 @@
-const ADDRESS_QUERY =
-  '82MH+QPG, United Bayanihan Proper Rd, United Bayanihan, San Pedro, 4023 Laguna';
-const MAPS_QUERY = encodeURIComponent('Zion Events Place, San Pedro, Laguna');
+const ADDRESS_QUERY = 'Father Masi St, San Antonio, San Pedro, 4023 Laguna';
+const GOOGLE_MAPS_PLACE_ID = 'ChIJb0cLGSvXlzMRt6zfpOqEr3M';
+const MAPS_QUERY = encodeURIComponent(`Zion Events Place, ${ADDRESS_QUERY}`);
 
 export const BRAND = {
   name: 'Zion',
@@ -27,7 +27,8 @@ export const BRAND = {
   },
   address: {
     full: ADDRESS_QUERY,
-    lines: ['82MH+QPG, United Bayanihan Proper Rd', 'United Bayanihan, San Pedro', '4023 Laguna'],
+    lines: ['Father Masi St', 'San Antonio, San Pedro', '4023 Laguna'],
+    plusCode: '923P+6P San Pedro, Laguna',
   },
   visits: {
     hours: [
@@ -38,7 +39,12 @@ export const BRAND = {
   },
   maps: {
     embedUrl: `https://www.google.com/maps?q=${MAPS_QUERY}&output=embed`,
-    directionsUrl: `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}`,
+    directionsUrl: `https://www.google.com/maps/search/?api=1&query=${MAPS_QUERY}&query_place_id=${GOOGLE_MAPS_PLACE_ID}`,
+    placeId: GOOGLE_MAPS_PLACE_ID,
+    coordinates: {
+      lat: 14.3530466,
+      lng: 121.0367932,
+    },
   },
   social: [
     { label: 'Facebook', handle: 'Facebook', href: 'https://www.facebook.com/' },
@@ -46,8 +52,8 @@ export const BRAND = {
     { label: 'TikTok', handle: 'TikTok', href: 'https://www.tiktok.com/' },
   ],
   directions: [
-    "When coming up from United Bayanihan, don't go straight. Turn at the San Pedro Transport Cooperative / Former HBC Jeepney Terminal and continue toward R. Berroya Street.",
-    'From R. Berroya Street, pass Oliver, continue along San Vicente Road, then follow the route through Narra and Kerimoto.',
-    'From PUP San Pedro Campus or SM Supermarket, follow United Bayanihan Proper Road to the Zion Events Place entrance.',
+    'Located along Father Masi Street in Barangay San Antonio (Holiday Hills area), San Pedro, 4023 Laguna — approximately 5 minutes from the SLEX San Pedro Exit.',
+    'From SLEX San Pedro Exit, head toward Barangay San Antonio and Holiday Hills, then continue along Father Masi Street past Sisters of Mary Immaculate School toward the Zion Events Place entrance.',
+    'For turn-by-turn navigation on Google Maps or Waze, pin "Zion Events Place" (Plus Code: 923P+6P San Pedro, Laguna).',
   ],
 } as const;
