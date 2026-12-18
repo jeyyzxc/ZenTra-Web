@@ -1,0 +1,366 @@
+/* Dedicated package progress scene animations & transitions (Book Now journey) */
+
+.sceneStage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid color-mix(in srgb, var(--palette-gold) 32%, transparent);
+  background: var(--palette-paper);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--palette-white) 72%, transparent);
+  animation: sceneFadeReveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sceneSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 4.75rem;
+}
+
+/* Smooth progression along the scenic pathway when advancing between booking steps */
+.sceneTraveler {
+  transition: transform 920ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.scenePathGlow {
+  transition: width 920ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Wedding: graceful bridal step & flowing veil */
+.brideWalk {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sceneWalkGlide 1.55s ease-in-out infinite;
+}
+
+.veilBillow {
+  transform-box: fill-box;
+  transform-origin: right center;
+  animation: sceneVeilWave 2.4s ease-in-out infinite;
+}
+
+.petalDriftA {
+  animation: scenePetalFloatA 4.6s ease-in-out infinite;
+}
+
+.petalDriftB {
+  animation: scenePetalFloatB 5.4s ease-in-out infinite;
+}
+
+.celebrationFloat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sceneHeartRise 2.6s ease-in-out infinite;
+}
+
+/* Debut: graceful ballgown waltz glide & chandelier shimmer */
+.debutGlide {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sceneWaltzSway 2.1s ease-in-out infinite;
+}
+
+/* Birthday & Gender Reveal: soft helium balloon bobbing */
+.balloonBob {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sceneBalloonFloat 2.6s ease-in-out infinite;
+}
+
+.buntingSway {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: sceneGentleSway 3.4s ease-in-out infinite;
+}
+
+.flameFlicker {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sceneCandleFlicker 1.2s ease-in-out infinite;
+}
+
+/* Christening: dove glide & smooth wing flap */
+.doveGlide {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sceneDoveBob 2.4s ease-in-out infinite;
+}
+
+.doveWing {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sceneWingBeat 1.15s ease-in-out infinite;
+}
+
+/* Christmas Party: sleigh glide, drifting snowfall, twinkling North Star */
+.sleighGlide {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sceneSleighRock 2.1s ease-in-out infinite;
+}
+
+.snowDriftA {
+  animation: sceneSnowFall 5.2s linear infinite;
+}
+
+.snowDriftB {
+  animation: sceneSnowFall 6.8s linear infinite;
+  animation-delay: -2.4s;
+}
+
+.starTwinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: sceneSparklePulse 2.2s ease-in-out infinite;
+}
+
+/* Soft drifting ambient clouds */
+.cloudDrift {
+  animation: sceneCloudFloat 7.5s ease-in-out infinite;
+}
+
+@keyframes sceneFadeReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sceneWalkGlide {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  25% {
+    transform: translateY(-1.8px) rotate(0.9deg);
+  }
+
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+
+  75% {
+    transform: translateY(-1.5px) rotate(-0.7deg);
+  }
+}
+
+@keyframes sceneVeilWave {
+  0%,
+  100% {
+    transform: skewY(0deg) scaleX(1);
+  }
+
+  50% {
+    transform: skewY(-4.5deg) scaleX(1.06);
+  }
+}
+
+@keyframes scenePetalFloatA {
+  0% {
+    opacity: 0;
+    transform: translate(0, -10px) rotate(0deg);
+  }
+
+  20% {
+    opacity: 0.9;
+  }
+
+  80% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(18px, 34px) rotate(125deg);
+  }
+}
+
+@keyframes scenePetalFloatB {
+  0% {
+    opacity: 0;
+    transform: translate(0, -8px) rotate(20deg);
+  }
+
+  22% {
+    opacity: 0.85;
+  }
+
+  82% {
+    opacity: 0.78;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(22px, 30px) rotate(-110deg);
+  }
+}
+
+@keyframes sceneHeartRise {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(2px) scale(0.92);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-5px) scale(1.08);
+  }
+}
+
+@keyframes sceneWaltzSway {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+
+  50% {
+    transform: translateY(-2px) rotate(1.4deg);
+  }
+}
+
+@keyframes sceneBalloonFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+
+  50% {
+    transform: translateY(-4.5px) rotate(1.8deg);
+  }
+}
+
+@keyframes sceneGentleSway {
+  0%,
+  100% {
+    transform: rotate(-0.8deg);
+  }
+
+  50% {
+    transform: rotate(0.8deg);
+  }
+}
+
+@keyframes sceneCandleFlicker {
+  0%,
+  100% {
+    opacity: 0.88;
+    transform: scaleY(1) scaleX(1);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scaleY(1.18) scaleX(0.92);
+  }
+}
+
+@keyframes sceneDoveBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-4.5px);
+  }
+}
+
+@keyframes sceneWingBeat {
+  0%,
+  100% {
+    transform: rotate(-14deg) scaleY(1);
+  }
+
+  50% {
+    transform: rotate(12deg) scaleY(0.76);
+  }
+}
+
+@keyframes sceneSleighRock {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-0.8deg);
+  }
+
+  50% {
+    transform: translateY(-1.8px) rotate(1.1deg);
+  }
+}
+
+@keyframes sceneSnowFall {
+  0% {
+    opacity: 0;
+    transform: translate(0, -14px);
+  }
+
+  15% {
+    opacity: 0.92;
+  }
+
+  85% {
+    opacity: 0.86;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(16px, 56px);
+  }
+}
+
+@keyframes sceneSparklePulse {
+  0%,
+  100% {
+    opacity: 0.6;
+    transform: scale(0.9);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes sceneCloudFloat {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sceneStage,
+  .brideWalk,
+  .veilBillow,
+  .petalDriftA,
+  .petalDriftB,
+  .celebrationFloat,
+  .debutGlide,
+  .balloonBob,
+  .buntingSway,
+  .flameFlicker,
+  .doveGlide,
+  .doveWing,
+  .sleighGlide,
+  .snowDriftA,
+  .snowDriftB,
+  .starTwinkle,
+  .cloudDrift {
+    animation: none;
+  }
+
+  .sceneTraveler,
+  .scenePathGlow {
+    transition: none;
+  }
+}

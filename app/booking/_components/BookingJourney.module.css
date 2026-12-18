@@ -22,74 +22,13 @@
   box-shadow: none;
 }
 
-/* Active water fill: stays solidly filled up to previous step and surges toward the current ongoing step */
-.liquidFillComplete {
-  width: 100%;
+/* Smooth moving shimmer & submerged micro-bubbles clipped inside the unified SVG ocean wave */
+.liquidSvgShimmer {
+  animation: liquidSvgSweep 2.8s linear infinite;
 }
 
-.liquidFillSurging {
-  width: var(--surge-target, 0%);
-  animation: liquidReachCurrentStep 2.8s ease-in-out infinite;
-}
-
-/* Realistic flowing multi-wave layers inside the horizontal glass tube */
-.liquidWaveSvg {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 200%;
-  min-width: 200%;
-  max-width: none;
-  height: 100%;
-}
-
-.liquidWaveBack {
-  animation: liquidFlowRight 4.2s linear infinite;
-}
-
-.liquidWaveMid {
-  animation: liquidFlowRight 2.7s linear infinite;
-}
-
-.liquidWaveFront {
-  animation: liquidFlowRight 1.9s linear infinite;
-}
-
-.liquidCurrentShimmer {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 10%,
-    color-mix(in srgb, var(--palette-white) 42%, transparent) 38%,
-    transparent 65%
-  );
-  background-size: 220% 100%;
-  animation: liquidShimmerFlow 2.6s linear infinite;
-}
-
-.liquidBubbles {
-  position: absolute;
-  inset: 0.35rem 0 0.15rem;
-  background-image:
-    radial-gradient(
-      circle,
-      color-mix(in srgb, var(--palette-white) 75%, transparent) 0 1.4px,
-      transparent 1.8px
-    ),
-    radial-gradient(
-      circle,
-      color-mix(in srgb, var(--palette-white) 55%, transparent) 0 1px,
-      transparent 1.4px
-    );
-  background-size:
-    46px 14px,
-    30px 12px;
-  background-position:
-    0 4px,
-    18px 8px;
-  animation: liquidBubblesDrift 2.2s linear infinite;
+.liquidSvgBubbles {
+  animation: liquidSvgDrift 3.6s linear infinite;
 }
 
 /* Concentric luxury golden spinner with Zion logo centered inside */
@@ -191,27 +130,9 @@
   }
 }
 
-@keyframes liquidReachCurrentStep {
-  0% {
-    width: var(--surge-start, 0%);
-  }
-
-  70% {
-    width: var(--surge-target, 25%);
-  }
-
-  88% {
-    width: calc(var(--surge-target, 25%) - 2.5%);
-  }
-
-  100% {
-    width: var(--surge-start, 0%);
-  }
-}
-
-@keyframes liquidFlowRight {
+@keyframes liquidSvgSweep {
   from {
-    transform: translateX(-50%);
+    transform: translateX(-800px);
   }
 
   to {
@@ -219,27 +140,13 @@
   }
 }
 
-@keyframes liquidShimmerFlow {
+@keyframes liquidSvgDrift {
   from {
-    background-position: 200% 0;
+    transform: translateX(-800px);
   }
 
   to {
-    background-position: -40% 0;
-  }
-}
-
-@keyframes liquidBubblesDrift {
-  from {
-    background-position:
-      0 4px,
-      18px 8px;
-  }
-
-  to {
-    background-position:
-      46px 4px,
-      48px 8px;
+    transform: translateX(0);
   }
 }
 
@@ -260,12 +167,8 @@
   .summaryEnter,
   .activeNodeHalo,
   .emotePop,
-  .liquidFillSurging,
-  .liquidWaveBack,
-  .liquidWaveMid,
-  .liquidWaveFront,
-  .liquidCurrentShimmer,
-  .liquidBubbles,
+  .liquidSvgShimmer,
+  .liquidSvgBubbles,
   .zionLoaderArcOuter,
   .zionLoaderArcInner {
     animation: none;

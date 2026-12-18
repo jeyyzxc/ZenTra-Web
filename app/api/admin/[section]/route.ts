@@ -2,7 +2,8 @@ import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { AdminError, adminResponse, checkMutationOrigin, requireAdmin } from '@/lib/admin/access';
-import { adminRead, adminMutate } from '@/lib/admin/service';
+import { adminMutate } from '@/services/admin/commands';
+import { adminRead } from '@/services/admin/queries';
 
 export const runtime = 'nodejs';
 function failure(error: unknown) {

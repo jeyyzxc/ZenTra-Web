@@ -1,5 +1,166 @@
 # Design change log
 
+## 3 December 2026 — Updated Client Panel Location to Verified Zion Google Maps Pin
+
+User task: Update the venue address and location displayed across the public client panel to match the exact address and location pinned on Zion Events Place's Google Maps listing.
+
+Affected files:
+
+- `config/brand.ts`: replaced the outdated `82MH+QPG, United Bayanihan Proper Rd` address and landmarks with the exact Google Maps pinned address (`Father Masi St, San Antonio, San Pedro, 4023 Laguna`), structured lines (`Father Masi St`, `San Antonio, San Pedro`, `4023 Laguna`), Plus Code (`923P+6P San Pedro, Laguna`), Place ID (`ChIJb0cLGSvXlzMRt6zfpOqEr3M`), coordinates (`14.3530466, 121.0367932`), pinned `embedUrl`/`directionsUrl`, and updated directions from SLEX San Pedro Exit via Barangay San Antonio / Holiday Hills and Father Masi Street.
+- `components/client/HomeContactSection.tsx`: replaced the hardcoded homepage address string with `{BRAND.address.full}` so the homepage Contact Us Location column stays synced with `Footer`, `/contact`, `/booking` map recap, printable receipts, `/privacy`, and Zeni.
+- `config/chatbot.ts`, `lib/chatbot/visual-cards.ts`, `lib/chatbot/conversation.test.ts`: updated Zeni location/map trigger keywords (`father masi`, `san antonio`, `holiday hills`, `923p+6p`, `slex san pedro`) and test fixture to match the pinned address.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary`, `npm run typecheck` (`tsc --noEmit`, 0 errors), `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings), and `npm run test:chatbot`.
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; local n8n workflow JSON templates (`services/orchestration/workflows/*.json`) were left outside client-panel scope unless synced separately; live browser QA across `/` (Contact Us), Footer, `/contact`, `/booking` map recap, and Zeni plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), receptionist chatbot (`01a1e870-2dee-7d41-a2bf-e588153feaff`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 3 December 2026 — Dedicated Package-Specific Progress Animations on Book Now Page
+
+User task: Rebuild the Book Now progress indicator so every selected celebration package displays its own unique, dedicated illustrated progress animation instead of the wavy water animation (e.g., Wedding shows a bride walking down a floral petal-lined aisle toward a draped ceremony arch, church chapel, and waiting groom), applying across all celebration packages while preserving the wavy water animation for `Venue Only` (and initial unselected / Ocular Visit modes).
+
+Affected files:
+
+- `app/booking/_components/journeySceneConfig.ts`, `app/booking/_components/journeySceneConfig.test.ts`: added pure package-scene resolution (`resolveJourneySceneKey`, returning `null` for `Venue Only` and empty/Ocular states), traveler progression math across 5-step and 3-step flows (`computeSceneTravelPosition`), and poetic milestone captions (`getJourneySceneCaption`) with unit tests.
+- `app/booking/_components/PackageJourneyScene.tsx`, `app/booking/_components/PackageJourneyScene.module.css`: built six bespoke `800×128` illustrated SVG progress scenes using strictly `styles/tokens.css` variables and `prefers-reduced-motion: reduce` support:
+  - **Wedding**: golden-hour sunset sky, floral-and-petal bridal aisle runner, walking bride with billowing sheer veil & bouquet advancing toward a church steeple, white draped floral ceremony arch with chandelier, and waiting groom (uniting beneath the arch with rising hearts upon completion).
+  - **Debut**: champagne ballroom chandeliers, rose-gold grand carpet lined with blooming 18 Roses pedestals, waltzing debutante in a tiered gown & golden tiara approaching an illuminated `"18"` stage arch.
+  - **Birthday**: swaying bunting pennants, confetti lane, party-hat celebrant carrying bobbing helium balloons approaching a three-tier frosted birthday cake with flickering candles & wrapped gifts.
+  - **Christening**: serene morning sunbeams, olive-branch & taper-candle sanctuary path lighting up behind a gliding white peace dove carrying an olive sprig toward a sunlit chapel & baptismal font.
+  - **Christmas Party**: gently falling snow, snow-dusted pines, crimson-and-gold gift sleigh gliding along a glowing trail toward a decorated evergreen Christmas tree crowned with a twinkling golden star.
+  - **Gender Reveal**: pastel pink-to-blue sky & clouds, intertwining celebration ribbons, floating golden `"?"` mystery balloon with pink & blue ribbons gliding toward a pink-and-blue balloon reveal arch.
+- `app/booking/_components/JourneyMountainMap.tsx`: swaps the wavy water glass tube cleanly for `<PackageJourneyScene>` plus a refined champagne milestone rail whenever one of the six celebration packages is selected, skips the wave `requestAnimationFrame` loop while a themed scene is active, displays the live scene milestone caption, and preserves the connected golden ocean wave for `Venue Only`, initial unselected state, and Ocular Visit.
+
+Verification actually executed:
+
+- `node --import tsx --test app/booking/_components/journeySceneConfig.test.ts app/booking/_components/journeyWaveGeometry.test.ts`, `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary`, `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; live browser visual QA of all six package progress scenes + `Venue Only` wave across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard step navigation, and `prefers-reduced-motion: reduce`, plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`), remain pending.
+
+## 2 December 2026 — Seamless Connected Ground-Touching Smooth Ocean Wave on Book Now Progress Map
+
+User task: Rebuild the surging progress wave on the Book Now page so the rolling ocean waves are directly connected to the sharp, ground-touching pointed shoreline tip with perfectly smooth curves and zero seam.
+
+Affected files:
+
+- `app/booking/_components/journeyWaveGeometry.ts`, `app/booking/_components/journeyWaveGeometry.test.ts`: added a pure SVG geometry engine (`shorelineEnvelope`, `evaluateSurgeProgress`, `buildSmoothSplineThroughPoints`, `buildConnectedWaveFrame`) that modulates three parallax ocean-swell layers and one unbroken white sea-foam crest line through a $C^1$-smooth zero-slope-join shoreline envelope down to `y = 24` on the ground, rendered as continuous quadratic Bézier midpoint splines (`Q`) with zero polygonal facets and zero separate tip seam.
+- `app/booking/_components/JourneyMountainMap.tsx`, `app/booking/_components/BookingJourney.module.css`: replaced the multi-SVG clipped track and separate static wave nose with one unified `800×24` SVG driven smoothly via `requestAnimationFrame` DOM path updates (zero per-frame React re-renders; pauses cleanly under `prefers-reduced-motion: reduce`, narrow mobile viewports, and hidden tabs), clipping moving sunlit shimmer and underwater micro-bubbles directly inside the exact smooth live water silhouette using approved `styles/tokens.css` variables.
+
+Verification actually executed:
+
+- `node --import tsx --test app/booking/_components/journeyWaveGeometry.test.ts` (4/4 passed), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary`, `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; live visual QA of the surging wave tip across Steps 1–5 (and 3-step ocular/inquiry tracks) on desktop (`md+`), `320px` mobile, `200%` text scaling / `400%` zoom, and `prefers-reduced-motion: reduce`, plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 2 December 2026 — Realistic Book-Flipping Sound Engine & Sound Toggle in Package Flipbooks
+
+User task: Rebuild the event package flipbook across all package pages to add an accurate, realistic physical book/page-flipping sound feature.
+
+Affected files:
+
+- `lib/events/flipbook-sound.ts`, `lib/events/flipbook-sound.test.ts`: created a browser-safe, zero-latency physically modeled Web Audio foley engine generating textured pink-paper, cellulose paper-grain friction, and warm hardcover board buffers with room-mic EQ and tabletop early reflections; models distinct acoustic profiles for hardcover opening (`cover-open`), hardcover closing (`cover-close`), forward/backward single-page turns (`page-next` / `page-prev` with directional stereo panning, thumb corner lift, micro-fluttered sheet arc, stiff brochure-stock bow resonance, and soft air-cushion settle), rapid multi-page thumb riffles (2–4 staggered leaves when jumping across multiple pages from Contents or chapter tabs), organic per-flip micro-variation, rapid-input debounce, click-free zero-initialized envelopes, suspended `AudioContext` recovery, and session-persisted mute preference helpers.
+- `components/events/PackageFlipbook.tsx`, `components/events/PackageFlipbook.module.css`: wired realistic flip audio into cover open, cover close, Prev/Next, Contents/TOC jumps, fullscreen chapter tabs, and fullscreen `ArrowLeft`/`ArrowRight` navigation across all six event package pages (`weddings`, `birthdays`, `debuts`, `christmas-party`, `christening`, `gender-reveal`); added an accessible `44px × 44px` `Page flip sound` toggle button (`Volume2` / `VolumeX`, stable `aria-label`, `aria-pressed`, visible `:focus-visible`, approved `styles/tokens.css` variables, `320px` truncation safety, and `prefers-reduced-motion` transition disable) in both the inline `.pageTopBar` and fullscreen `.spreadTopRibbon`.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/events/flipbook-sound.test.ts` (7/7 passed), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary`, `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; live human browser audio listening QA (auditioning loudness, paper crispness, stereo pan, hardcover open/close, and multi-page riffles across desktop/mobile browsers) plus visual/keyboard/320px/zoom QA and cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 2 December 2026 — Emphasized Book an Ocular Visit CTA on Homepage Contact Us
+
+User task: Change the button colors and visual emphasis of "Send a Message" and "Book an Ocular Visit" on the client homepage Contact Us section so "Book an Ocular Visit" stands out as the main attraction.
+
+Affected files:
+
+- `components/client/HomeContactSection.tsx`, `components/client/HomeContactSection.module.css`: placed `Book an Ocular Visit` (`/booking?mode=ocular`) first with `CalendarCheck` + `ArrowRight` icons and an eye-catching `.primaryCta` background (`--palette-booklet-cover` / `--palette-client-button-hover` hover) and `Send a Message` (`/contact#message-us`) second with a calm `.secondaryCta` white background (`--palette-white` / soft cream hover), keeping both buttons in matching non-bold regular text (`font-weight: 400`, `--palette-ink`); increased internal padding, vertical cell gaps (`0.85rem`), channel spacing (`0.8rem` between phone and email), and structured Visiting Hours rows (`0.75rem` gap between Tue–Sat and Sunday) so every column is airy and easy to read.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (956 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; live visual QA across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard navigation, and reduced motion plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 1 December 2026 — Continuous Zeni Launcher Gestures & Motion After Closing Greeting Bubble or Chat
+
+User task: Keep Zeni's mascot greeting gestures, waving animation, and motion active even after the client dismisses/collapses the greeting speech bubble or closes the chat dialog.
+
+Affected files:
+
+- `components/chatbot/ChatLauncher.tsx`, `components/chatbot/ChatLauncher.module.css`: decoupled `greetingsEnabled` from `allowMotion` so dismissing the speech bubble (`Dismiss greeting`) hides only the bubble while keeping Zeni's animated gestures and breathing motion running (still honoring OS `prefers-reduced-motion: reduce`); reset hover/focus state cleanly on chat open so stale hover/focus cannot freeze the launcher after closing the dialog; keyed `<Image>` by `avatar.src` so animated WebP playback restarts cleanly when re-shown; chained `mascot-greet` smoothly into infinite `mascot-breathe` on `.mascotWave` so focused/hovered states remain lively without stopping after 0.55s.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (956 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- Pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; `npm run build` is skipped due to transient Windows sandbox `.next/` `EPERM`; live browser QA of Zeni's mascot animation after dismissing the speech bubble and after opening/closing the chat dialog (plus `prefers-reduced-motion: reduce`) and cross-chat design handoffs to receptionist chatbot (`01a1e870-2dee-7d41-a2bf-e588153feaff`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 1 December 2026 — Unified Single-Container Layout for Homepage FAQ & Contact Us Sections
+
+User task: Consolidate the items inside the homepage Frequently Asked Questions section and inside the Contact Us section so each section renders inside one cohesive container instead of separate floating cards.
+
+Affected files:
+
+- `components/client/HomeFaqSection.tsx`, `components/client/HomeFaqSection.module.css`: grouped all four single-open FAQ accordion rows and the integrated `View All FAQs` footer bar inside one unified rounded container separated by subtle hairline dividers (`--palette-gold` / `--palette-paper` / `--palette-cream`).
+- `components/client/HomeContactSection.tsx`, `components/client/HomeContactSection.module.css`: grouped all contact details into three balanced columns (`Location`, combined `Phone & Email`, and `Visiting Hours`) plus the integrated `Send a Message` / `Book an Ocular Visit` footer bar inside one unified rounded container with responsive hairline dividers (3 columns with vertical dividers on `md+`, stacked horizontal dividers on mobile).
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks; zero new literal colors or undersized text), `npm run check:client-boundary` (956 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- Pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; `npm run build` is skipped due to transient Windows sandbox `.next/` `EPERM`; live browser visual QA of both unified containers across desktop, tablet, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation, and reduced motion plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 1 December 2026 — Dedicated Standalone Homepage FAQ & Contact Us Sections
+
+User task: Separate the homepage FAQ and Contact Details into two dedicated standalone sections positioned between Testimonies and Our Trusted Partners, styled identically to Our Spaces, Our Event Featured, Gallery, and Our Trusted Partners while remaining compact.
+
+Affected files:
+
+- `components/client/HomeFaqSection.tsx`, `components/client/HomeFaqSection.module.css`, `components/client/HomeContactSection.tsx`, `components/client/HomeContactSection.module.css`, `app/page.tsx`: replaced the combined `HomeFaqAndContactSection` with two standalone full-width sections (`FREQUENTLY ASKED QUESTIONS` and `CONTACT US`) using the exact homepage editorial fading-line serif heading pattern and `max-w-6xl` layout (`HomeFaqSection` renders a compact 2×2 single-open accordion grid + `View All FAQs` button; `HomeContactSection` renders a single horizontal 4-column contact card strip for Location, Phone, Email, and Visiting Hours + `Send a Message` / `Book an Ocular Visit` CTAs), styled strictly with `styles/tokens.css` tokens, `44px` touch targets, visible focus rings, `320px` wrapping, and reduced-motion support.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks; zero new literal colors or undersized text), `npm run check:client-boundary` (956 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- Pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; `npm run build` is skipped due to transient Windows sandbox `.next/` `EPERM`; live browser visual QA of both standalone sections on desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation, and reduced motion plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 1 December 2026 — Homepage Compact FAQ & Contact Band, House Rules & Privacy Pages, and Uncluttered Footer Legal Bar
+
+User task: Add a space-efficient FAQ and Contact Details section on the public client homepage between Testimonies and Our Trusted Partners; add Privacy Policy and House Rules links alongside Terms & Conditions and Event Policies in the footer without crowding or bloating footer height; populate House Rules and Privacy Policy using the relevant clauses extracted from Terms & Conditions and Event Policies and remove those extracted clauses cleanly from Terms & Conditions and Event Policies.
+
+Affected files:
+
+- `components/client/HomeFaqAndContactSection.tsx`, `components/client/HomeFaqAndContactSection.module.css`, `app/page.tsx`: added a compact two-column split band right after `TestimonialSection` and before `PartnersSection` pairing four collapsed-by-default single-open client FAQs (from `publicFaqs` with a `View all FAQs` link to `/faq`) beside an inset Contact Details card (location + directions link, clickable phone & email, visiting hours, and compact `Contact Us` / `Book a Visit` links) styled exclusively with `styles/tokens.css` variables, `44px` touch targets, visible focus outlines, `320px` wrapping, and reduced-motion support.
+- `config/policy-types.ts`, `config/house-rules.ts`, `config/privacy.ts`, `config/terms.ts`, `config/policies.ts`, `config/chatbot.ts`: extracted on-site venue clauses (`Decoration Restrictions`, `Cleanliness & Trash Management`, `Pre-Event Access Limitation`, `Room Use & Non-Smoking Rules`, `Swimming Pool Use`, `Client & Guest Conduct`, `Lost and Found`) into `houseRulesData` and privacy/media release clauses (`Marketing & Social Media Release` plus venue inspection documentation, booking/inquiry data handling, and privacy contact instructions) into `privacyData`, removed all extracted sections cleanly from `termsData` (renumbered 1–9) and `policiesData` (renumbered 1–8), and indexed `/rules` and `/privacy` in `websiteChatSources`.
+- `components/client/PolicyDocumentView.tsx`, `config/public-page-heroes.ts`, `app/terms/_components/TermsClient.tsx`, `app/policies/_components/PoliciesClient.tsx`, `app/policies/page.tsx`, `app/rules/_components/RulesFallback.tsx`, `app/privacy/_components/PrivacyFallback.tsx`, `app/privacy/page.tsx`: created a shared searchable accessible accordion view used consistently across `/terms`, `/policies`, `/rules`, and `/privacy` (preserving CMS overrides in `/rules` and `/privacy` when published), with dedicated hero slide groups (`policies`, `privacy`, `rules`, `terms`).
+- `components/layout/Footer.tsx`: updated the bottom legal bar into a clean `<nav aria-label="Legal and venue policies">` displaying `Terms & Conditions`, `Event Policies`, `House Rules`, and `Privacy Policy` with generous breathing room (`gap-x-5 gap-y-1.5`) and `lg:flex-row` alignment so the footer stays compact and uncluttered across mobile, tablet, and desktop.
+- `lib/chatbot/conversation.test.ts`: added a regression test confirming all moved clauses exist only in `houseRulesData` / `privacyData`, are absent from `termsData` / `policiesData`, and are indexed in `websiteChatSources`.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks; zero new literal colors or undersized text), `npm run check:client-boundary` (954 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings), `npm run test:chatbot` (74/74 passed), and `npm run test:admin` (18/18 passed).
+
+Review limits:
+
+- Pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; `npm run build` is skipped due to transient Windows sandbox `.next/` `EPERM`; live browser visual QA of the homepage FAQ/Contact footprint, all four policy/legal routes (`/terms`, `/policies`, `/rules`, `/privacy`), and the footer legal bar across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard navigation, and reduced motion plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), receptionist chatbot (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Admin panel developer (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
 ## 1 December 2026 — Dedicated "Start a New Entry" Launcher After Completed Zeni Flows
 
 User task: Show a dedicated button in Zeni once an event booking, inquiry, or ocular visit flow is completed so visitors can cleanly start a fresh entry to book an event, arrange an ocular visit, or submit an inquiry.
@@ -2391,3 +2552,13 @@ requested after that instruction. Native 200% text scaling/400% zoom, runtime
 theme switching, screen readers, physical devices and nonzero safe-area hardware
 remain unverified. The existing shared 20rem root-minimum reflow finding remains
 open and is not changed by this launcher/footer correction.
+
+## 2026-12-03 repository structure review
+
+- Split the former admin service into server-only queries and command workflows under `services/admin/`. The admin routes and Zena use those entry points for the existing operations.
+- Moved booking options and form state into private modules alongside `BookingJourneyClient.tsx`. Moved the three live payment QR images under `public/images/booking/payment-qr/` and removed six source modules after checking imports and runtime conventions.
+- Reconciled the README and architecture guide with the active public, staff, developer, and receptionist surfaces. The test command now discovers colocated suites and keeps the retired-route guard in front of them.
+- Retained nine videos without static source references. Their public URLs may still be used by published content or external links, and this review could only verify repository references.
+- Browser smoke testing confirmed Venue Only and 120 guests from a booking link, keyboard activation of Step 2, and a 320-pixel document at a 320-pixel viewport. The ocular visit and inquiry modes also opened by keyboard, and tab navigation showed a visible focus outline. The booking, home, gallery, admin, and developer routes loaded locally. All three QR asset URLs returned HTTP 200 and matched the original Git blobs.
+- `npm run verify` passed formatting, 49 design assertions, client boundaries, repository hygiene, strict TypeScript, 146 tests from 27 files with none skipped, lint, and the production build.
+- The change introduced no typography, palette, layout, or motion rules. The smoke test covered initial booking state and guest selection. It did not exercise production booking or payment submissions, authenticated UI sessions, live n8n, alternate themes, reduced motion, native text scaling, or assistive technologies.

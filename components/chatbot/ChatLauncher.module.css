@@ -72,7 +72,9 @@
   filter: drop-shadow(
     0 var(--space-2) var(--space-3) color-mix(in srgb, var(--chat-border) 32%, transparent)
   );
-  animation: mascot-greet 0.55s var(--motion-ease) 1 both;
+  animation:
+    mascot-greet 0.55s var(--motion-ease) 1 both,
+    mascot-breathe 3.6s ease-in-out 0.55s infinite;
 }
 
 @keyframes mascot-breathe {
@@ -96,7 +98,7 @@
     transform: translateY(-2px) rotate(2deg) scale(1.03);
   }
   100% {
-    transform: translateY(-3px) rotate(0deg) scale(1.04);
+    transform: translateY(0) rotate(0deg) scale(1);
   }
 }
 

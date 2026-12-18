@@ -88,7 +88,11 @@ import { buildFallbackConciergeReply } from './fallback-brain';
 import { collectBookingDetails, planReceptionistTurn } from './receptionist';
 import { receptionistIntent } from './intent';
 import { websiteChatSources } from '@/config/chatbot';
+import { houseRulesData } from '@/config/house-rules';
+import { policiesData } from '@/config/policies';
+import { privacyData } from '@/config/privacy';
 import { publicFaqs } from '@/config/public-faqs';
+import { termsData } from '@/config/terms';
 import type { ChatSource, ReceptionistAction } from './types';
 
 const sources: ChatSource[] = [
@@ -1525,7 +1529,8 @@ test('Zeni enforces one clean action zone per turn without stacking actions, lin
     question: 'Where are you located? How do I get there?',
     reply: {
       kind: 'answer',
-      message: 'Zion Events Place is located in United Bayanihan Proper Rd, San Pedro, Laguna.',
+      message:
+        'Zion Events Place is located at Father Masi St, San Antonio, San Pedro, 4023 Laguna.',
       sources: [],
       suggestions: ['Visiting Hours', 'Facilities'],
       actions: [],
@@ -1700,166 +1705,41 @@ test('completed booking, inquiry, and ocular visit flows show Start a New Entry 
   assert.equal(thread[1]?.id, 'sv-2-edited');
 });
 
-test('completed booking, inquiry, and ocular visit flows show Start a New Entry and preserve prior entries on fresh submissions', () => {
-  const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
-  state.client.name = 'Elena Santos';
-  state.client.email = 'elena@example.test';
-  state.client.phone = '+63 917 888 1234';
-  state.client.facebookAccount = 'facebook.com/elena.santos';
-  state.booking.eventType = 'Wedding';
-  state.booking.packageName = 'Zion Classic';
-  state.booking.guests = 100;
-  state.booking.dates = ['2099-12-20'];
+test('House Rules and Privacy Policy sections are extracted cleanly from Terms and Event Policies and indexed for Zeni', () => {
+  const termIds = new Set(termsData.flatMap((c) => c.sections.map((s) => s.id)));
+  const policyIds = new Set(policiesData.flatMap((c) => c.sections.map((s) => s.id)));
+  const ruleIds = new Set(houseRulesData.flatMap((c) => c.sections.map((s) => s.id)));
+  const privacyIds = new Set(privacyData.flatMap((c) => c.sections.map((s) => s.id)));
 
-  // 1. Completed Event Booking -> shows Start a New Entry and hides bottom suggestions
-  const bookingDone = buildDirectBookingConfirmationReply(state, {
-    bookingReference: 'ZION-BK-2099-9001',
-    venue: 'Selah Hall',
-    estimatedTotalLabel: '₱219,000',
-    downpaymentLabel: '₱43,800 (20%)',
-    remainingBalanceLabel: '₱175,200',
-    paymentMethod: 'Bank Transfer',
-    savedToBookingSystem: true,
-    emailSent: true,
-  });
-  assert.equal(isCompletedFlowReply(bookingDone), true);
-  assert.equal(
-    shouldShowNewEntryLauncher([{ id: 'bk-1', question: '', reply: bookingDone }]),
-    true,
+  // Moved into House Rules and removed from Terms / Event Policies
+  for (const movedRuleId of [
+    'decoration-restrictions',
+    'cleanliness',
+    'pre-event-access',
+    'room-use',
+    'swimming-pool',
+    'client-conduct',
+    'lost-found',
+  ]) {
+    assert.equal(ruleIds.has(movedRuleId), true, `Expected ${movedRuleId} in houseRulesData`);
+    assert.equal(termIds.has(movedRuleId), false, `${movedRuleId} must be removed from termsData`);
+    assert.equal(
+      policyIds.has(movedRuleId),
+      false,
+      `${movedRuleId} must be removed from policiesData`,
+    );
+  }
+
+  // Moved into Privacy Policy and removed from Event Policies
+  assert.equal(privacyIds.has('marketing'), true, 'Expected marketing release in privacyData');
+  assert.equal(policyIds.has('marketing'), false, 'marketing must be removed from policiesData');
+  assert.equal(termIds.has('marketing'), false, 'marketing must not exist in termsData');
+
+  // Zeni knowledge sources include /rules and /privacy alongside /terms and /policies
+  assert.ok(
+    websiteChatSources.some((src) => src.href === '/rules' && src.id === '/rules-room-use'),
   );
-  assert.equal(
-    shouldHideBottomSuggestions([{ id: 'bk-1', question: '', reply: bookingDone }]),
-    true,
+  assert.ok(
+    websiteChatSources.some((src) => src.href === '/privacy' && src.id === '/privacy-marketing'),
   );
-
-  // 2. Completed Ocular Visit -> shows Start a New Entry
-  const visitDone1 = buildSiteVisitSummaryReply(state, {
-    visitReference: 'ZION-VST-2099-0001',
-    purpose: 'visit_only',
-    dateIso: '2099-12-10',
-    timeSlot: '10:00 AM – 11:00 AM',
-    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
-    savedToRegistry: true,
-    emailSent: true,
-  });
-  assert.equal(isCompletedFlowReply(visitDone1), true);
-  assert.equal(shouldShowNewEntryLauncher([{ id: 'sv-1', question: '', reply: visitDone1 }]), true);
-
-  // 3. Completed Inquiry (no pending site visit prompt) -> shows Start a New Entry
-  const inquiryDone = buildFinalizedInquirySummaryReply(state, {
-    savedToSheet: true,
-    emailSent: true,
-    promptSiteVisit: false,
-  });
-  assert.equal(isCompletedFlowReply(inquiryDone), true);
-  assert.equal(
-    shouldShowNewEntryLauncher([{ id: 'inq-1', question: '', reply: inquiryDone }]),
-    true,
-  );
-
-  // 4. Inquiry still prompting Yes/No for site visit -> waits until decision completes
-  state.flags.siteVisitStatus = null;
-  const inquiryAwaitingVisitDecision = buildFinalizedInquirySummaryReply(state, {
-    savedToSheet: true,
-    emailSent: true,
-    promptSiteVisit: true,
-  });
-  assert.equal(isCompletedFlowReply(inquiryAwaitingVisitDecision), false);
-  const declinedVisit = buildSiteVisitDeclinedReply(state);
-  assert.equal(isCompletedFlowReply(declinedVisit), true);
-  assert.equal(
-    shouldShowNewEntryLauncher([{ id: 'inq-declined', question: 'No', reply: declinedVisit }]),
-    true,
-  );
-  assert.equal(
-    shouldHideBottomSuggestions([{ id: 'inq-declined', question: 'No', reply: declinedVisit }]),
-    true,
-  );
-
-  // 5. Active forms and regular Q&A never show Start a New Entry
-  const activeBookingForm = buildBookingJourneyReply(state, {
-    now: new Date('2026-12-01T02:00:00Z'),
-  });
-  const activeVisitForm = buildSiteVisitFormReply(state, {
-    purpose: 'visit_only',
-    now: new Date('2026-12-01T02:00:00Z'),
-  });
-  const activeInquiryForm = buildInquiryProfileStepReply(state, {
-    now: new Date('2026-12-01T02:00:00Z'),
-  });
-  assert.equal(isCompletedFlowReply(activeBookingForm), false);
-  assert.equal(isCompletedFlowReply(activeVisitForm), false);
-  assert.equal(isCompletedFlowReply(activeInquiryForm), false);
-  assert.equal(
-    shouldShowNewEntryLauncher([
-      {
-        id: 'qa-only',
-        question: 'Are pets allowed?',
-        reply: {
-          kind: 'answer',
-          message: 'Yes, leashed pets are welcome outdoors.',
-          sources: [],
-          suggestions: ['Facilities'],
-          actions: [],
-        },
-      },
-    ]),
-    false,
-  );
-
-  // 6. Fresh-entry reset clears prior completed fields and supports a distinct new inquiry ticket
-  const firstTicket = resolveInquiryTicketNumber(state);
-  resetEntryFieldsForNewFlow(state);
-  assert.equal(state.client.name, '');
-  assert.equal(state.booking.eventType, '');
-  assert.equal(state.booking.bookingReference, '');
-  assert.equal(state.flags.siteVisitReference, '');
-  assert.equal(state.flags.siteVisitDate, '');
-  assert.equal(state.flags.directBookingFinalized, false);
-  assert.equal(state.flags.inquiryFinalized, false);
-
-  const freshTurnId = randomUUID();
-  state.flags.inquiryTicketReference = formatConciergeTicketNumber(freshTurnId);
-  const secondTicket = resolveInquiryTicketNumber(state);
-  assert.notEqual(secondTicket, firstTicket);
-  assert.equal(conversationSummary(state).ticketNumber, secondTicket);
-
-  // 7. Starting a second ocular visit preserves Visit #1 in history while inline edit replaces only the matching reference
-  const visitDone2 = buildSiteVisitSummaryReply(state, {
-    visitReference: 'ZION-VST-2099-0002',
-    purpose: 'visit_only',
-    dateIso: '2099-12-12',
-    timeSlot: '2:00 PM – 3:00 PM',
-    spacesToTour: DEFAULT_SITE_VISIT_TOUR_LABEL,
-    savedToRegistry: true,
-    emailSent: true,
-  });
-  let thread: ChatExchangeRecord[] = [{ id: 'sv-1', question: '', reply: visitDone1 }];
-  thread = mergeExchangeIntoHistory(thread, {
-    id: 'sv-form-2',
-    question: 'Start a new ocular visit',
-    reply: activeVisitForm,
-  });
-  assert.equal(thread.length, 2);
-  assert.equal(shouldShowNewEntryLauncher(thread), false);
-
-  thread = mergeExchangeIntoHistory(
-    thread,
-    { id: 'sv-2', question: 'Confirm ocular visit', reply: visitDone2 },
-    { selectedAction: { type: 'submit_site_visit' } },
-  );
-  assert.equal(thread.length, 2);
-  assert.equal(thread[0]?.id, 'sv-1');
-  assert.equal(thread[1]?.id, 'sv-2');
-  assert.equal(shouldShowNewEntryLauncher(thread), true);
-
-  // Editing Visit #2 replaces Visit #2 in-place without erasing Visit #1
-  thread = mergeExchangeIntoHistory(
-    thread,
-    { id: 'sv-2-edited', question: 'Updated visit', reply: visitDone2 },
-    { selectedAction: { type: 'submit_site_visit' } },
-  );
-  assert.equal(thread.length, 2);
-  assert.equal(thread[0]?.id, 'sv-1');
-  assert.equal(thread[1]?.id, 'sv-2-edited');
 });

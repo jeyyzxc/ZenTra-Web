@@ -39,7 +39,7 @@ export const PAYMENT_CHANNELS: readonly PaymentChannel[] = [
     accountType: 'GCash E-Wallet',
     note: 'Scan the official InstaPay QR code or transfer directly to our GCash mobile number.',
     qrCode: {
-      src: '/images/payment/gcash-qr.png',
+      src: '/images/booking/payment-qr/gcash-qr.png',
       width: 159,
       height: 208,
       alt: 'Official Zion Events Place GCash InstaPay QR code for Francis Soriano (09209681967)',
@@ -57,7 +57,7 @@ export const PAYMENT_CHANNELS: readonly PaymentChannel[] = [
     accountType: 'Current Account',
     note: 'Scan the official BPI InstaPay QR code or transfer to our BPI Current Account.',
     qrCode: {
-      src: '/images/payment/bpi-qr.png',
+      src: '/images/booking/payment-qr/bpi-qr.png',
       width: 222,
       height: 238,
       alt: 'Official Zion Events Place BPI InstaPay QR code for Francis Soriano Current Account (0325800348)',
@@ -75,7 +75,7 @@ export const PAYMENT_CHANNELS: readonly PaymentChannel[] = [
     accountType: 'Savings Account',
     note: 'BDO to BDO transfers are free. Fees may apply for non-BDO transfers.',
     qrCode: {
-      src: '/images/payment/bdo-qr.png',
+      src: '/images/booking/payment-qr/bdo-qr.png',
       width: 216,
       height: 242,
       alt: 'Official Zion Events Place BDO InstaPay QR code for Francis Soriano Savings Account (002500467011)',

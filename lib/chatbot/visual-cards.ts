@@ -376,7 +376,7 @@ export function resolveContextualReplyLinks(reply: ChatReply, question = ''): Ch
 
   // 1. Direct Zion Pinpoint Map & Directions links whenever location, map, or visit guidance is requested
   const mentionsDirectionsOrMap =
-    /\b(directions?|google\s*maps?|waze|pin\s*point|pinpoint|map|how\s+(?:do\s+i|to)\s+(?:get|go|commute|drive|reach)\s+(?:there|to\s+zion)|route|landmarks?|where\s+(?:are\s+you|is\s+zion)|location|located|address|saan(?:\s+po)?|pup\s+san\s+pedro|united\s+bayanihan|r\.\s*berroya|san\s+vicente\s+road|visit\s+date:|visiting\s+hours)\b/i.test(
+    /\b(directions?|google\s*maps?|waze|pin\s*point|pinpoint|map|how\s+(?:do\s+i|to)\s+(?:get|go|commute|drive|reach)\s+(?:there|to\s+zion)|route|landmarks?|where\s+(?:are\s+you|is\s+zion)|location|located|address|saan(?:\s+po)?|father\s*masi|fr\.?\s*masi|holiday\s+hills|san\s+antonio|923p|slex\s+san\s+pedro|visit\s+date:|visiting\s+hours)\b/i.test(
       combined,
     ) ||
     reply.sources.some(

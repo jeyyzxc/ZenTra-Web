@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic';
 
 export default function PoliciesPage() {
   return (
-    <PublicSubpageShell heroKey="rules">
+    <PublicSubpageShell heroKey="policies">
       <PoliciesClient />
     </PublicSubpageShell>
   );

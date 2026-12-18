@@ -24,9 +24,13 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
   const [documentVisible, setDocumentVisible] = useState(true);
   const [animationUnavailable, setAnimationUnavailable] = useState(false);
   const dismissButton = useRef<HTMLButtonElement>(null);
-  const engaged = hovered || focused;
-  const allowMotion = ready && greetingsEnabled && documentVisible && !reducedMotion && !open;
-  const greetingRotationEnabled = allowMotion;
+
+  const isHovered = !open && hovered;
+  const isFocused = !open && focused;
+  const engaged = isHovered || isFocused;
+  // Closing the greeting speech bubble hides only the text bubble; Zeni's mascot gestures and motion continue.
+  const allowMotion = ready && documentVisible && !reducedMotion && !open;
+  const greetingRotationEnabled = allowMotion && greetingsEnabled;
   const waveMotionEnabled = allowMotion && engaged;
 
   useEffect(() => {
@@ -43,12 +47,12 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
   }, [allowMotion, animationUnavailable]);
 
   useEffect(() => {
-    if (!greetingRotationEnabled || engaged) return;
+    if (!greetingRotationEnabled || isHovered) return;
     const timer = window.setInterval(() => {
       setGreetingIndex((index) => (index + 1) % chatbotReceptionist.launcherGreetings.length);
     }, GREETING_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [greetingRotationEnabled, engaged]);
+  }, [greetingRotationEnabled, isHovered]);
 
   const avatar = animationUnavailable
     ? chatbotReceptionist.avatar
@@ -87,8 +91,8 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
             ref={dismissButton}
             type="button"
             className={styles.dismiss}
-            aria-label="Dismiss greeting and stop animation"
-            title="Dismiss greeting and stop animation"
+            aria-label="Dismiss greeting"
+            title="Dismiss greeting"
             onClick={() => {
               setGreetingsEnabled(false);
               buttonRef.current?.focus({ preventScroll: true });
@@ -111,9 +115,14 @@ export function ChatLauncher({ buttonRef, ready, open, onOpen }: ChatLauncherPro
           aria-expanded={open}
           aria-busy={!ready}
           disabled={!ready}
-          onClick={onOpen}
+          onClick={() => {
+            setHovered(false);
+            setFocused(false);
+            onOpen();
+          }}
         >
           <Image
+            key={avatar.src}
             {...avatar}
             alt=""
             unoptimized

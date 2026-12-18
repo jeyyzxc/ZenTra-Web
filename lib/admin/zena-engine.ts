@@ -13,7 +13,8 @@ import {
 import type { AdminActor } from './access';
 import { confirmationError, eventDate, money, paidTotal, paymentStatus } from './domain';
 import { AdminError } from './errors';
-import { adminMutate, policy } from './service';
+import { adminMutate } from '@/services/admin/commands';
+import { readVenuePolicy } from '@/services/admin/venue-policy';
 import { readZentiBookingCounts } from './zena-ledger';
 import type {
   ZenaActionType,
@@ -272,7 +273,7 @@ export async function buildZenaOperationalSnapshot(now = new Date()) {
       take: 60,
     }),
     readZentiBookingCounts(now),
-    policy(),
+    readVenuePolicy(),
     prisma.inquiry.count({ where: { status: { in: ['NEW', 'PENDING_RESPONSE'] } } }),
     prisma.adminOutbox.count({ where: { status: 'REVIEW_REQUIRED' } }),
     prisma.adminCashPayment.aggregate({

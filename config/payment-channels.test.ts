@@ -20,20 +20,20 @@ test('Official BPI, BDO, and GCash channels match the verified Francis Soriano a
   assert.equal(bpi.accountName, 'FRANCIS SORIANO');
   assert.equal(bpi.accountNumber, '0325800348');
   assert.equal(bpi.accountType, 'Current Account');
-  assert.equal(bpi.qrCode?.src, '/images/payment/bpi-qr.png');
+  assert.equal(bpi.qrCode?.src, '/images/booking/payment-qr/bpi-qr.png');
   assert.equal(bpi.qrCode?.networkLabel, 'InstaPay QR');
 
   const bdo = getPaymentChannelById('BDO');
   assert.equal(bdo.accountName, 'FRANCIS SORIANO');
   assert.equal(bdo.accountNumber, '002500467011');
   assert.equal(bdo.accountType, 'Savings Account');
-  assert.equal(bdo.qrCode?.src, '/images/payment/bdo-qr.png');
+  assert.equal(bdo.qrCode?.src, '/images/booking/payment-qr/bdo-qr.png');
   assert.equal(bdo.qrCode?.networkLabel, 'InstaPay QR');
 
   const gcash = getPaymentChannelById('GCash');
   assert.equal(gcash.accountName, 'FRANCIS SORIANO');
   assert.equal(gcash.accountNumber, '09209681967');
-  assert.equal(gcash.qrCode?.src, '/images/payment/gcash-qr.png');
+  assert.equal(gcash.qrCode?.src, '/images/booking/payment-qr/gcash-qr.png');
   assert.equal(gcash.qrCode?.networkLabel, 'InstaPay QR');
 
   assert.deepEqual(

@@ -1,4 +1,6 @@
-export const termsData = [
+import type { PolicyCategory } from './policy-types';
+
+export const termsData: readonly PolicyCategory[] = [
   {
     category: 'Payments & Damages',
     sections: [
@@ -14,7 +16,7 @@ export const termsData = [
           'Fifty percent (50%) of the remaining balance must be settled at least two (2) months or 60 days prior to the event date.',
           'Full payment, including the Security Damage Deposit, must be settled at least fourteen (14) days prior to the event date.',
           'Failure to settle payments on time may result in the suspension of planning services, withholding of event preparations, or cancellation of the booking at the discretion of Zion Events Place.',
-          'If full payment is not completed at least (14) days before the event date, Zion Events Place reserves the right to cancel the booking and retain all payments made.',
+          'If full payment is not completed at least fourteen (14) days before the event date, Zion Events Place reserves the right to cancel the booking and retain all payments made.',
           'No event, supplier coordination, ingress, setup, room access, or event-related activity shall proceed without full settlement of all required payments.',
         ],
       },
@@ -26,7 +28,6 @@ export const termsData = [
           'The deposit may be applied toward damages, overtime charges, cleaning fees, unpaid corkage fees, missing keys, undeclared suppliers, or other unpaid obligations.',
           'A venue inspection shall be conducted after the event.',
           'If no deductions apply, the deposit shall be refunded within two (2) to forty-eight (48) hours after the event.',
-          'Zion Events Place reserves the right to document damages through photographs, videos, supplier reports, or written incident reports.',
           'If damages exceed the deposit amount, the Client agrees to settle the remaining balance.',
         ],
       },
@@ -54,26 +55,6 @@ export const termsData = [
           'Zion Events Place shall not be held liable for delays, cancellations, service failures, misconduct, or performance issues involving third-party suppliers engaged directly by the Client.',
         ],
       },
-      {
-        id: 'decoration-restrictions',
-        title: '5) DECORATION RESTRICTIONS',
-        content: [
-          'Nails, screws, drilling, stapling, permanent adhesives, or any installation method that may damage venue property are strictly prohibited unless approved in writing by Zion Events Place.',
-        ],
-      },
-    ],
-  },
-  {
-    category: 'Guest Conduct',
-    sections: [
-      {
-        id: 'client-conduct',
-        title: '6) CLIENT CONDUCT',
-        content: [
-          'Zion Events Place reserves the right to terminate this agreement in cases of abusive, threatening, disrespectful, unlawful, or disruptive conduct toward venue staff, suppliers, or guests.',
-          'In such cases, Zion may retain reasonable amounts corresponding to services already rendered, administrative costs incurred, and non-recoverable expenses.',
-        ],
-      },
     ],
   },
   {
@@ -81,7 +62,7 @@ export const termsData = [
     sections: [
       {
         id: 'liability-loss',
-        title: '7) LIABILITY & LOSS',
+        title: '5) LIABILITY & LOSS',
         content: [
           'Zion Events Place shall not be held liable for any loss, theft, damage, or disappearance of personal belongings, gifts, event materials, or supplier equipment.',
           'The Client assumes responsibility for the conduct and safety of all guests, invitees, and suppliers attending the event.',
@@ -89,34 +70,17 @@ export const termsData = [
       },
       {
         id: 'damages',
-        title: '8) DAMAGES',
+        title: '6) DAMAGES',
         content: [
           'The Client shall be responsible for any damage caused by guests, suppliers, or event personnel to venue property, rooms, furniture, fixtures, landscaping, equipment, or facilities.',
           'Repair or replacement costs shall be charged accordingly.',
         ],
       },
       {
-        id: 'cleanliness',
-        title: '9) CLEANLINESS & TRASH MANAGEMENT',
-        content: [
-          'Clients and suppliers are expected to maintain cleanliness throughout the event.',
-          'Confetti, glitter, colored powder, smoke powder, and similar materials requiring extraordinary cleaning are prohibited unless approved in writing.',
-          'Excessive mess, improper waste disposal, or unusual cleaning requirements may result in additional cleaning charges.',
-        ],
-      },
-      {
         id: 'food-safety',
-        title: '10) FOOD SAFETY',
+        title: '7) FOOD SAFETY',
         content: [
           'Zion Events Place shall not be held liable for spoilage, contamination, foodborne illness, or quality issues arising from food or beverages supplied by outside parties.',
-        ],
-      },
-      {
-        id: 'lost-found',
-        title: '11) LOST AND FOUND',
-        content: [
-          'Items left behind after the event shall be kept by Zion Events Place for a maximum period of thirty (30) days.',
-          "Unclaimed items beyond this period may be disposed of or donated at the venue's discretion.",
         ],
       },
     ],
@@ -126,7 +90,7 @@ export const termsData = [
     sections: [
       {
         id: 'coordination',
-        title: '12) EVENT COORDINATION SERVICES',
+        title: '8) EVENT COORDINATION SERVICES',
         content: [
           'The package includes event-day coordination services provided by Zion Events Place. The coordination team shall be assigned according to the operational requirements of the event and may include personnel assigned to bridal assistance, groom assistance, program management, registration, technical support, supplier coordination, guest assistance, and overall event supervision.',
           'The number, designation, and assignment of coordinators shall be determined solely by Zion Events Place based on the event size, guest count, venue layout, program requirements, and operational needs.',
@@ -136,7 +100,7 @@ export const termsData = [
       },
       {
         id: 'photo-video',
-        title: '13) PHOTO AND VIDEO SERVICES',
+        title: '9) PHOTO AND VIDEO SERVICES',
         content: [
           'Standard call time for the Photo and Video Team shall be five (5) hours prior to the scheduled ceremony start time.',
           'The standard package is based on a normal wedding day timeline and standard coverage requirements. Requests involving extensive preparation coverage, multiple locations, numerous creative shots, elaborate Save-the-Date (SDE) concepts, cinematic power intros, special production requirements, or additional filming demands may require earlier call times, additional manpower, extended coverage hours, or additional equipment and shall be subject to corresponding charges.',

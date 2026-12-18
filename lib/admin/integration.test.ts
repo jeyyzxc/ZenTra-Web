@@ -39,7 +39,8 @@ test(
     process.env.AUTH_SECRET = randomBytes(32).toString('hex');
     const { prisma } = await import('../prisma');
     const { adminLoginLookupWhere, normalizeAdminLoginIdentifier } = await import('./domain');
-    const { adminMutate, adminRead } = await import('./service');
+    const { adminMutate } = await import('@/services/admin/commands');
+    const { adminRead } = await import('@/services/admin/queries');
     const actor = {
       id: 'test-owner',
       email: 'owner@example.test',
@@ -747,7 +748,7 @@ test(
       );
 
       // Create a fresh booking request matching the active reviewed venue policy for Zena to process end-to-end
-      const { policy: readVenuePolicy } = await import('./service');
+      const { readVenuePolicy } = await import('@/services/admin/venue-policy');
       const activeVenuePolicy = await readVenuePolicy();
       const zenaStart = new Date(Date.now() + 25 * 24 * 60 * 60 * 1000);
       const zenaEnd = new Date(zenaStart.getTime() + 6 * 60 * 60 * 1000);
