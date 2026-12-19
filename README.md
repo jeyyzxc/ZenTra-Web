@@ -10,11 +10,11 @@ Zion Events Place hosts **one exclusive event per day** across its signature spa
 
 ZenTra Web serves four strictly isolated surfaces:
 
-| Surface                     | Audience             | Role                                                                                                     |
-| --------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
-| **Public Client Website**   | Prospective clients  | Venue showcase, interactive audio package flipbooks, live schedule calendar, and the `/booking` hub.     |
-| **Zeni Virtual Concierge**  | Public visitors      | Guided receptionist grounded exclusively in published venue, FAQ, and package data.                      |
-| **Staff Admin Workspace**   | Authorized staff     | Authenticated portal for bookings, payment verification, contracts, calendar holds, inquiries & reports. |
+| Surface                    | Audience            | Role                                                                                                     |
+| -------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Public Client Website**  | Prospective clients | Venue showcase, interactive audio package flipbooks, live schedule calendar, and the `/booking` hub.     |
+| **Zeni Virtual Concierge** | Public visitors     | Guided receptionist grounded exclusively in published venue, FAQ, and package data.                      |
+| **Staff Admin Workspace**  | Authorized staff    | Authenticated portal for bookings, payment verification, contracts, calendar holds, inquiries & reports. |
 | **Developer Control Panel** | Authorized operators | Independently restricted control plane (disabled by default) for content publishing and system health.   |
 
 ---
@@ -43,7 +43,7 @@ package & upload proof      & receive appointment pass                          
 3. **Get Guided Help via Zeni (Optional)**
    Visitors can ask **Zeni** about spaces, packages, availability, or venue policies, use inline availability widgets, escalate a consented inquiry to staff, or jump straight into `/booking` with their details prefilled.
 4. **Book, Schedule a Visit, or Inquire (`/booking`)**
-   - **Event Booking (5 steps):** Guided by bespoke package-themed progress animations (with a wave indicator for _Venue Only_), clients choose their event type, theme or Venue Only rental, guest count, live date, and package/add-ons, upload downpayment proof for review, and receive a printable Official Booking Receipt.
+   - **Event Booking (5 steps):** Guided by bespoke package-themed progress animations (with a wave indicator for *Venue Only*), clients choose their event type, theme or Venue Only rental, guest count, live date, and package/add-ons, upload downpayment proof for review, and receive a printable Official Booking Receipt.
    - **Ocular Visit (3 steps):** Clients reserve an appointment within official visiting hours (`Tue–Sat 10:00 AM–6:00 PM`, `Sun 2:00 PM–6:00 PM`; closed Mondays) and receive an appointment pass.
    - **Event Inquiry (5 steps):** Clients submit custom event specifications directly to the staff queue.
 5. **Staff Verification & Event Preparation**
@@ -99,16 +99,16 @@ package & upload proof      & receive appointment pass                          
 
 ### Common Commands
 
-| Command                         | Purpose                                                                      |
-| ------------------------------- | ---------------------------------------------------------------------------- |
-| `npm run dev`                   | Start the local development server on port `3001`.                           |
-| `npm run build` / `npm start`   | Build and serve the production application on port `3001`.                   |
-| `npm run format`                | Format source files with Prettier.                                           |
-| `npm run check:design`          | Verify design token and contrast rules.                                      |
-| `npm run check:client-boundary` | Verify strict isolation between public, staff, and developer modules.        |
-| `npm run typecheck`             | Run strict TypeScript type checking.                                         |
-| `npm run lint`                  | Run ESLint and accessibility checks with zero warnings allowed.              |
-| `npm test`                      | Run automated unit and isolated integration tests.                           |
+| Command                         | Purpose                                                                 |
+| ------------------------------- | ----------------------------------------------------------------------- |
+| `npm run dev`                   | Start the local development server on port `3001`.                      |
+| `npm run build` / `npm start`   | Build and serve the production application on port `3001`.              |
+| `npm run format`                | Format source files with Prettier.                                      |
+| `npm run check:design`          | Verify design token and contrast rules.                                 |
+| `npm run check:client-boundary` | Verify strict isolation between public, staff, and developer modules.   |
+| `npm run typecheck`             | Run strict TypeScript type checking.                                    |
+| `npm run lint`                  | Run ESLint and accessibility checks with zero warnings allowed.         |
+| `npm test`                      | Run automated unit and isolated integration tests.                      |
 | `npm run verify`                | Run the full formatting, design, boundary, hygiene, lint, test & build gate. |
 
 ---
