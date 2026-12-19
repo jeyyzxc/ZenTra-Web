@@ -1,3 +1,4 @@
+import { attachmentPath } from '@/lib/attachment-path';
 import { BRAND } from '@/config/brand';
 import {
   calculateOfficialPackageQuote,
@@ -670,19 +671,8 @@ export interface ParsedSiteVisitSubmission {
   purpose: 'visit_only' | 'visit_and_inquiry';
 }
 
-function sanitizeSafeVisitorPhotoUrl(raw: unknown): string {
-  const value = String(raw ?? '')
-    .trim()
-    .slice(0, 400);
-  if (!value) return '';
-  if (value.startsWith('/uploads/visitor-photos/')) return value;
-  try {
-    const parsed = new URL(value);
-    if (parsed.protocol === 'https:') return parsed.toString();
-  } catch {
-    return '';
-  }
-  return '';
+function sanitizeSafeVisitorPhotoUrl(raw: unknown) {
+  return attachmentPath(raw, 'visitor-photos');
 }
 
 export function validateSiteVisitSubmission(

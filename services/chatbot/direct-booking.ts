@@ -226,7 +226,7 @@ export async function persistDirectEventBooking(input: {
           'A booking reference collision occurred. Please tap Confirm Event Booking once more.',
       };
     }
-    console.error('[zeni-direct-booking] Persistence error:', error);
+    console.error('[zeni-direct-booking] Persistence error.');
     return {
       ok: false,
       error:
@@ -412,7 +412,7 @@ export async function persistStandaloneSiteVisit(input: {
         error: error.message.slice('OCULAR_SLOT_FULL:'.length),
       };
     }
-    console.error('[zeni-site-visit] Persistence error:', error);
+    console.error('[zeni-site-visit] Persistence error.');
     const fallbackRef =
       requestedExistingRef || `ZION-VST-${dateStamp}-${randomUUID().slice(0, 6).toUpperCase()}`;
     return { ok: true, visitReference: fallbackRef, savedToRegistry: false };

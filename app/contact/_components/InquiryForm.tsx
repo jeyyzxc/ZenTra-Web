@@ -185,8 +185,8 @@ function FormNotice({
         <Icon className="h-4 w-4" />
       </span>
       <span className="min-w-0">
-        <span className="block font-serif text-base font-semibold leading-snug">{title}</span>
-        <span className="mt-0.5 block font-sans text-sm font-medium leading-relaxed opacity-85">
+        <span className="block font-sans text-base font-medium leading-snug">{title}</span>
+        <span className="mt-0.5 block font-sans text-sm font-normal leading-relaxed opacity-90">
           {children}
         </span>
       </span>
@@ -201,7 +201,7 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   return (
     <p
       id={id}
-      className="mt-1 -mb-1 flex items-center gap-1.5 px-1.5 font-sans text-sm font-semibold leading-relaxed text-accent-ink animate-[fadeInUp_160ms_ease-out]"
+      className="mt-1 -mb-1 flex items-center gap-1.5 px-1.5 font-sans text-sm font-medium leading-relaxed text-accent-ink animate-[fadeInUp_160ms_ease-out]"
     >
       <AlertCircle className="h-3 w-3 shrink-0" />
       <span>{message}</span>
@@ -252,11 +252,11 @@ function ValidationToast({
             <Icon className="h-4 w-4" />
           </span>
           <span className="min-w-0">
-            <span className="block font-serif text-base font-semibold leading-snug text-ink">
+            <span className="block font-sans text-base font-medium leading-snug text-ink">
               {title}
             </span>
             <span
-              className={`mt-0.5 block font-sans text-sm font-medium leading-snug ${isSuccess ? 'text-emerald-900/85' : 'text-[var(--palette-gold-ink)]/85'}`}
+              className={`mt-0.5 block font-sans text-sm font-normal leading-snug ${isSuccess ? 'text-emerald-900/85' : 'text-[var(--palette-gold-ink)]/85'}`}
             >
               {message}
             </span>
@@ -638,7 +638,7 @@ export default function InquiryForm({
   };
 
   const commonInputClasses = (invalid: boolean) =>
-    `peer w-full rounded-2xl border ${inputSurfaceClass(invalid)} py-3.5 pl-12 pr-5 font-sans text-sm text-ink shadow-sm backdrop-blur-md transition-all duration-300 placeholder:text-muted/70 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15 disabled:cursor-not-allowed`;
+    `peer w-full rounded-2xl border ${inputSurfaceClass(invalid)} py-3.5 pl-12 pr-5 font-sans text-base font-normal text-ink shadow-sm backdrop-blur-md transition-all duration-300 placeholder:text-muted/70 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15 disabled:cursor-not-allowed`;
 
   return (
     <>
@@ -675,7 +675,7 @@ export default function InquiryForm({
         <div className="group/input relative z-50">
           <label
             htmlFor="contact-name"
-            className="mb-2.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+            className="mb-2 block font-sans text-sm font-medium text-ink"
           >
             Full Name <span className="text-accent-ink">*</span>
           </label>
@@ -710,7 +710,7 @@ export default function InquiryForm({
         <div className="group/input relative z-40">
           <label
             htmlFor="contact-phone"
-            className="mb-2.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+            className="mb-2 block font-sans text-sm font-medium text-ink"
           >
             Phone Number <span className="text-accent-ink">*</span>
           </label>
@@ -739,7 +739,7 @@ export default function InquiryForm({
                 onChange={handlePhoneChange}
                 onBlur={() => validateField('phoneNumber')}
                 placeholder={getPhonePlaceholder()}
-                className="composite-field-focus-target min-w-0 flex-1 rounded-r-2xl bg-transparent py-3.5 pl-11 pr-5 font-sans text-sm text-ink placeholder:text-muted/70 focus:outline-none"
+                className="composite-field-focus-target min-w-0 flex-1 rounded-r-2xl bg-transparent py-3.5 pl-11 pr-5 font-sans text-base font-normal tabular-nums text-ink placeholder:text-muted/70 focus:outline-none"
               />
             </div>
           </div>
@@ -750,7 +750,7 @@ export default function InquiryForm({
         <div className="group/input relative z-30">
           <label
             htmlFor="contact-email"
-            className="mb-2.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+            className="mb-2 block font-sans text-sm font-medium text-ink"
           >
             Email Address <span className="text-accent-ink">*</span>
           </label>
@@ -783,7 +783,7 @@ export default function InquiryForm({
         <div className="relative z-20">
           <span
             id="contact-subject-label"
-            className="mb-3 inline-flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+            className="mb-2.5 inline-flex items-center gap-2 font-sans text-sm font-medium text-ink"
           >
             <Tag aria-hidden="true" className="h-3.5 w-3.5 text-accent-ink" />
             <span>
@@ -812,10 +812,10 @@ export default function InquiryForm({
                   data-subject-option="true"
                   disabled={!enabled}
                   onClick={() => setField('subject', option)}
-                  className={`rounded-full border px-4 py-2 font-sans text-xs font-semibold transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
+                  className={`rounded-full border px-4 py-2 font-sans text-sm transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
                     isSelected
-                      ? 'border-[var(--palette-client-button)] bg-[var(--palette-client-button)] text-ink shadow-sm'
-                      : 'border-zion-accent/25 bg-surface/85 text-muted hover:-translate-y-0.5 hover:border-[var(--palette-client-button)] hover:bg-surface hover:text-ink'
+                      ? 'border-[var(--palette-client-button)] bg-[var(--palette-client-button)] font-medium text-ink shadow-sm'
+                      : 'border-zion-accent/25 bg-surface/85 font-normal text-muted hover:-translate-y-0.5 hover:border-[var(--palette-client-button)] hover:bg-surface hover:text-ink'
                   }`}
                 >
                   {option}
@@ -828,14 +828,11 @@ export default function InquiryForm({
 
         {/* Message */}
         <div className="group/input relative z-10">
-          <div className="mb-2.5 flex items-center justify-between gap-2">
-            <label
-              htmlFor="contact-message"
-              className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
-            >
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <label htmlFor="contact-message" className="font-sans text-sm font-medium text-ink">
               Message <span className="text-accent-ink">*</span>
             </label>
-            <span className="font-sans text-xs font-medium text-muted">
+            <span className="font-sans text-xs font-normal tabular-nums text-muted">
               {form.message.length.toLocaleString()} / 3,000
             </span>
           </div>
@@ -873,7 +870,7 @@ export default function InquiryForm({
           <button
             type="submit"
             disabled={isSubmitting || !enabled}
-            className="group/submit relative z-0 inline-flex min-h-12 w-full items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-10 py-3.5 font-sans text-sm font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all duration-500 hover:shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--palette-client-button)_65%,transparent)] focus:outline-none focus:ring-4 focus:ring-[var(--palette-client-button)]/30 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+            className="group/submit relative z-0 inline-flex min-h-12 w-full items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-10 py-3.5 font-sans text-sm font-medium tracking-[0.04em] text-ink shadow-sm transition-all duration-500 hover:shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--palette-client-button)_65%,transparent)] focus:outline-none focus:ring-4 focus:ring-[var(--palette-client-button)]/30 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
           >
             <span
               aria-hidden="true"
@@ -892,7 +889,7 @@ export default function InquiryForm({
             </span>
           </button>
 
-          <p className="font-serif text-xs leading-relaxed text-muted">
+          <p className="font-sans text-xs font-normal leading-relaxed text-muted">
             We typically respond within 24 hours.
           </p>
         </div>

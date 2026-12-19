@@ -2,9 +2,13 @@
   "name": "zion-client",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 3001",
     "build": "next build --webpack",
+    "postbuild": "node scripts/check-public-output.mjs",
     "start": "next start --port 3001",
     "postinstall": "prisma generate",
     "lint": "eslint . --max-warnings=0",
@@ -62,6 +66,16 @@
     "typescript": "^5"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "typescript-eslint": "8.76.0",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.18"
+    },
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6",
     "mysql2": "3.24.5",
     "nodemailer": "10.5.0",
     "postcss": "8.5.25",

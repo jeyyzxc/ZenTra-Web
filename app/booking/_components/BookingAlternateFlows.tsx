@@ -63,6 +63,11 @@ import {
   type OcularDateSlotsResponse,
   type OcularTimeSlotAvailability,
 } from '@/lib/ocular-visit-schedule';
+import {
+  getHolidayNameForIso,
+  PUBLIC_CALENDAR_MAX_FUTURE_YEARS,
+  type LiveZionCalendarSets,
+} from '@/lib/public-calendar';
 
 export const OCULAR_VISIT_STEPS: readonly StepDescriptor[] = [
   { step: 1, code: 'Step 1', milestoneTitle: 'Date & Time' },
@@ -176,7 +181,7 @@ function ContactFieldGrid({
       <div>
         <label
           htmlFor={`${prefix}-full-name`}
-          className="mb-2 flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+          className="mb-2 flex items-center gap-1.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
         >
           <User className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]" aria-hidden="true" />
           <span>Full Name</span>
@@ -211,7 +216,7 @@ function ContactFieldGrid({
       <div>
         <label
           htmlFor={`${prefix}-email`}
-          className="mb-1.5 flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+          className="mb-1.5 flex items-center gap-1.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
         >
           <Mail className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]" aria-hidden="true" />
           <span>Email Address</span>
@@ -246,7 +251,7 @@ function ContactFieldGrid({
       <div>
         <label
           htmlFor={`${prefix}-phone`}
-          className="mb-1.5 flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+          className="mb-1.5 flex items-center gap-1.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
         >
           <Phone className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]" aria-hidden="true" />
           <span>Active Mobile Number</span>
@@ -300,7 +305,7 @@ function ContactFieldGrid({
       <div>
         <label
           htmlFor={`${prefix}-facebook`}
-          className="mb-1.5 flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+          className="mb-1.5 flex items-center gap-1.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
         >
           <AtSign className="h-3.5 w-3.5 text-[var(--palette-gold-ink)]" aria-hidden="true" />
           <span>Facebook Account</span>
@@ -340,6 +345,7 @@ function ContactFieldGrid({
 interface OcularVisitStepPanelProps {
   step: 1 | 2 | 3;
   form: OcularVisitFormState;
+  liveCalendar?: LiveZionCalendarSets | null;
   stepError: string;
   isSubmitting: boolean;
   onChangeForm: (patch: Partial<OcularVisitFormState>) => void;
@@ -352,6 +358,7 @@ interface OcularVisitStepPanelProps {
 export function OcularVisitStepPanel({
   step,
   form,
+  liveCalendar,
   stepError,
   isSubmitting,
   onChangeForm,
@@ -378,7 +385,7 @@ export function OcularVisitStepPanel({
   } | null>(null);
 
   const manila = getManilaNowInfo();
-  const dateEval = evaluateOcularVisitDate(form.visitDate);
+  const dateEval = evaluateOcularVisitDate(form.visitDate, undefined, liveCalendar);
 
   useEffect(() => {
     if (!form.visitDate || !dateEval.ok) {
@@ -472,7 +479,7 @@ export function OcularVisitStepPanel({
 
   const validateSection = (section: 'schedule' | 'visitor'): string => {
     if (section === 'schedule') {
-      const check = evaluateOcularVisitDate(form.visitDate);
+      const check = evaluateOcularVisitDate(form.visitDate, undefined, liveCalendar);
       if (!check.ok) return check.error ?? 'Please select a valid ocular visit date.';
       if (!form.timeSlot) return 'Please choose your preferred viewing time slot.';
       return '';
@@ -545,7 +552,7 @@ export function OcularVisitStepPanel({
       <div className="rounded-[1.5rem] border-2 border-[var(--palette-gold)]/45 bg-[var(--palette-white)] p-5 shadow-xs">
         <label
           htmlFor={pickerId}
-          className="mb-3 flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+          className="mb-3 flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
         >
           <Calendar className="h-4 w-4" aria-hidden="true" />
           <span>Preferred Ocular Visit Date</span>
@@ -555,8 +562,11 @@ export function OcularVisitStepPanel({
           id={pickerId}
           value={form.visitDate || manila.todayIso}
           minDate={manila.todayIso}
+          maxDate={`${Number(manila.todayIso.slice(0, 4)) + PUBLIC_CALENDAR_MAX_FUTURE_YEARS}-12-31`}
           placeholder="Select an open ocular visit date"
-          getDateStatus={resolveOcularVisitDateStatus}
+          getDateStatus={(iso) => resolveOcularVisitDateStatus(iso, liveCalendar)}
+          showUnavailableLegend
+          unavailableLegendLabel="Closed Mon"
           onChange={(nextIso) => {
             setReviewError('');
             onChangeForm({
@@ -581,7 +591,7 @@ export function OcularVisitStepPanel({
       {/* Preferred Viewing Time Slot */}
       <div className="rounded-[1.5rem] border border-[var(--palette-gold)]/30 bg-[var(--palette-white)] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+          <p className="flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
             <Clock className="h-4 w-4" aria-hidden="true" />
             <span>Select Viewing Time</span>
           </p>
@@ -637,7 +647,9 @@ export function OcularVisitStepPanel({
                       }}
                     />
                     <span className="flex w-full items-center justify-between gap-2">
-                      <span className="font-sans text-sm font-bold text-ink">{slotItem.slot}</span>
+                      <span className="font-sans text-sm font-semibold text-ink">
+                        {slotItem.slot}
+                      </span>
                       {selected ? (
                         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--palette-gold-ink)] text-[var(--palette-white)]">
                           <Check className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
@@ -653,7 +665,7 @@ export function OcularVisitStepPanel({
                       {slotItem.windowLabel}
                     </span>
                     {selected ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--palette-gold-ink)]/30 bg-[var(--palette-booklet-cover)]/40 px-2.5 py-0.5 font-sans text-xs font-bold text-ink">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-[var(--palette-gold-ink)]/30 bg-[var(--palette-booklet-cover)]/40 px-2.5 py-0.5 font-sans text-xs font-semibold text-ink">
                         <span>Selected</span>
                       </span>
                     ) : (
@@ -699,7 +711,7 @@ export function OcularVisitStepPanel({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="font-serif text-lg font-medium text-ink">Visitor Photo</h3>
-              <span className="rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-cream)] px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+              <span className="rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-cream)] px-2.5 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                 Optional
               </span>
             </div>
@@ -724,7 +736,7 @@ export function OcularVisitStepPanel({
               />
             </div>
             <div className="min-w-0">
-              <p className="inline-flex items-center gap-1.5 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-success)]">
+              <p className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-success)]">
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Photo Attached</span>
               </p>
@@ -741,7 +753,7 @@ export function OcularVisitStepPanel({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
             >
               <Upload className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Replace Photo</span>
@@ -749,7 +761,7 @@ export function OcularVisitStepPanel({
             <button
               type="button"
               onClick={() => handlePhotoFile(null)}
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--palette-danger)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-danger)] transition-colors hover:bg-[var(--palette-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-danger)]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[var(--palette-danger)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-danger)] transition-colors hover:bg-[var(--palette-danger-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-danger)]"
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Remove</span>
@@ -773,11 +785,11 @@ export function OcularVisitStepPanel({
           <p className="font-sans text-sm font-semibold text-ink">
             Drag &amp; drop a photo here, or browse your device
           </p>
-          <p className="mt-1 font-sans text-xs text-ink/65">PNG, JPG, or WebP · Max 5 MB</p>
+          <p className="mt-1 font-sans text-xs text-ink/65">PNG, JPG, or WebP · Max 4 MB</p>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="mt-3.5 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-5 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-2xs transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
+            className="mt-3.5 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-5 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-2xs transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
           >
             <Camera className="h-4 w-4 text-[var(--palette-gold-ink)]" aria-hidden="true" />
             <span>Upload Photo</span>
@@ -818,7 +830,7 @@ export function OcularVisitStepPanel({
       <div className="mb-7 flex flex-col gap-1.5 border-b border-[var(--palette-gold)]/20 pb-6">
         <div className="flex items-center gap-2.5">
           <span aria-hidden="true" className="block h-px w-8 bg-[var(--palette-booklet-cover)]" />
-          <p className="font-sans text-xs font-bold uppercase tracking-[0.22em] text-[var(--palette-gold-ink)]">
+          <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
             Ocular Visit · {stepMeta.code}
           </p>
         </div>
@@ -855,7 +867,7 @@ export function OcularVisitStepPanel({
           <div>
             <label
               htmlFor="ocular-visit-notes"
-              className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+              className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
             >
               Tour Notes or Questions <span className="font-normal text-ink/55">(Optional)</span>
             </label>
@@ -884,7 +896,7 @@ export function OcularVisitStepPanel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   Step 1 · Ocular Visit Schedule
                 </span>
                 <button
@@ -941,7 +953,7 @@ export function OcularVisitStepPanel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   Step 2 · Visitor Details
                 </span>
                 <button
@@ -989,7 +1001,7 @@ export function OcularVisitStepPanel({
                   <div>
                     <label
                       htmlFor="ocular-review-notes"
-                      className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                      className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
                     >
                       Tour Notes or Questions{' '}
                       <span className="font-normal text-ink/55">(Optional)</span>
@@ -1087,7 +1099,7 @@ export function OcularVisitStepPanel({
             onPrevStep();
           }}
           disabled={step === 1 || isSubmitting}
-          className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink transition-colors ${
+          className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink transition-colors ${
             step === 1 || isSubmitting
               ? 'cursor-not-allowed opacity-40'
               : 'hover:bg-[var(--palette-cream)]'
@@ -1101,7 +1113,7 @@ export function OcularVisitStepPanel({
           type="button"
           disabled={isSubmitting}
           onClick={handleContinueClick}
-          className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>
             {step === 3 ? (isSubmitting ? 'Scheduling Visit…' : 'Confirm Ocular Visit') : 'Next'}
@@ -1119,6 +1131,7 @@ export function OcularVisitStepPanel({
 
 interface OcularVisitSummaryViewProps {
   form: OcularVisitFormState;
+  liveCalendar?: LiveZionCalendarSets | null;
   result: OcularVisitSubmissionResult;
   onProceedToBooking: () => void;
   onSwitchToInquiry: () => void;
@@ -1127,12 +1140,13 @@ interface OcularVisitSummaryViewProps {
 
 export function OcularVisitSummaryView({
   form,
+  liveCalendar,
   result,
   onProceedToBooking,
   onSwitchToInquiry,
   onReset,
 }: OcularVisitSummaryViewProps) {
-  const dateEval = evaluateOcularVisitDate(form.visitDate);
+  const dateEval = evaluateOcularVisitDate(form.visitDate, undefined, liveCalendar);
   const visitDateLabel = formatReadableDate(form.visitDate);
   const previewSrc = form.visitorPhotoPreviewUrl || result.visitorPhotoUrl || '';
 
@@ -1160,7 +1174,7 @@ export function OcularVisitSummaryView({
               />
             </div>
             <div className="min-w-0">
-              <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                 Official Ocular Visit Confirmation Pass
               </p>
               <h2
@@ -1176,11 +1190,11 @@ export function OcularVisitSummaryView({
           </div>
 
           <div className="shrink-0 rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] px-4 py-3 text-left shadow-2xs md:min-w-56 md:text-right">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink">
               <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
               Ocular Visit Scheduled
             </span>
-            <p className="mt-2 font-mono text-sm font-bold tracking-wider text-ink">
+            <p className="mt-2 font-mono text-sm font-semibold tracking-wider text-ink">
               {result.referenceNumber}
             </p>
             <p className="mt-0.5 font-sans text-xs text-ink/60">Guided Walkthrough Pass</p>
@@ -1192,7 +1206,7 @@ export function OcularVisitSummaryView({
         <div className="grid grid-cols-1 gap-5 border-b border-dashed border-[var(--palette-gold)]/35 pb-6 md:grid-cols-2">
           {/* Visitor Profile */}
           <div className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)]/75 p-4">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Visitor Details
             </h3>
             {previewSrc ? (
@@ -1208,7 +1222,7 @@ export function OcularVisitSummaryView({
                   />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+                  <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                     Gate Identification Photo Attached
                   </p>
                   <p className="truncate font-sans text-xs font-medium text-ink/75">
@@ -1244,7 +1258,7 @@ export function OcularVisitSummaryView({
 
           {/* Appointment Details */}
           <div className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)]/75 p-4">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Ocular Visit Schedule
             </h3>
             <dl className="mt-3 space-y-2 font-sans text-xs sm:text-sm">
@@ -1289,7 +1303,7 @@ export function OcularVisitSummaryView({
             <button
               type="button"
               onClick={onProceedToBooking}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>Book an Event</span>
@@ -1297,7 +1311,7 @@ export function OcularVisitSummaryView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-cream)]/70 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-cream)]/70 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>Print / Save Pass</span>
@@ -1308,14 +1322,14 @@ export function OcularVisitSummaryView({
             <button
               type="button"
               onClick={onSwitchToInquiry}
-              className="inline-flex min-h-12 items-center rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
+              className="inline-flex min-h-12 items-center rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
             >
               Send Event Inquiry
             </button>
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Schedule Another</span>
@@ -1334,6 +1348,7 @@ export function OcularVisitSummaryView({
 interface InquiryStepPanelProps {
   step: StepNumber;
   form: InquiryFlowFormState;
+  liveCalendar?: LiveZionCalendarSets | null;
   stepError: string;
   isSubmitting: boolean;
   onChangeForm: (patch: Partial<InquiryFlowFormState>) => void;
@@ -1345,6 +1360,7 @@ interface InquiryStepPanelProps {
 export function InquiryStepPanel({
   step,
   form,
+  liveCalendar,
   stepError,
   isSubmitting,
   onChangeForm,
@@ -1371,7 +1387,9 @@ export function InquiryStepPanel({
     form.guestCount,
     form.eventDate || manila.todayIso,
   );
-  const selectedDateStatus = form.eventDate ? resolveScheduleStatus(form.eventDate) : null;
+  const selectedDateStatus = form.eventDate
+    ? resolveScheduleStatus(form.eventDate, liveCalendar)
+    : null;
 
   const stepMeta =
     step === 1
@@ -1489,7 +1507,7 @@ export function InquiryStepPanel({
       <div className="mb-7 flex flex-col gap-1.5 border-b border-[var(--palette-gold)]/20 pb-6">
         <div className="flex items-center gap-2.5">
           <span aria-hidden="true" className="block h-px w-8 bg-[var(--palette-booklet-cover)]" />
-          <p className="font-sans text-xs font-bold uppercase tracking-[0.22em] text-[var(--palette-gold-ink)]">
+          <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
             Event Inquiry · {stepMeta.code}
           </p>
         </div>
@@ -1546,7 +1564,7 @@ export function InquiryStepPanel({
                     <PartyPopper className="h-4 w-4" aria-hidden="true" />
                   </span>
                   {selected ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink">
                       <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
                       Selected
                     </span>
@@ -1582,12 +1600,12 @@ export function InquiryStepPanel({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)] px-3 py-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                     <Award className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>{pkg.compactPrice || pkg.priceRange}</span>
                   </span>
                   {selected ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink">
                       <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
                       Selected
                     </span>
@@ -1622,7 +1640,7 @@ export function InquiryStepPanel({
                   </span>
                   <label
                     htmlFor="inquiry-guest-count-input"
-                    className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]"
+                    className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                   >
                     Expected Guest Count
                   </label>
@@ -1631,7 +1649,7 @@ export function InquiryStepPanel({
                   Adjust the count or pick a quick preset.
                 </p>
               </div>
-              <span className="rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-3.5 py-1.5 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink">
+              <span className="rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-3.5 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink">
                 {getGuestScaleLabel(form.guestCount)}
               </span>
             </div>
@@ -1661,9 +1679,9 @@ export function InquiryStepPanel({
                         : 10,
                     });
                   }}
-                  className="w-28 rounded-2xl border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2.5 text-center font-serif text-3xl font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-[var(--palette-gold-ink)]"
+                  className="w-28 rounded-2xl border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2.5 text-center font-sans text-3xl font-semibold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-[var(--palette-gold-ink)]"
                 />
-                <span className="font-sans text-sm font-semibold uppercase tracking-[0.14em] text-ink/70">
+                <span className="font-sans text-sm font-semibold uppercase tracking-[0.1em] text-ink/70">
                   pax
                 </span>
               </div>
@@ -1687,7 +1705,7 @@ export function InquiryStepPanel({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeForm({ guestCount: preset })}
-                    className={`min-h-11 rounded-full border px-4 py-1.5 font-sans text-xs font-bold uppercase tracking-[0.12em] transition-colors ${
+                    className={`min-h-11 rounded-full border px-4 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] transition-colors ${
                       active
                         ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink'
                         : 'border-[var(--palette-gold)]/30 bg-[var(--palette-white)] text-ink hover:bg-[var(--palette-cream)]'
@@ -1702,7 +1720,7 @@ export function InquiryStepPanel({
             {/* Instant Package Estimate Strip */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] px-4 py-3.5">
               <div>
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                <p className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                   Estimated Rate for {form.packageName || 'Selected Package'}
                 </p>
                 {livePricing.excessSummary ? (
@@ -1725,7 +1743,7 @@ export function InquiryStepPanel({
           <div className="rounded-[1.5rem] border-2 border-[var(--palette-gold)]/45 bg-[var(--palette-white)] p-5 shadow-xs">
             <label
               htmlFor="inquiry-target-date-picker"
-              className="mb-3 flex items-center gap-2 font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+              className="mb-3 flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
             >
               <Calendar className="h-4 w-4" aria-hidden="true" />
               <span>Target Event Date</span>
@@ -1734,22 +1752,26 @@ export function InquiryStepPanel({
               id="inquiry-target-date-picker"
               value={form.eventDate}
               minDate={manila.todayIso}
+              maxDate={`${Number(manila.todayIso.slice(0, 4)) + PUBLIC_CALENDAR_MAX_FUTURE_YEARS}-12-31`}
               placeholder="Select an open event date"
-              getDateStatus={resolveScheduleStatus}
+              getDateStatus={(iso) => resolveScheduleStatus(iso, liveCalendar)}
               onChange={(nextIso) => {
                 setReviewError('');
                 onChangeForm({ eventDate: nextIso });
               }}
             />
-            {selectedDateStatus === 'booked' || selectedDateStatus === 'unavailable' ? (
+            {selectedDateStatus === 'booked' ||
+            selectedDateStatus === 'holiday' ||
+            selectedDateStatus === 'unavailable' ? (
               <div
                 role="alert"
                 className="mt-3 flex items-center gap-2 rounded-xl border border-[var(--palette-danger)]/30 bg-[var(--palette-danger-soft)] px-3.5 py-2.5 font-sans text-xs text-[var(--palette-danger)]"
               >
                 <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {formatReadableDate(form.eventDate)} is currently unavailable. Please choose an
-                  open date.
+                  {selectedDateStatus === 'holiday' && getHolidayNameForIso(form.eventDate)
+                    ? `${formatReadableDate(form.eventDate)} is unavailable (${getHolidayNameForIso(form.eventDate)}). Please choose an open date.`
+                    : `${formatReadableDate(form.eventDate)} is currently unavailable. Please choose an open date.`}
                 </span>
               </div>
             ) : null}
@@ -1759,7 +1781,7 @@ export function InquiryStepPanel({
           <div>
             <label
               htmlFor="inquiry-notes-input"
-              className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+              className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink"
             >
               Additional Questions or Requests{' '}
               <span className="font-normal text-ink/55">(Optional)</span>
@@ -1785,7 +1807,7 @@ export function InquiryStepPanel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   Step 1 · Contact Information
                 </span>
                 <button
@@ -1850,7 +1872,7 @@ export function InquiryStepPanel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   Step 2 · Event Type
                 </span>
                 <button
@@ -1929,7 +1951,7 @@ export function InquiryStepPanel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   Step 3 · Preferred Package
                 </span>
                 <button
@@ -2011,7 +2033,7 @@ export function InquiryStepPanel({
               }`}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   Step 4 · Guest Count
                 </span>
                 <button
@@ -2043,7 +2065,7 @@ export function InquiryStepPanel({
                     <div>
                       <label
                         htmlFor="inquiry-review-guest-count"
-                        className="block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70"
+                        className="block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/70"
                       >
                         Estimated Guests
                       </label>
@@ -2079,7 +2101,7 @@ export function InquiryStepPanel({
                               : 10,
                           });
                         }}
-                        className="w-20 rounded-xl border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-2.5 py-1.5 text-center font-serif text-xl font-bold text-ink focus:outline-none focus:ring-2 focus:ring-[var(--palette-gold-ink)]"
+                        className="w-20 rounded-xl border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-2.5 py-1.5 text-center font-sans text-xl font-semibold tabular-nums text-ink focus:outline-none focus:ring-2 focus:ring-[var(--palette-gold-ink)]"
                       />
                       <button
                         type="button"
@@ -2146,7 +2168,7 @@ export function InquiryStepPanel({
             onPrevStep();
           }}
           disabled={step === 1 || isSubmitting}
-          className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink transition-colors ${
+          className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink transition-colors ${
             step === 1 || isSubmitting
               ? 'cursor-not-allowed opacity-40'
               : 'hover:bg-[var(--palette-cream)]'
@@ -2160,7 +2182,7 @@ export function InquiryStepPanel({
           type="button"
           disabled={isSubmitting}
           onClick={handleContinueClick}
-          className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span>
             {step === 5 ? (isSubmitting ? 'Submitting Inquiry…' : 'Submit Event Inquiry') : 'Next'}
@@ -2222,7 +2244,7 @@ export function InquirySummaryView({
               />
             </div>
             <div className="min-w-0">
-              <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                 Official Event Inquiry Summary
               </p>
               <h2
@@ -2238,11 +2260,11 @@ export function InquirySummaryView({
           </div>
 
           <div className="shrink-0 rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-white)] px-4 py-3 text-left shadow-2xs md:min-w-56 md:text-right">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink">
               <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={2.3} aria-hidden="true" />
               Inquiry Delivered
             </span>
-            <p className="mt-2 font-mono text-sm font-bold tracking-wider text-ink">
+            <p className="mt-2 font-mono text-sm font-semibold tracking-wider text-ink">
               {result.referenceNumber}
             </p>
             <p className="mt-0.5 font-sans text-xs text-ink/60">Quotation Request</p>
@@ -2253,7 +2275,7 @@ export function InquirySummaryView({
       <div className="p-6 sm:p-8">
         <div className="grid grid-cols-1 gap-5 border-b border-dashed border-[var(--palette-gold)]/35 pb-6 md:grid-cols-2">
           <div className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)]/75 p-4">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Client Details
             </h3>
             <dl className="mt-3 space-y-2 font-sans text-xs sm:text-sm">
@@ -2281,7 +2303,7 @@ export function InquirySummaryView({
           </div>
 
           <div className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)]/75 p-4">
-            <h3 className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+            <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Event Details
             </h3>
             <dl className="mt-3 space-y-2 font-sans text-xs sm:text-sm">
@@ -2303,7 +2325,7 @@ export function InquirySummaryView({
               </div>
               <div className="flex justify-between gap-3 border-t border-[var(--palette-gold)]/20 pt-2">
                 <dt className="font-semibold text-ink">Estimated Rate</dt>
-                <dd className="text-right font-serif text-base font-bold text-ink">
+                <dd className="text-right font-sans  font-semibold tabular-nums text-ink">
                   {pricing.estimatedTotalLabel}
                 </dd>
               </div>
@@ -2334,7 +2356,7 @@ export function InquirySummaryView({
             <button
               type="button"
               onClick={onProceedToBookThisEvent}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
             >
               <Sparkles className="h-4 w-4" aria-hidden="true" />
               <span>Proceed to Book This Event</span>
@@ -2342,7 +2364,7 @@ export function InquirySummaryView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-cream)]/70 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50"
+              className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-cream)]/70 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)]/50"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
               <span>Print / Save Summary</span>
@@ -2353,14 +2375,14 @@ export function InquirySummaryView({
             <button
               type="button"
               onClick={onSwitchToOcular}
-              className="inline-flex min-h-12 items-center rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
+              className="inline-flex min-h-12 items-center rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
             >
               Schedule Ocular Visit
             </button>
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/30 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Start New Inquiry</span>

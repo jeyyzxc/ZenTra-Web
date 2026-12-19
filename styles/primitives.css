@@ -19,7 +19,8 @@
 .page-title {
   font-family: var(--font-zion-serif);
   font-size: var(--type-page-title);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: lining-nums;
   line-height: var(--line-heading);
   text-wrap: balance;
 }
@@ -27,7 +28,8 @@
 .section-title {
   font-family: var(--font-zion-serif);
   font-size: var(--type-section-title);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: lining-nums;
   line-height: var(--line-heading);
   text-wrap: balance;
 }
@@ -35,16 +37,17 @@
 .eyebrow {
   font-family: var(--font-zion-sans);
   font-size: var(--type-small);
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-label);
   line-height: 1.5;
-  letter-spacing: 0.12em;
+  letter-spacing: var(--tracking-eyebrow);
   text-transform: uppercase;
 }
 
 .public-page :where(h1) {
   font-family: var(--font-zion-serif);
   font-size: var(--type-page-title);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: lining-nums;
   line-height: var(--line-heading);
   text-wrap: balance;
 }
@@ -52,7 +55,8 @@
 .public-page :where(h2) {
   font-family: var(--font-zion-serif);
   font-size: var(--type-section-title);
-  font-weight: var(--weight-medium);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: lining-nums;
   line-height: var(--line-heading);
   letter-spacing: normal;
   text-wrap: balance;
@@ -61,15 +65,19 @@
 .public-page :where(h3, h4) {
   font-family: var(--font-zion-serif);
   font-size: var(--type-card-title);
+  font-weight: var(--weight-heading);
+  font-variant-numeric: lining-nums;
   line-height: var(--line-heading);
 }
 
 .public-page .info-heading {
   font-size: var(--type-card-title);
+  font-weight: var(--weight-heading);
 }
 
-.public-page :where(p, li, label, input, select, textarea) {
+.public-page :where(p, li, dd, label, input, select, textarea) {
   font-family: var(--font-zion-sans);
+  font-weight: var(--weight-regular);
   line-height: var(--line-body);
 }
 

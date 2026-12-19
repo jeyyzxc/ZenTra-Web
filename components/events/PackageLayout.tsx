@@ -38,14 +38,14 @@ function SectionHeading({
         <div className="h-[1.5px] min-w-0 flex-1 bg-gradient-to-r from-transparent to-[var(--palette-client-section)]/75 opacity-70 transition-all duration-700 ease-out group-hover:to-[var(--palette-client-section)] group-hover:opacity-100 md:max-w-20 md:group-hover:max-w-40" />
         <h2
           id={id}
-          className="shrink-0 text-center font-serif text-[1.05rem] uppercase tracking-[0.08em] text-ink transition-all duration-700 ease-out group-hover:text-[var(--palette-client-section)] group-hover:drop-shadow-[0_1px_1px_color-mix(in_srgb,var(--palette-ink)_22%,transparent)] min-[360px]:text-xl min-[360px]:tracking-[0.1em] md:text-4xl md:tracking-[0.2em] md:group-hover:tracking-[0.24em]"
+          className="shrink-0 text-center font-serif text-[1.05rem] font-normal uppercase tracking-[0.08em] text-ink transition-all duration-700 ease-out group-hover:text-[var(--palette-client-section)] group-hover:drop-shadow-[0_1px_1px_color-mix(in_srgb,var(--palette-ink)_22%,transparent)] min-[360px]:text-xl min-[360px]:tracking-[0.1em] md:text-4xl md:tracking-[0.14em] md:group-hover:tracking-[0.17em]"
         >
           {title}
         </h2>
         <div className="h-[1.5px] min-w-0 flex-1 bg-gradient-to-l from-transparent to-[var(--palette-client-section)]/75 opacity-70 transition-all duration-700 ease-out group-hover:to-[var(--palette-client-section)] group-hover:opacity-100 md:max-w-20 md:group-hover:max-w-40" />
       </div>
       {subtitle && (
-        <p className="mt-2 text-center font-serif text-base text-ink/80 transition-all duration-500 hover:text-ink md:text-lg">
+        <p className="mt-2 text-center font-sans text-base text-muted transition-all duration-500 hover:text-ink md:text-lg">
           {subtitle}
         </p>
       )}
@@ -215,7 +215,7 @@ export default async function PackageLayout({ eventType }: PackageLayoutProps) {
                         aria-hidden="true"
                         className="absolute inset-0 translate-y-full bg-[var(--palette-client-button)] transition-transform duration-500 ease-in-out group-hover:translate-y-0"
                       />
-                      <span className="relative z-10 font-sans text-xs font-bold uppercase tracking-[0.2em] text-ink transition-colors duration-500 md:text-sm">
+                      <span className="relative z-10 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink transition-colors duration-500 md:text-sm">
                         Book Now
                       </span>
                     </Link>

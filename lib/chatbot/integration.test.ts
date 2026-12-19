@@ -218,8 +218,12 @@ test(
       });
       function visitor() {
         let cookie = '';
+        let preview = '';
         let revision: number | undefined;
         return {
+          setPreview(value: string) {
+            preview = '; ' + value.split(';')[0];
+          },
           get cookie() {
             return cookie;
           },
@@ -240,7 +244,7 @@ test(
               headers: {
                 Origin: 'http://localhost:3001',
                 'Content-Type': 'application/json',
-                Cookie: cookie,
+                Cookie: cookie + preview,
               },
               body: JSON.stringify({ question, turnId, expectedRevision, action }),
             });
@@ -1061,11 +1065,13 @@ test(
       assert.ok(db1.payload.widget?.todayIso);
       const sampleProofUrl = [
         '',
-        'uploads',
+        'api',
+        'attachments',
         'payment-proofs',
-        'zeni-booking',
-        'gcash-proof.png',
+        randomUUID() + '.png',
       ].join('/');
+      const { previewCookie } = await import('../attachment-access');
+      directBooker.setPreview(previewCookie(sampleProofUrl));
       const dbConfirm = await directBooker.say('Confirm Wedding booking (Zion Premium)', {
         type: 'submit_direct_booking',
         value: JSON.stringify({
@@ -1121,6 +1127,19 @@ test(
       assert.equal(voStart.response.status, 200);
       assert.equal(voStart.payload.widget?.type, 'booking_journey');
       assert.equal(voStart.payload.widget?.initialEventType, 'Venue Only');
+      const reusedProof = await venueOnlyBooker.say('Confirm Venue Only booking', {
+        type: 'submit_direct_booking',
+        value: JSON.stringify({ proofUrl: sampleProofUrl }),
+      });
+      assert.equal(reusedProof.response.status, 403);
+      const venueProofUrl = [
+        '',
+        'api',
+        'attachments',
+        'payment-proofs',
+        randomUUID() + '.png',
+      ].join('/');
+      venueOnlyBooker.setPreview(previewCookie(venueProofUrl));
       const voConfirm = await venueOnlyBooker.say('Confirm Venue Only booking', {
         type: 'submit_direct_booking',
         value: JSON.stringify({
@@ -1140,7 +1159,7 @@ test(
           senderName: 'Gabriel Cruz',
           referenceNumber: 'BPI88776655',
           proofFileName: 'bpi-proof.png',
-          proofUrl: sampleProofUrl,
+          proofUrl: venueProofUrl,
           acceptedTerms: true,
         }),
       });

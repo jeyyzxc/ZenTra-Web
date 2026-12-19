@@ -109,7 +109,7 @@ function StarInput({
 
   return (
     <fieldset className="rounded-2xl border border-zion-accent/20 bg-surface/80 p-4 shadow-sm transition-all duration-300 hover:border-zion-accent/45 hover:bg-surface">
-      <legend className="px-1 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink">
+      <legend className="px-1 font-sans text-sm font-medium text-ink">
         {label}
         {required && <span className="text-accent-ink"> *</span>}
       </legend>
@@ -163,7 +163,7 @@ function RatingDetail({ label, value }: { label: string; value: number | null })
   if (!value) return null;
   return (
     <div className="flex items-center justify-between gap-4 py-1.5 first:pt-0 last:pb-0">
-      <span className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-muted">
+      <span className="font-sans text-xs font-medium uppercase tracking-[0.08em] text-muted">
         {label}
       </span>
       <Stars value={value} size="h-4 w-4" />
@@ -184,6 +184,7 @@ function TestimonyCard({
         <div className="relative h-56 shrink-0 overflow-hidden">
           <Image
             src={testimony.photoUrl}
+            unoptimized
             alt={`${testimony.clientName}'s ${testimony.eventType} at Zion Events Place`}
             fill
             sizes="(max-width: 768px) 100vw, 33vw"
@@ -194,7 +195,7 @@ function TestimonyCard({
       <div className="flex flex-1 flex-col p-6 md:p-7">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-sahitya text-2xl font-bold text-ink">{testimony.clientName}</p>
+            <p className="font-serif text-2xl font-medium text-ink">{testimony.clientName}</p>
             <p className="mt-1 flex flex-wrap items-center gap-2.5 text-sm text-muted">
               <span>{testimony.eventType}</span>
               <span aria-hidden="true" className="h-3.5 w-px bg-zion-accent/40" />
@@ -207,7 +208,7 @@ function TestimonyCard({
         </div>
 
         {testimony.packageName && (
-          <p className="mt-4 inline-flex w-fit rounded-full bg-[var(--palette-forest)]/8 px-3 py-1 text-xs font-bold uppercase tracking-[0.12em] text-ink">
+          <p className="mt-4 inline-flex w-fit rounded-full bg-[var(--palette-forest)]/8 px-3 py-1 text-xs font-medium uppercase tracking-[0.08em] text-ink">
             {testimony.packageName}
           </p>
         )}
@@ -215,7 +216,7 @@ function TestimonyCard({
         {testimony.comment.trim() && (
           <>
             <MessageSquareQuote className="mt-6 h-8 w-8 text-accent-ink/60" />
-            <p className="mt-3 whitespace-pre-wrap font-serif text-[17px] leading-7 text-muted">
+            <p className="mt-3 whitespace-pre-wrap font-sans text-base leading-relaxed text-ink/85">
               “{testimony.comment}”
             </p>
           </>
@@ -250,11 +251,11 @@ function TestimonyCard({
                 type="button"
                 onClick={() => onEdit(testimony)}
                 aria-label={`Edit your testimony for ${testimony.eventType}`}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-cream)] px-4 py-2 font-sans text-xs font-bold text-ink shadow-2xs transition-all duration-200 hover:bg-[var(--palette-client-button)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-cream)] px-4 py-2 font-sans text-xs font-semibold text-ink shadow-2xs transition-all duration-200 hover:bg-[var(--palette-client-button)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
               >
                 <Pencil className="h-3.5 w-3.5 text-ink" aria-hidden="true" />
                 <span>Edit</span>
-                <span className="rounded-full bg-[var(--palette-white)] px-2 py-0.5 text-xs font-semibold text-ink/80">
+                <span className="rounded-full bg-[var(--palette-white)] px-2 py-0.5 text-xs font-medium tabular-nums text-ink/80">
                   {testimony.editPolicy.remainingEdits}/{testimony.editPolicy.maxEdits}
                 </span>
               </button>
@@ -315,7 +316,7 @@ function FilterSelect({
   return (
     <div className="flex-1 min-w-[140px]">
       {label && (
-        <label className="mb-1.5 block text-xs font-bold uppercase tracking-[0.14em] text-gray-500">
+        <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-muted">
           {label}
         </label>
       )}
@@ -858,17 +859,17 @@ export default function TestimoniesClient({
   }, [shouldAnimatePlaceholder, isPlaceholderPaused]);
 
   const modalInputClasses =
-    'w-full rounded-2xl border border-zion-accent/25 bg-surface/85 py-3.5 pl-11 pr-4 font-sans text-sm font-normal text-ink shadow-sm transition-all duration-300 placeholder:text-muted/70 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15';
+    'w-full rounded-2xl border border-zion-accent/25 bg-surface/85 py-3.5 pl-11 pr-4 font-sans text-base font-normal text-ink shadow-sm transition-all duration-300 placeholder:text-muted/70 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15';
 
   return (
     <>
       <section className="relative z-10 mx-auto w-full max-w-[1600px] px-4 py-8 sm:px-6 md:px-8 md:py-12">
         <div className="mb-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-accent-ink">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-accent-ink">
               Real celebrations. Real stories.
             </p>
-            <h1 className="mt-3 font-sahitya text-4xl text-ink md:text-5xl">
+            <h1 className="mt-3 font-serif text-4xl font-normal text-ink md:text-5xl">
               Experiences worth sharing
             </h1>
           </div>
@@ -883,7 +884,7 @@ export default function TestimoniesClient({
               }
             }}
             disabled={!allowSubmissions}
-            className="group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-7 py-3.5 text-sm font-bold uppercase tracking-[0.14em] text-ink shadow-lg transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-14px_color-mix(in_srgb,var(--palette-client-button)_65%,transparent)] disabled:cursor-not-allowed disabled:opacity-60"
+            className="group relative inline-flex min-h-12 items-center justify-center gap-2 overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-7 py-3.5 text-sm font-medium tracking-[0.04em] text-ink shadow-sm transition-all duration-500 hover:-translate-y-0.5 hover:shadow-[0_18px_36px_-14px_color-mix(in_srgb,var(--palette-client-button)_65%,transparent)] disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span
               aria-hidden="true"
@@ -919,7 +920,7 @@ export default function TestimoniesClient({
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
               )}
               <div>
-                <p className="font-sans text-sm font-bold">
+                <p className="font-sans text-sm font-semibold">
                   {submissionNotice.flagged
                     ? 'Entry placed on hold for safety review'
                     : 'Successfully shared'}
@@ -927,7 +928,7 @@ export default function TestimoniesClient({
                 <p className="mt-0.5 font-sans text-sm text-ink/85">{submissionNotice.message}</p>
                 {submissionNotice.editCode && !submissionNotice.flagged ? (
                   <div className="mt-3 flex flex-wrap items-center gap-2.5">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-3.5 py-1.5 font-mono text-xs font-bold tracking-wider text-ink">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-3.5 py-1.5 font-mono text-xs font-semibold tracking-wider text-ink">
                       <KeyRound className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
                       <span>Edit Code: {submissionNotice.editCode}</span>
                     </span>
@@ -944,7 +945,7 @@ export default function TestimoniesClient({
                             .catch(() => undefined);
                         }
                       }}
-                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-cream)]"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-3.5 py-1.5 font-sans text-xs font-medium text-ink transition-colors hover:bg-[var(--palette-cream)]"
                     >
                       {copiedEditCode ? (
                         <>
@@ -966,7 +967,7 @@ export default function TestimoniesClient({
                             openEditModal(submissionNotice.entry);
                           }
                         }}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-3.5 py-1.5 font-sans text-xs font-bold text-ink transition-colors hover:bg-[var(--palette-client-button-hover)]"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-3.5 py-1.5 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-client-button-hover)]"
                       >
                         <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Edit Now</span>
@@ -1000,7 +1001,7 @@ export default function TestimoniesClient({
         )}
 
         <div className="relative z-30 mb-8 rounded-[1.75rem] border border-white/80 bg-surface/65 p-4 shadow-sm backdrop-blur-md md:p-5">
-          <div className="mb-4 flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-ink">
+          <div className="mb-4 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-ink">
             <SlidersHorizontal className="h-4 w-4 text-accent-ink" />
             Browse testimonies
           </div>
@@ -1055,12 +1056,12 @@ export default function TestimoniesClient({
 
         {error ? (
           <div className="rounded-3xl border border-red-200 bg-red-50 p-10 text-center">
-            <p className="font-bold text-red-700">Unable to load testimonies.</p>
+            <p className="font-semibold text-red-700">Unable to load testimonies.</p>
             <p className="mt-1 text-sm text-red-600">Please try again later.</p>
             <button
               type="button"
               onClick={() => void loadTestimonies()}
-              className="mt-5 rounded-full bg-red-700 px-5 py-2 text-sm font-bold text-white"
+              className="mt-5 rounded-full bg-red-700 px-5 py-2 text-sm font-medium text-white"
             >
               Try again
             </button>
@@ -1077,7 +1078,7 @@ export default function TestimoniesClient({
         ) : testimonies.length === 0 ? (
           <div className="rounded-[2rem] border border-dashed border-zion-accent/40 bg-surface/50 px-6 py-20 text-center">
             <MessageSquareQuote className="mx-auto h-12 w-12 text-accent-ink" />
-            <h3 className="mt-5 font-sahitya text-3xl text-ink">No testimonies yet.</h3>
+            <h3 className="mt-5 font-serif text-3xl font-normal text-ink">No testimonies yet.</h3>
             <p className="mt-2 text-muted">
               Be the first to share your Zion Events Place experience.
             </p>
@@ -1181,13 +1182,13 @@ export default function TestimoniesClient({
           <div className="relative w-full max-w-md overflow-hidden rounded-[2rem] border border-zion-accent/30 bg-[var(--palette-paper)] p-6 shadow-[0_32px_90px_-24px_color-mix(in_srgb,var(--palette-night)_45%,transparent)] sm:p-8">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-client-button)]/30 px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-client-button)]/30 px-3 py-1 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink">
                   <KeyRound className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
                   Verify Ownership
                 </span>
                 <h2
                   id="verify-edit-title"
-                  className="mt-2 font-sahitya text-2xl font-bold text-ink sm:text-3xl"
+                  className="mt-2 font-serif text-2xl font-medium text-ink sm:text-3xl"
                 >
                   Edit {verifyTarget.clientName}&apos;s entry
                 </h2>
@@ -1222,7 +1223,7 @@ export default function TestimoniesClient({
               <div>
                 <label
                   htmlFor="testimony-verify-code"
-                  className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                  className="mb-1.5 block font-sans text-sm font-medium text-ink"
                 >
                   Private Edit Code
                 </label>
@@ -1238,14 +1239,14 @@ export default function TestimoniesClient({
                     setVerifyError('');
                   }}
                   placeholder="e.g., AB3-9KM"
-                  className="w-full min-h-12 rounded-2xl border-2 border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-4 py-3 font-mono text-sm font-semibold tracking-wider text-ink placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-muted/70 focus:border-zion-accent focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                  className="w-full min-h-12 rounded-2xl border-2 border-[var(--palette-gold)]/45 bg-[var(--palette-white)] px-4 py-3 font-mono text-base font-medium tracking-wider text-ink placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-muted/70 focus:border-zion-accent focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                 />
               </div>
 
               {verifyError ? (
                 <div
                   role="alert"
-                  className="rounded-xl border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-2.5 font-sans text-xs font-semibold text-[var(--palette-danger)]"
+                  className="rounded-xl border border-[var(--palette-danger)]/35 bg-[var(--palette-danger-soft)] px-3.5 py-2.5 font-sans text-xs font-medium text-[var(--palette-danger)]"
                 >
                   {verifyError}
                 </div>
@@ -1255,14 +1256,14 @@ export default function TestimoniesClient({
                 <button
                   type="button"
                   onClick={closeVerifyModal}
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-zion-accent/30 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-muted transition-colors hover:bg-surface hover:text-ink"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-zion-accent/30 px-5 py-2.5 font-sans text-sm font-medium text-muted transition-colors hover:bg-surface hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isVerifyingCode}
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-xs transition-colors hover:bg-[var(--palette-client-button-hover)] disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-2.5 font-sans text-sm font-medium text-ink shadow-xs transition-colors hover:bg-[var(--palette-client-button-hover)] disabled:opacity-60"
                 >
                   {isVerifyingCode ? (
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -1300,7 +1301,7 @@ export default function TestimoniesClient({
             <div className="sticky top-1 z-10 border-b border-zion-accent/15 bg-[var(--palette-paper)]/95 px-6 py-5 backdrop-blur-md md:px-10">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-client-button)]/25 px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.2em] text-ink">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-client-button)]/25 px-3 py-1 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink">
                     {editingTestimony ? (
                       <Pencil className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
                     ) : (
@@ -1310,7 +1311,7 @@ export default function TestimoniesClient({
                   </span>
                   <h2
                     id="share-experience-title"
-                    className="mt-2 font-sahitya text-3xl text-ink md:text-4xl"
+                    className="mt-2 font-serif text-3xl font-normal text-ink md:text-4xl"
                   >
                     {editingTestimony ? 'Update your Zion testimony' : 'Share your Zion experience'}
                   </h2>
@@ -1322,7 +1323,7 @@ export default function TestimoniesClient({
                     <p className="font-sans text-xs leading-relaxed text-ink/90">
                       {editingTestimony && editingTestimony.editPolicy ? (
                         <>
-                          <span className="font-bold text-ink">
+                          <span className="font-semibold text-ink">
                             Edit protection ({editingTestimony.editPolicy.remainingEdits} of{' '}
                             {editingTestimony.editPolicy.maxEdits} edits remaining):
                           </span>{' '}
@@ -1334,9 +1335,9 @@ export default function TestimoniesClient({
                         </>
                       ) : (
                         <>
-                          <span className="font-bold text-ink">Community reminder:</span> Please use
-                          proper, respectful, and ethical words when sharing your experience, and
-                          avoid curses, profanity, or any inappropriate or unethical remarks and
+                          <span className="font-semibold text-ink">Community reminder:</span> Please
+                          use proper, respectful, and ethical words when sharing your experience,
+                          and avoid curses, profanity, or any inappropriate or unethical remarks and
                           photos.
                         </>
                       )}
@@ -1373,18 +1374,18 @@ export default function TestimoniesClient({
               {/* Section 01: Your Celebration */}
               <section className="space-y-5">
                 <div className="flex items-center gap-3">
-                  <span className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-accent-ink">
+                  <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] tabular-nums text-accent-ink">
                     01
                   </span>
                   <span aria-hidden="true" className="h-px w-8 bg-zion-accent/50" />
-                  <h3 className="font-serif text-xl font-semibold text-ink">Your Celebration</h3>
+                  <h3 className="font-serif text-xl font-medium text-ink">Your Celebration</h3>
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div className="group/input">
                     <label
                       htmlFor="testimony-client-name"
-                      className="mb-2 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                      className="mb-2 block font-sans text-sm font-medium text-ink"
                     >
                       Name or Nickname <span className="text-accent-ink">*</span>
                     </label>
@@ -1410,10 +1411,9 @@ export default function TestimoniesClient({
                   <div className="group/input">
                     <label
                       htmlFor="testimony-package"
-                      className="mb-2 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                      className="mb-2 block font-sans text-sm font-medium text-ink"
                     >
-                      Package Availed{' '}
-                      <span className="font-normal lowercase text-muted">(optional)</span>
+                      Package Availed <span className="font-normal text-muted">(optional)</span>
                     </label>
                     <div className="relative flex items-center">
                       <Package
@@ -1436,7 +1436,7 @@ export default function TestimoniesClient({
                   <div className="group/input">
                     <label
                       htmlFor="testimony-event-type"
-                      className="mb-2 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                      className="mb-2 block font-sans text-sm font-medium text-ink"
                     >
                       Event Type <span className="text-accent-ink">*</span>
                     </label>
@@ -1459,7 +1459,7 @@ export default function TestimoniesClient({
                   <div className="group/input">
                     <label
                       htmlFor="testimony-event-date"
-                      className="mb-2 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                      className="mb-2 block font-sans text-sm font-medium text-ink"
                     >
                       Event Date <span className="text-accent-ink">*</span>
                     </label>
@@ -1477,13 +1477,11 @@ export default function TestimoniesClient({
               {/* Section 02: Ratings */}
               <section className="space-y-5 border-t border-zion-accent/15 pt-7">
                 <div className="flex items-center gap-3">
-                  <span className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-accent-ink">
+                  <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] tabular-nums text-accent-ink">
                     02
                   </span>
                   <span aria-hidden="true" className="h-px w-8 bg-zion-accent/50" />
-                  <h3 className="font-serif text-xl font-semibold text-ink">
-                    Rate Your Experience
-                  </h3>
+                  <h3 className="font-serif text-xl font-medium text-ink">Rate Your Experience</h3>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -1527,11 +1525,11 @@ export default function TestimoniesClient({
               {/* Section 03: Written Testimony & Photo */}
               <section className="space-y-5 border-t border-zion-accent/15 pt-7">
                 <div className="flex items-center gap-3">
-                  <span className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-accent-ink">
+                  <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] tabular-nums text-accent-ink">
                     03
                   </span>
                   <span aria-hidden="true" className="h-px w-8 bg-zion-accent/50" />
-                  <h3 className="font-serif text-xl font-semibold text-ink">
+                  <h3 className="font-serif text-xl font-medium text-ink">
                     Your Story &amp; Photo
                   </h3>
                 </div>
@@ -1540,12 +1538,11 @@ export default function TestimoniesClient({
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <label
                       htmlFor="testimony-comment"
-                      className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink"
+                      className="font-sans text-sm font-medium text-ink"
                     >
-                      Written Testimony{' '}
-                      <span className="font-normal lowercase text-muted">(optional)</span>
+                      Written Testimony <span className="font-normal text-muted">(optional)</span>
                     </label>
-                    <span className="font-sans text-xs font-medium text-muted">
+                    <span className="font-sans text-xs font-normal tabular-nums text-muted">
                       {form.comment.length.toLocaleString()} / 1,000
                     </span>
                   </div>
@@ -1553,14 +1550,14 @@ export default function TestimoniesClient({
                     {form.comment.length === 0 && (
                       <span
                         aria-hidden="true"
-                        className="pointer-events-none absolute inset-x-5 top-4 select-none font-serif text-base leading-relaxed text-muted/70"
+                        className="pointer-events-none absolute inset-x-5 top-4 select-none font-sans text-base leading-relaxed text-muted/75"
                       >
                         {shouldAnimatePlaceholder
                           ? activePlaceholderText.slice(0, typedLength)
                           : TESTIMONY_PLACEHOLDERS[0]}
                         {shouldAnimatePlaceholder && (
                           <span
-                            className={`ml-0.5 inline-block font-sans font-light text-accent-ink transition-opacity duration-150 ${
+                            className={`ml-0.5 inline-block font-sans font-normal text-accent-ink transition-opacity duration-150 ${
                               isPlaceholderPaused && !placeholderCursorVisible
                                 ? 'opacity-0'
                                 : 'opacity-100'
@@ -1579,7 +1576,7 @@ export default function TestimoniesClient({
                       onChange={(event) =>
                         setForm((current) => ({ ...current, comment: event.target.value }))
                       }
-                      className="w-full resize-y rounded-2xl border border-zion-accent/25 bg-surface/85 px-5 py-4 font-serif text-base leading-relaxed text-ink shadow-sm transition-all duration-300 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15"
+                      className="w-full resize-y rounded-2xl border border-zion-accent/25 bg-surface/85 px-5 py-4 font-sans text-base leading-relaxed text-ink shadow-sm transition-all duration-300 hover:border-zion-accent/45 hover:bg-surface focus:border-zion-accent focus:bg-surface focus:outline-none focus:ring-4 focus:ring-zion-accent/15"
                     />
                   </div>
                 </div>
@@ -1590,7 +1587,7 @@ export default function TestimoniesClient({
                       <Camera className="h-5 w-5" aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-sans text-sm font-bold text-ink">
+                      <span className="block font-sans text-sm font-medium text-ink">
                         {editingTestimony && editingTestimony.photoUrl && !removeExistingPhoto
                           ? 'Replace existing event photo (optional)'
                           : 'Optional event photo'}
@@ -1655,7 +1652,7 @@ export default function TestimoniesClient({
                       }
                       className="mt-1 h-4 w-4 flex-shrink-0 accent-[var(--palette-gold-ink)]"
                     />
-                    <span className="font-serif">
+                    <span className="font-sans">
                       I consent to Zion Events Place publishing my ratings, written testimony, and
                       any attached photo publicly right away.
                     </span>
@@ -1666,7 +1663,7 @@ export default function TestimoniesClient({
               {submitError && (
                 <div
                   role="alert"
-                  className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3.5 text-sm font-semibold text-red-700"
+                  className="rounded-2xl border border-red-200 bg-red-50 px-5 py-3.5 text-sm font-medium text-red-700"
                 >
                   {submitError}
                 </div>
@@ -1676,14 +1673,14 @@ export default function TestimoniesClient({
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-zion-accent/30 bg-transparent px-7 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-muted transition-colors duration-300 hover:border-zion-accent hover:bg-surface hover:text-ink"
+                  className="inline-flex min-h-12 items-center justify-center rounded-full border border-zion-accent/30 bg-transparent px-7 py-3 font-sans text-sm font-medium text-muted transition-colors duration-300 hover:border-zion-accent hover:bg-surface hover:text-ink"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="group/submit relative inline-flex min-h-12 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-8 py-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all duration-500 hover:shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--palette-client-button)_65%,transparent)] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="group/submit relative inline-flex min-h-12 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-8 py-3 font-sans text-sm font-medium tracking-[0.04em] text-ink shadow-sm transition-all duration-500 hover:shadow-[0_16px_34px_-14px_color-mix(in_srgb,var(--palette-client-button)_65%,transparent)] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span
                     aria-hidden="true"

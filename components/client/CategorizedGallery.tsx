@@ -278,7 +278,7 @@ const SwipeCard = ({
       {/* Content */}
       <div className="absolute bottom-8 left-8 right-8 text-white flex justify-between items-end pointer-events-none">
         <div>
-          <div className="inline-block px-4 py-1.5 bg-zion-accent/90 backdrop-blur-md rounded-full text-xs font-bold tracking-[0.2em] uppercase mb-2 shadow-lg text-black">
+          <div className="inline-block px-4 py-1.5 bg-zion-accent/90 backdrop-blur-md rounded-full text-xs font-medium tracking-[0.12em] uppercase mb-2 shadow-lg text-black">
             {img.category}
           </div>
           <div className="text-white/80 text-sm mt-1">
@@ -430,10 +430,10 @@ export default function CategorizedGallery() {
           <button
             key={cat}
             onClick={() => setActiveCategory(cat)}
-            className={`px-6 py-2 rounded-full font-serif text-sm tracking-wide transition-all duration-300 border focus:outline-none ${
+            className={`px-6 py-2 rounded-full font-sans text-sm tracking-wide transition-all duration-300 border focus:outline-none ${
               activeCategory === cat
                 ? 'bg-[var(--palette-client-button)] text-ink border-[var(--palette-client-button)] shadow-[0_4px_20px_color-mix(in_srgb,var(--palette-client-button)_40%,transparent)] scale-105 font-semibold'
-                : 'bg-transparent text-muted border-zion-accent/40 hover:border-[var(--palette-client-button)] hover:text-ink'
+                : 'bg-transparent text-muted font-medium border-zion-accent/40 hover:border-[var(--palette-client-button)] hover:text-ink'
             }`}
           >
             {cat}
@@ -470,7 +470,7 @@ export default function CategorizedGallery() {
               <div className="w-20 h-20 bg-[var(--palette-gold-soft)] rounded-full flex items-center justify-center mb-6">
                 <RotateCcw className="w-10 h-10 text-accent-ink" />
               </div>
-              <h3 className="text-2xl font-bold font-serif text-ink mb-2">
+              <h3 className="text-2xl font-medium font-serif text-ink mb-2">
                 You&apos;re all caught up!
               </h3>
               <p className="text-muted mb-8 text-sm max-w-[250px]">
@@ -478,7 +478,7 @@ export default function CategorizedGallery() {
               </p>
               <button
                 onClick={restartGallery}
-                className="flex items-center gap-2 px-8 py-3.5 bg-[var(--palette-client-button)] text-ink rounded-full font-bold uppercase tracking-widest text-sm hover:bg-[var(--palette-client-button-hover)] hover:shadow-lg transition-all active:scale-95"
+                className="flex items-center gap-2 px-8 py-3.5 bg-[var(--palette-client-button)] text-ink rounded-full font-medium uppercase tracking-[0.1em] text-sm hover:bg-[var(--palette-client-button-hover)] hover:shadow-lg transition-all active:scale-95"
               >
                 Restart Gallery
               </button>
@@ -531,7 +531,7 @@ export default function CategorizedGallery() {
                   />
                 </button>
 
-                <p className="text-white/90 font-serif text-xs md:text-sm tracking-widest opacity-0 group-hover:opacity-100 transition-opacity duration-500">
+                <p className="text-white/95 font-sans text-xs font-semibold md:text-sm tracking-[0.14em] opacity-0 group-hover:opacity-100 transition-opacity duration-500">
                   {img.category.toUpperCase()}
                 </p>
               </div>

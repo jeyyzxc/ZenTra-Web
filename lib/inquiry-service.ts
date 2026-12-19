@@ -1,3 +1,5 @@
+import { boundedSubmission } from '@/lib/submission-body';
+import { ChatRequestError, createChatBudget } from '@/lib/chatbot/request';
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
@@ -56,14 +58,15 @@ function publicPriority(message: string, isDownpaymentBooking: boolean) {
   return URGENT_PATTERN.test(message) ? InquiryPriority.HIGH : InquiryPriority.NORMAL;
 }
 
+const consumeInquiryBudget = createChatBudget(60);
 async function parseSubmissionBody(request: Request): Promise<{
   fields: Record<string, unknown>;
   paymentProofFile: File | null;
   visitorPhotoFile: File | null;
 }> {
-  const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
-  if (contentType.includes('multipart/form-data')) {
-    const formData = await request.formData();
+  consumeInquiryBudget();
+  const formData = await boundedSubmission(request, ['paymentProof', 'visitorPhoto']);
+  if (formData instanceof FormData) {
     const fields: Record<string, unknown> = {};
     let paymentProofFile: File | null = null;
     let visitorPhotoFile: File | null = null;
@@ -89,7 +92,7 @@ async function parseSubmissionBody(request: Request): Promise<{
     return { fields, paymentProofFile, visitorPhotoFile };
   }
 
-  const fields = (await request.json()) as Record<string, unknown>;
+  const fields = formData;
   return { fields, paymentProofFile: null, visitorPhotoFile: null };
 }
 
@@ -146,6 +149,10 @@ export async function submitInquiry(request: Request) {
   const isBookingOcularVisit = sourcePage === 'booking_ocular_visit';
   const isBookingInquiry = sourcePage === 'booking_inquiry';
 
+  if ((paymentProofFile && !isBookingDownpayment) || (visitorPhotoFile && !isBookingOcularVisit)) {
+    throw new InquiryError('The attachment does not match the submission type.', 400);
+  }
+
   const bookingReference = optionalText(body.bookingReference, 80);
   const facebookAccount = optionalText(body.facebookAccount, 180);
   const eventTheme = optionalText(body.eventTheme, 120);
@@ -158,14 +165,8 @@ export async function submitInquiry(request: Request) {
   const downpaymentLabel = optionalText(body.downpaymentLabel, 80);
   const remainingBalanceLabel = optionalText(body.remainingBalanceLabel, 80);
   const paymentChannel = optionalText(body.paymentChannel, 60);
-  const paymentMode = optionalText(body.paymentMode, 30);
   const paymentModeLabel = optionalText(body.paymentModeLabel, 80);
-  const paymentSenderName = optionalText(body.paymentSenderName, 180);
   const paymentReferenceNumber = optionalText(body.paymentReferenceNumber, 120);
-  const paymentAmountPhp = optionalText(body.paymentAmountPhp, 40);
-  const paymentTargetAccountName = optionalText(body.paymentTargetAccountName, 180);
-  const paymentTargetAccountNumber = optionalText(body.paymentTargetAccountNumber, 80);
-  const paymentTargetAccountType = optionalText(body.paymentTargetAccountType, 80);
   const ocularVisitDateIso = optionalText(body.ocularVisitDate, 20);
   const ocularVisitDateReadable = optionalText(body.ocularVisitDateReadable, 80);
   const ocularVisitTimeSlot = optionalText(body.ocularVisitTimeSlot, 40);
@@ -248,8 +249,8 @@ export async function submitInquiry(request: Request) {
               mimeType: storedProof.mimeType,
               originalFilename: storedProof.originalFilename,
               byteSize: storedProof.byteSize,
-              status: MediaAssetStatus.PUBLISHED,
-              publicUrl: storedProof.publicUrl,
+              status: MediaAssetStatus.DRAFT,
+              publicUrl: storedProof.accessUrl,
               createdBy: email,
             },
             select: { id: true },
@@ -268,8 +269,8 @@ export async function submitInquiry(request: Request) {
               mimeType: storedVisitorPhoto.mimeType,
               originalFilename: storedVisitorPhoto.originalFilename,
               byteSize: storedVisitorPhoto.byteSize,
-              status: MediaAssetStatus.PUBLISHED,
-              publicUrl: storedVisitorPhoto.publicUrl,
+              status: MediaAssetStatus.DRAFT,
+              publicUrl: storedVisitorPhoto.accessUrl,
               createdBy: email,
             },
             select: { id: true },
@@ -281,9 +282,7 @@ export async function submitInquiry(request: Request) {
           storedProof && createdProofAssetId
             ? [
                 `Payment Proof Asset ID: ${createdProofAssetId}`,
-                `Payment Proof File: ${storedProof.originalFilename} (${storedProof.mimeType}, ${storedProof.byteSize} bytes)`,
-                `Payment Proof SHA-256: ${storedProof.checksum}`,
-                `Payment Proof URL: ${storedProof.publicUrl}`,
+                `Payment Proof URL: ${storedProof.accessUrl}`,
               ]
             : [];
 
@@ -291,8 +290,7 @@ export async function submitInquiry(request: Request) {
           storedVisitorPhoto && createdVisitorPhotoAssetId
             ? [
                 `Visitor ID Photo Asset ID: ${createdVisitorPhotoAssetId}`,
-                `Visitor ID Photo File: ${storedVisitorPhoto.originalFilename} (${storedVisitorPhoto.mimeType}, ${storedVisitorPhoto.byteSize} bytes)`,
-                `Visitor ID Photo URL: ${storedVisitorPhoto.publicUrl}`,
+                `Visitor ID Photo URL: ${storedVisitorPhoto.accessUrl}`,
               ]
             : [];
 
@@ -370,28 +368,6 @@ export async function submitInquiry(request: Request) {
       { maxWait: 10_000, timeout: 15_000 },
     );
 
-  const paymentVerification =
-    storedProof && proofAssetId
-      ? {
-          bookingReference: displayReference,
-          channel: paymentChannel,
-          paymentMode,
-          senderName: paymentSenderName,
-          referenceNumber: paymentReferenceNumber,
-          amountPhp: paymentAmountPhp,
-          targetAccountName: paymentTargetAccountName,
-          targetAccountNumber: paymentTargetAccountNumber,
-          targetAccountType: paymentTargetAccountType,
-          proofAssetId,
-          proofFileName: storedProof.originalFilename,
-          proofMimeType: storedProof.mimeType,
-          proofByteSize: storedProof.byteSize,
-          proofChecksum: storedProof.checksum,
-          proofUrl: storedProof.publicUrl,
-          proofStorageProvider: storedProof.provider,
-        }
-      : null;
-
   const visitorPhoto =
     storedVisitorPhoto && visitorPhotoAssetId
       ? {
@@ -400,7 +376,7 @@ export async function submitInquiry(request: Request) {
           mimeType: storedVisitorPhoto.mimeType,
           byteSize: storedVisitorPhoto.byteSize,
           checksum: storedVisitorPhoto.checksum,
-          url: storedVisitorPhoto.publicUrl,
+          url: storedVisitorPhoto.accessUrl,
         }
       : undefined;
 
@@ -436,14 +412,11 @@ export async function submitInquiry(request: Request) {
         remainingBalanceLabel: remainingBalanceLabel ?? undefined,
         paymentChannel: paymentChannel ?? undefined,
         paymentModeLabel: paymentModeLabel ?? undefined,
-        paymentSenderName: paymentSenderName ?? undefined,
-        paymentReferenceNumber: paymentReferenceNumber ?? undefined,
-        proofFileName: storedProof?.originalFilename,
+
         siteVisitDateIso: ocularVisitDateIso ?? undefined,
         siteVisitDateReadable: ocularVisitDateReadable ?? undefined,
         siteVisitTimeSlot: ocularVisitTimeSlot ?? undefined,
-        visitorPhotoFileName: storedVisitorPhoto?.originalFilename,
-        visitorPhotoUrl: storedVisitorPhoto?.publicUrl,
+
         notes: clientNotes ?? undefined,
         sourceLabel: isBookingDownpayment
           ? 'Book Now — Event Booking'
@@ -477,8 +450,6 @@ export async function submitInquiry(request: Request) {
     newValues: {
       inquiryReference: reference,
       bookingReference: displayReference,
-      email,
-      phoneNumber,
       preferredContactTime: preferredContactTime ?? ocularVisitTimeSlot,
       eventInterest,
       packageInterest,
@@ -486,8 +457,9 @@ export async function submitInquiry(request: Request) {
       sourcePage,
       emailSent: emailDelivery.emailSent,
       emailQueued: emailDelivery.emailQueued,
-      ...(paymentVerification ? { paymentVerification } : {}),
-      ...(visitorPhoto ? { visitorPhoto } : {}),
+
+      hasPaymentProof: Boolean(proofAssetId),
+      hasVisitorPhoto: Boolean(visitorPhotoAssetId),
     },
   });
 
@@ -513,7 +485,7 @@ export async function submitInquiry(request: Request) {
             mimeType: storedProof.mimeType,
             byteSize: storedProof.byteSize,
             checksum: storedProof.checksum,
-            url: storedProof.publicUrl,
+            url: storedProof.accessUrl,
           }
         : undefined,
     visitorPhoto,
@@ -525,14 +497,19 @@ export async function submitInquiry(request: Request) {
       packageInterest,
       sourcePage,
       bookingReference: displayReference,
-      ...(paymentVerification ? { paymentVerification } : {}),
-      ...(visitorPhoto ? { visitorPhoto } : {}),
+
+      hasPaymentProof: Boolean(proofAssetId),
+      hasVisitorPhoto: Boolean(visitorPhotoAssetId),
     },
   };
 }
 
 export function inquiryErrorResponse(error: unknown, fallback = 'Unable to process inquiry.') {
-  if (error instanceof InquiryError || error instanceof PaymentProofError) {
+  if (
+    error instanceof ChatRequestError ||
+    error instanceof InquiryError ||
+    error instanceof PaymentProofError
+  ) {
     return Response.json({ error: error.message }, { status: error.status });
   }
 

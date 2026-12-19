@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getHolidayNameForIso, getManilaTodayIso } from '@/lib/public-calendar';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 const MONTH_NAMES = [
@@ -23,7 +24,7 @@ const ESTIMATED_CALENDAR_HEIGHT = 360;
 const CALENDAR_WIDTH = 312;
 const VIEWPORT_MARGIN = 12;
 
-export type ZionDateStatus = 'available' | 'inquired' | 'booked' | 'unavailable';
+export type ZionDateStatus = 'available' | 'inquired' | 'booked' | 'holiday' | 'unavailable';
 
 interface ZionDatePickerProps {
   id?: string;
@@ -33,6 +34,8 @@ interface ZionDatePickerProps {
   placeholder?: string;
   disabled?: boolean;
   getDateStatus?: (iso: string) => ZionDateStatus;
+  showUnavailableLegend?: boolean;
+  unavailableLegendLabel?: string;
   onChange: (value: string) => void;
 }
 
@@ -64,14 +67,13 @@ export default function ZionDatePicker({
   placeholder = 'Select event date',
   disabled = false,
   getDateStatus,
+  showUnavailableLegend = false,
+  unavailableLegendLabel = 'Closed Mon',
   onChange,
 }: ZionDatePickerProps) {
-  const today = useMemo(() => new Date(), []);
-  const todayIso = useMemo(
-    () => toIsoDate(today.getFullYear(), today.getMonth(), today.getDate()),
-    [today],
-  );
-  const initialDate = parseIsoDate(value) ?? today;
+  const todayIso = useMemo(() => getManilaTodayIso(), []);
+  const todayDate = useMemo(() => parseIsoDate(todayIso) ?? new Date(), [todayIso]);
+  const initialDate = parseIsoDate(value) ?? todayDate;
 
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(
@@ -112,7 +114,7 @@ export default function ZionDatePicker({
   const toggleOpen = () => {
     if (disabled) return;
     if (!open) {
-      const target = parseIsoDate(value) ?? today;
+      const target = parseIsoDate(value) ?? todayDate;
       setViewYear(target.getFullYear());
       setViewMonth(target.getMonth());
       updatePosition();
@@ -154,6 +156,22 @@ export default function ZionDatePicker({
     };
   }, [open, updatePosition]);
 
+  const minBound = useMemo(() => (minDate ? parseIsoDate(minDate) : null), [minDate]);
+  const maxBound = useMemo(() => (maxDate ? parseIsoDate(maxDate) : null), [maxDate]);
+  const minYear = minBound ? minBound.getFullYear() : todayDate.getFullYear() - 10;
+  const minMonth = minBound ? minBound.getMonth() : 0;
+  const maxYear = maxBound ? maxBound.getFullYear() : todayDate.getFullYear() + 3;
+  const maxMonth = maxBound ? maxBound.getMonth() : 11;
+
+  const yearOptions = useMemo(() => {
+    const years: number[] = [];
+    for (let y = minYear; y <= maxYear; y += 1) years.push(y);
+    return years;
+  }, [minYear, maxYear]);
+
+  const canGoPrev = viewYear > minYear || (viewYear === minYear && viewMonth > minMonth);
+  const canGoNext = viewYear < maxYear || (viewYear === maxYear && viewMonth < maxMonth);
+
   const calendarCells = useMemo(() => {
     const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
     const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
@@ -164,6 +182,7 @@ export default function ZionDatePicker({
   }, [viewMonth, viewYear]);
 
   const goPrevMonth = () => {
+    if (!canGoPrev) return;
     if (viewMonth === 0) {
       setViewMonth(11);
       setViewYear((y) => y - 1);
@@ -173,6 +192,7 @@ export default function ZionDatePicker({
   };
 
   const goNextMonth = () => {
+    if (!canGoNext) return;
     if (viewMonth === 11) {
       setViewMonth(0);
       setViewYear((y) => y + 1);
@@ -248,21 +268,61 @@ export default function ZionDatePicker({
               <button
                 type="button"
                 onClick={goPrevMonth}
+                disabled={!canGoPrev}
                 aria-label="Previous month"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zion-accent/20 bg-surface text-ink transition-colors hover:border-[var(--palette-client-button)] hover:bg-[var(--palette-gold-soft)]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zion-accent/20 bg-surface text-ink transition-colors hover:border-[var(--palette-client-button)] hover:bg-[var(--palette-gold-soft)] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <ChevronLeft className="h-4 w-4" aria-hidden="true" />
               </button>
 
-              <span className="font-serif text-base font-semibold text-ink">
-                {MONTH_NAMES[viewMonth]} {viewYear}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <select
+                  aria-label="Select month"
+                  value={viewMonth}
+                  onChange={(event) => setViewMonth(Number(event.target.value))}
+                  className="cursor-pointer rounded-full border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)] px-2.5 py-1 font-serif text-sm font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
+                >
+                  {MONTH_NAMES.map((name, idx) => (
+                    <option
+                      key={name}
+                      value={idx}
+                      disabled={
+                        (viewYear === minYear && idx < minMonth) ||
+                        (viewYear === maxYear && idx > maxMonth)
+                      }
+                    >
+                      {name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Select year"
+                  value={viewYear}
+                  onChange={(event) => {
+                    const nextYear = Number(event.target.value);
+                    setViewYear(nextYear);
+                    if (nextYear === minYear && viewMonth < minMonth) {
+                      setViewMonth(minMonth);
+                    } else if (nextYear === maxYear && viewMonth > maxMonth) {
+                      setViewMonth(maxMonth);
+                    }
+                  }}
+                  className="cursor-pointer rounded-full border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)] px-2.5 py-1 font-sans text-xs font-medium tabular-nums text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)]"
+                >
+                  {yearOptions.map((y) => (
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
               <button
                 type="button"
                 onClick={goNextMonth}
+                disabled={!canGoNext}
                 aria-label="Next month"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zion-accent/20 bg-surface text-ink transition-colors hover:border-[var(--palette-client-button)] hover:bg-[var(--palette-gold-soft)]"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zion-accent/20 bg-surface text-ink transition-colors hover:border-[var(--palette-client-button)] hover:bg-[var(--palette-gold-soft)] disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <ChevronRight className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -273,7 +333,7 @@ export default function ZionDatePicker({
               {WEEKDAYS.map((day) => (
                 <span
                   key={day}
-                  className="py-1 font-sans text-xs font-bold uppercase tracking-wider text-accent-ink/80"
+                  className="py-1 font-sans text-xs font-medium uppercase tracking-[0.06em] text-accent-ink/80"
                 >
                   {day}
                 </span>
@@ -294,30 +354,42 @@ export default function ZionDatePicker({
                   (minDate && iso < minDate) || (maxDate && iso > maxDate),
                 );
                 const dateStatus = !isOutOfBounds && getDateStatus ? getDateStatus(iso) : undefined;
-                const isBlocked = dateStatus === 'booked' || dateStatus === 'unavailable';
+                const isBlocked =
+                  dateStatus === 'booked' ||
+                  dateStatus === 'holiday' ||
+                  dateStatus === 'unavailable';
                 const isDisabled = isOutOfBounds || isBlocked;
+                const holidayName = dateStatus === 'holiday' ? getHolidayNameForIso(iso) : null;
 
                 const statusDotClass =
                   dateStatus === 'booked'
                     ? 'bg-[var(--palette-danger)]'
-                    : dateStatus === 'unavailable'
-                      ? 'bg-muted/50'
-                      : dateStatus === 'inquired'
-                        ? 'bg-[var(--palette-booklet-cover)]'
-                        : dateStatus === 'available'
-                          ? 'bg-[var(--palette-success)]'
-                          : '';
+                    : dateStatus === 'holiday'
+                      ? 'bg-[var(--palette-info)]'
+                      : dateStatus === 'unavailable'
+                        ? 'bg-muted/50'
+                        : dateStatus === 'inquired'
+                          ? 'bg-[var(--palette-booklet-cover)]'
+                          : dateStatus === 'available'
+                            ? 'bg-[var(--palette-success)]'
+                            : '';
 
                 const statusLabel =
                   dateStatus === 'booked'
                     ? 'Already booked'
-                    : dateStatus === 'unavailable'
-                      ? 'Not available'
-                      : dateStatus === 'inquired'
-                        ? 'Available — high demand'
-                        : dateStatus === 'available'
-                          ? 'Available'
-                          : '';
+                    : dateStatus === 'holiday'
+                      ? holidayName
+                        ? `Holiday — ${holidayName}`
+                        : 'Holiday'
+                      : dateStatus === 'unavailable'
+                        ? unavailableLegendLabel === 'Closed Mon'
+                          ? 'Closed Mondays'
+                          : 'Not available'
+                        : dateStatus === 'inquired'
+                          ? 'Available — high demand'
+                          : dateStatus === 'available'
+                            ? 'Available'
+                            : '';
 
                 return (
                   <button
@@ -333,18 +405,16 @@ export default function ZionDatePicker({
                       onChange(iso);
                       setOpen(false);
                     }}
-                    className={`relative flex h-9 w-full flex-col items-center justify-center rounded-xl font-sans text-sm transition-all duration-200 ${
+                    className={`relative flex h-9 w-full flex-col items-center justify-center rounded-xl font-sans text-sm tabular-nums transition-all duration-200 ${
                       isSelected
-                        ? 'bg-[var(--palette-client-button)] font-bold text-ink shadow-sm'
-                        : dateStatus === 'booked'
-                          ? 'cursor-not-allowed bg-[var(--palette-danger-soft)] text-[var(--palette-danger)]/65 line-through'
-                          : dateStatus === 'unavailable'
-                            ? 'cursor-not-allowed bg-[var(--palette-cream)]/40 text-muted/45 line-through'
-                            : isOutOfBounds
-                              ? 'cursor-not-allowed text-muted/35'
-                              : isToday
-                                ? 'cursor-pointer border border-zion-accent/50 font-semibold text-accent-ink hover:bg-[var(--palette-gold-soft)]'
-                                : 'cursor-pointer text-ink/85 hover:bg-[var(--palette-gold-soft)]/70 hover:text-ink'
+                        ? 'bg-[var(--palette-client-button)] font-semibold text-ink shadow-sm'
+                        : isBlocked
+                          ? 'cursor-not-allowed bg-[var(--palette-pearl)] text-muted/55'
+                          : isOutOfBounds
+                            ? 'cursor-not-allowed text-muted/35'
+                            : isToday
+                              ? 'cursor-pointer border border-zion-accent/50 font-semibold text-accent-ink hover:bg-[var(--palette-gold-soft)]'
+                              : 'cursor-pointer text-ink/85 hover:bg-[var(--palette-gold-soft)]/70 hover:text-ink'
                     }`}
                   >
                     <span className="leading-none">{day}</span>
@@ -375,9 +445,15 @@ export default function ZionDatePicker({
                   Booked
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-full bg-muted/50" />
-                  Unavailable
+                  <span className="h-2 w-2 rounded-full bg-[var(--palette-info)]" />
+                  Holiday
                 </span>
+                {showUnavailableLegend ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-2 w-2 rounded-full bg-muted/50" />
+                    {unavailableLegendLabel}
+                  </span>
+                ) : null}
               </div>
             ) : null}
 
@@ -395,7 +471,19 @@ export default function ZionDatePicker({
               </button>
               <button
                 type="button"
-                disabled={Boolean(maxDate && todayIso > maxDate)}
+                disabled={Boolean(
+                  (maxDate && todayIso > maxDate) ||
+                  (minDate && todayIso < minDate) ||
+                  (() => {
+                    if (!getDateStatus) return false;
+                    const todayStatus = getDateStatus(todayIso);
+                    return (
+                      todayStatus === 'booked' ||
+                      todayStatus === 'holiday' ||
+                      todayStatus === 'unavailable'
+                    );
+                  })(),
+                )}
                 onClick={() => {
                   onChange(todayIso);
                   setOpen(false);

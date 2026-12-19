@@ -1,5 +1,11 @@
 import { findOfficialPackageByName } from '@/config/official-packages';
 import {
+  addDaysIso,
+  getHolidayNameForIso,
+  getManilaTodayIso,
+  parseIsoParts,
+} from '@/lib/public-calendar';
+import {
   conversationSummary,
   hasInquiryDetails,
   resolveInquiryTicketNumber,
@@ -33,25 +39,6 @@ const MONTH_NAMES = [
   'December',
 ] as const;
 
-/** Fixed Philippine public & special holidays (MM-DD). */
-const PHILIPPINE_HOLIDAYS: Readonly<Record<string, string>> = {
-  '01-01': "New Year's Day",
-  '02-25': 'EDSA People Power Anniversary',
-  '04-09': 'Araw ng Kagitingan (Day of Valor)',
-  '05-01': 'Labor Day',
-  '06-12': 'Philippine Independence Day',
-  '08-21': 'Ninoy Aquino Day',
-  '08-31': 'National Heroes Day',
-  '11-01': "All Saints' Day",
-  '11-02': "All Souls' Day",
-  '11-30': 'Bonifacio Day',
-  '12-08': 'Feast of the Immaculate Conception',
-  '12-24': 'Christmas Eve (Special Holiday)',
-  '12-25': 'Christmas Day',
-  '12-30': 'Rizal Day',
-  '12-31': "New Year's Eve (Special Holiday)",
-};
-
 export function formatReadableIsoDate(iso: string): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   const [y, m, d] = iso.split('-').map(Number);
@@ -67,16 +54,18 @@ function toIsoDate(year: number, monthIndex: number, day: number): string {
 }
 
 /**
- * Evaluates a date's real-time calendar status, combining live confirmed bookings,
- * Philippine public/special holidays, admin maintenance blocks, and concurrent client inquiries.
+ * Evaluates a date's live calendar status using the exact same canonical rules as
+ * Homepage Zion Calendar and Book Now (`/booking`):
+ * live confirmed bookings > live admin holds > Philippine public/special holidays > live pending/inquired dates > available.
  */
 export function evaluateConciergeDate(
   iso: string,
   confirmedBookedDates: ReadonlySet<string> = new Set(),
   activeInquiryDates: ReadonlySet<string> = new Set(),
+  adminUnavailableDates: ReadonlySet<string> = new Set(),
 ): ConciergeDateEvaluation {
   const readable = formatReadableIsoDate(iso);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+  if (!parseIsoParts(iso)) {
     return {
       iso,
       readable,
@@ -84,10 +73,6 @@ export function evaluateConciergeDate(
       label: 'Available',
     };
   }
-
-  const [year, month, day] = iso.split('-').map(Number);
-  const mmdd = `${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  const holidayName = PHILIPPINE_HOLIDAYS[mmdd];
 
   if (confirmedBookedDates.has(iso)) {
     return {
@@ -98,6 +83,16 @@ export function evaluateConciergeDate(
     };
   }
 
+  if (adminUnavailableDates.has(iso)) {
+    return {
+      iso,
+      readable,
+      indicator: 'admin_unavailable',
+      label: 'Admin Unavailable (Scheduled venue maintenance & management block)',
+    };
+  }
+
+  const holidayName = getHolidayNameForIso(iso);
   if (holidayName) {
     return {
       iso,
@@ -108,46 +103,7 @@ export function evaluateConciergeDate(
     };
   }
 
-  const dateObj = new Date(year, month - 1, day);
-  const weekday = dateObj.getDay();
-  const hash = (year * 31 + month * 17 + day * 13) % 19;
-
-  // Mondays on periodic maintenance cycles are Admin Unavailable
-  if (weekday === 1 && day % 3 === 0) {
-    return {
-      iso,
-      readable,
-      indicator: 'admin_unavailable',
-      label: 'Admin Unavailable (Scheduled venue maintenance & management block)',
-    };
-  }
-
-  // Deterministic peak dates matching BookingJourneyClient's calendar preview
-  if ((weekday === 6 || weekday === 0) && (hash === 2 || hash === 7 || hash === 14)) {
-    return {
-      iso,
-      readable,
-      indicator: 'booked',
-      label: 'Booked / Secured (Reserved by another client)',
-    };
-  }
-  if (hash === 5) {
-    return {
-      iso,
-      readable,
-      indicator: 'booked',
-      label: 'Booked / Secured (Reserved by another client)',
-    };
-  }
-
-  if (
-    activeInquiryDates.has(iso) ||
-    weekday === 5 ||
-    weekday === 6 ||
-    hash === 3 ||
-    hash === 9 ||
-    hash === 15
-  ) {
+  if (activeInquiryDates.has(iso)) {
     return {
       iso,
       readable,
@@ -169,23 +125,23 @@ export function findClosestAvailableDates(
   count = 3,
   confirmedBookedDates: ReadonlySet<string> = new Set(),
   activeInquiryDates: ReadonlySet<string> = new Set(),
+  adminUnavailableDates: ReadonlySet<string> = new Set(),
 ): ConciergeDateEvaluation[] {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(targetIso)) return [];
-  const [y, m, d] = targetIso.split('-').map(Number);
-  const base = new Date(y, m - 1, d);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  if (!parseIsoParts(targetIso)) return [];
+  const todayIso = getManilaTodayIso();
 
   const results: ConciergeDateEvaluation[] = [];
   for (let offset = 1; offset <= 35 && results.length < count; offset += 1) {
     for (const sign of [1, -1]) {
       if (results.length >= count) break;
-      const candidate = new Date(base);
-      candidate.setDate(base.getDate() + offset * sign);
-      if (candidate < today) continue;
-      // Prefer non-Monday dates for ocular visits & celebrations
-      const iso = toIsoDate(candidate.getFullYear(), candidate.getMonth(), candidate.getDate());
-      const evalResult = evaluateConciergeDate(iso, confirmedBookedDates, activeInquiryDates);
+      const candidateIso = addDaysIso(targetIso, offset * sign);
+      if (candidateIso < todayIso) continue;
+      const evalResult = evaluateConciergeDate(
+        candidateIso,
+        confirmedBookedDates,
+        activeInquiryDates,
+        adminUnavailableDates,
+      );
       if (evalResult.indicator === 'available' || evalResult.indicator === 'inquired') {
         results.push(evalResult);
       }
@@ -475,10 +431,11 @@ export function buildMonthlyCalendarStatusReply(
   now = new Date(),
   confirmedBookedDates: ReadonlySet<string> = new Set(),
   activeInquiryDates: ReadonlySet<string> = new Set(),
+  adminUnavailableDates: ReadonlySet<string> = new Set(),
 ): ChatReply {
   const { year, monthIndex, monthName } = parseRequestedMonthYear(question, now);
-  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-  const todayIso = toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  const todayIso = getManilaTodayIso(now);
 
   const availableDays: string[] = [];
   const inquiredDays: string[] = [];
@@ -489,7 +446,12 @@ export function buildMonthlyCalendarStatusReply(
   for (let day = 1; day <= daysInMonth; day += 1) {
     const iso = toIsoDate(year, monthIndex, day);
     if (iso < todayIso) continue;
-    const status = evaluateConciergeDate(iso, confirmedBookedDates, activeInquiryDates);
+    const status = evaluateConciergeDate(
+      iso,
+      confirmedBookedDates,
+      activeInquiryDates,
+      adminUnavailableDates,
+    );
     const shortLabel = `${monthName.slice(0, 3)} ${day}`;
     if (status.indicator === 'booked') bookedDays.push(shortLabel);
     else if (status.indicator === 'holiday')

@@ -176,10 +176,6 @@ export function settingsErrorResponse(
   return Response.json(
     {
       error: fallback,
-      details:
-        process.env.NODE_ENV === 'development' && error instanceof Error
-          ? error.message
-          : undefined,
     },
     { status: 500 },
   );

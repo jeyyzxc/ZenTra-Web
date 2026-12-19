@@ -25,6 +25,17 @@ const nextConfig: NextConfig = {
         : process.env.ADMIN_ISOLATED_PREVIEW === '1'
           ? '.next/admin-preview'
           : '.next',
+  outputFileTracingExcludes: {
+    '/*': [
+      '.env*',
+      '.private-uploads/**/*',
+      'public/uploads/**/*',
+      'backups/**/*',
+      'outputs/**/*',
+      '**/*.pfx',
+      '**/*.p12',
+    ],
+  },
   devIndicators: false,
   poweredByHeader: false,
   serverExternalPackages: ['@prisma/client', '@prisma/adapter-pg', 'pg'],
@@ -58,14 +69,16 @@ const nextConfig: NextConfig = {
         source: '/:path*',
         headers: securityHeaders,
       },
-      ...['/developer/:path*', '/api/developer/:path*'].map((source) => ({
-        source,
-        headers: [
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
-        ],
-      })),
+      ...['/developer/:path*', '/api/developer/:path*', '/admin/:path*', '/api/admin/:path*'].map(
+        (source) => ({
+          source,
+          headers: [
+            { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+            { key: 'Referrer-Policy', value: 'no-referrer' },
+            { key: 'Cache-Control', value: 'private, no-store, max-age=0' },
+          ],
+        }),
+      ),
     ];
   },
 };

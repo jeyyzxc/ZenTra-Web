@@ -241,17 +241,17 @@
     transform var(--sidebar-duration) var(--sidebar-ease);
 }
 .brandName {
-  font-family: var(--font-zion-sahitya, Georgia, serif);
+  font-family: var(--font-zion-serif);
   font-size: var(--type-small);
-  font-weight: 700;
-  letter-spacing: 0.25px;
+  font-weight: var(--weight-emphasis);
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   white-space: nowrap;
 }
 .brandSubtitle {
   font-size: var(--type-caption);
-  font-weight: 700;
-  letter-spacing: 1.5px;
+  font-weight: var(--weight-label);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
 }

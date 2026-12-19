@@ -133,7 +133,7 @@ export default function BookingZionMapAndRecap(props: BookingZionMapAndRecapProp
             <Sparkles className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
           </span>
           <div>
-            <p className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+            <p className="font-sans text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Quick Recap &amp; What to Expect
             </p>
             <h3
@@ -172,10 +172,10 @@ export default function BookingZionMapAndRecap(props: BookingZionMapAndRecapProp
               className="flex flex-col rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] p-4"
             >
               <div className="flex items-center gap-2">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--palette-booklet-cover)] font-sans text-xs font-bold text-ink">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--palette-booklet-cover)] font-sans text-xs font-semibold tabular-nums text-ink">
                   {index + 1}
                 </span>
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.08em] text-ink">
+                <p className="font-sans text-xs font-semibold uppercase tracking-[0.06em] text-ink">
                   {step.title}
                 </p>
               </div>
@@ -196,7 +196,7 @@ export default function BookingZionMapAndRecap(props: BookingZionMapAndRecapProp
               <MapPin className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
             </span>
             <div>
-              <p className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+              <p className="font-sans text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                 Venue Location &amp; Directions
               </p>
               <h3
@@ -213,7 +213,7 @@ export default function BookingZionMapAndRecap(props: BookingZionMapAndRecapProp
             href={BRAND.maps.directionsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-4 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-2xs transition-colors hover:bg-[var(--palette-client-button-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-2xs transition-colors hover:bg-[var(--palette-client-button-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--palette-gold-ink)] focus-visible:ring-offset-2"
           >
             <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Open Pinpoint Map</span>
@@ -240,11 +240,11 @@ export default function BookingZionMapAndRecap(props: BookingZionMapAndRecapProp
                   aria-hidden="true"
                 />
                 <div className="font-sans text-xs leading-relaxed text-ink/80">
-                  <p className="font-bold uppercase tracking-[0.12em] text-ink">
+                  <p className="font-semibold uppercase tracking-[0.08em] text-ink">
                     Ocular Visit Hours
                   </p>
-                  <p className="mt-1">Tuesdays to Saturdays: 10:00 AM – 6:00 PM</p>
-                  <p>Sundays: 2:00 PM – 6:00 PM · Closed Mondays</p>
+                  <p className="mt-1 tabular-nums">Tuesdays to Saturdays: 10:00 AM – 6:00 PM</p>
+                  <p className="tabular-nums">Sundays: 2:00 PM – 6:00 PM · Closed Mondays</p>
                   <p className="mt-0.5 font-medium text-[var(--palette-gold-ink)]">
                     {BRAND.visits.notice}
                   </p>
@@ -257,7 +257,9 @@ export default function BookingZionMapAndRecap(props: BookingZionMapAndRecapProp
                   aria-hidden="true"
                 />
                 <div className="font-sans text-xs leading-relaxed text-ink/80">
-                  <p className="font-bold uppercase tracking-[0.12em] text-ink">Landmark Guide</p>
+                  <p className="font-semibold uppercase tracking-[0.08em] text-ink">
+                    Landmark Guide
+                  </p>
                   <p className="mt-1">{BRAND.directions[0]}</p>
                   <p className="mt-1">{BRAND.directions[2]}</p>
                 </div>

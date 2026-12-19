@@ -17,14 +17,14 @@ export function requireOutboundWebhookUrl(rawValue: string | undefined, label: s
     throw new Error(`${label} must be a valid URL.`);
   }
 
-  if (!['http:', 'https:'].includes(url.protocol)) {
+  if (url.username || url.password || !['http:', 'https:'].includes(url.protocol)) {
     throw new Error(`${label} must use HTTP or HTTPS.`);
   }
 
-  if (process.env.NODE_ENV === 'production') {
-    const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
+  const localHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
+  if (process.env.NODE_ENV === 'production' || !localHosts.has(url.hostname)) {
     if (url.protocol !== 'https:' || localHosts.has(url.hostname.toLowerCase())) {
-      throw new Error(`${label} must use a non-local HTTPS URL in production.`);
+      throw new Error(`${label} must use HTTPS outside local development.`);
     }
   }
 

@@ -29,6 +29,8 @@ import {
   validatePhone,
 } from '@/lib/booking/booking-helpers';
 import { evaluateConciergeDate } from '@/lib/chatbot/concierge-enhancements';
+import { PUBLIC_CALENDAR_MAX_FUTURE_YEARS } from '@/lib/public-calendar';
+import { useLiveZionCalendar } from '@/components/client/useLiveZionCalendar';
 import styles from './Chatbot.module.css';
 
 const MONTH_NAMES = [
@@ -364,6 +366,18 @@ export function ChatInlineDatePicker({
   placeholder?: string;
   onChange: (iso: string) => void;
 }) {
+  const { snapshot: liveSnapshot, calendarSets: liveSets } = useLiveZionCalendar();
+  const effectiveBookedDates = useMemo(() => {
+    if (liveSnapshot) return liveSets.bookedDates;
+    return confirmedBookedDates;
+  }, [liveSnapshot, liveSets.bookedDates, confirmedBookedDates]);
+  const effectiveInquiryDates = useMemo(() => {
+    if (liveSnapshot) {
+      return new Set<string>([...liveSets.pendingDates, ...liveSets.inquiredDates]);
+    }
+    return activeInquiryDates ?? new Set<string>();
+  }, [liveSnapshot, liveSets.pendingDates, liveSets.inquiredDates, activeInquiryDates]);
+
   const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : todayIso;
   const [initY, initM] = initialDate.split('-').map(Number);
   const [open, setOpen] = useState(false);
@@ -373,7 +387,7 @@ export function ChatInlineDatePicker({
   const [todayY, todayM] = todayIso.split('-').map(Number);
   const minYear = todayY || new Date().getFullYear();
   const minMonth = (todayM || 1) - 1;
-  const maxYear = minYear + 2;
+  const maxYear = minYear + PUBLIC_CALENDAR_MAX_FUTURE_YEARS;
 
   const yearOptions = useMemo(
     () => Array.from({ length: maxYear - minYear + 1 }, (_, i) => minYear + i),
@@ -403,7 +417,12 @@ export function ChatInlineDatePicker({
         note: todayClosedReason || 'Today is unavailable for viewing.',
       };
     }
-    const evalResult = evaluateConciergeDate(iso, confirmedBookedDates, activeInquiryDates);
+    const evalResult = evaluateConciergeDate(
+      iso,
+      effectiveBookedDates,
+      effectiveInquiryDates,
+      liveSets.unavailableDates,
+    );
     if (evalResult.indicator === 'booked') {
       return { selectable: false, kind: 'booked' as const, note: 'Booked' };
     }
@@ -421,7 +440,7 @@ export function ChatInlineDatePicker({
         note: evalResult.label || 'Unavailable',
       };
     }
-    if (!ocularMode && evalResult.indicator === 'inquired') {
+    if (evalResult.indicator === 'inquired') {
       return {
         selectable: true,
         kind: 'inquired' as const,
@@ -636,20 +655,24 @@ export function ChatInlineDatePicker({
               <span className={`${styles.calDayDot} ${styles.dotAvailable}`} />
               Open
             </span>
-            {!ocularMode ? (
-              <span className={styles.calLegendChip}>
-                <span className={`${styles.calDayDot} ${styles.dotInquired}`} />
-                High Demand
-              </span>
-            ) : null}
+            <span className={styles.calLegendChip}>
+              <span className={`${styles.calDayDot} ${styles.dotInquired}`} />
+              Inquired
+            </span>
             <span className={styles.calLegendChip}>
               <span className={`${styles.calDayDot} ${styles.dotBooked}`} />
               Booked
             </span>
             <span className={styles.calLegendChip}>
-              <span className={`${styles.calDayDot} ${styles.dotAdminUnavailable}`} />
-              {ocularMode ? 'Closed' : 'Unavailable'}
+              <span className={`${styles.calDayDot} ${styles.dotHoliday}`} />
+              Holiday
             </span>
+            {ocularMode ? (
+              <span className={styles.calLegendChip}>
+                <span className={`${styles.calDayDot} ${styles.dotAdminUnavailable}`} />
+                Closed Mon
+              </span>
+            ) : null}
           </div>
         </div>
       ) : null}

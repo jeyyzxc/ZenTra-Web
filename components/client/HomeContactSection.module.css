@@ -64,7 +64,7 @@
   margin: 0;
   font-family: var(--font-zion-serif);
   font-size: 1.05rem;
-  font-weight: var(--weight-semibold);
+  font-weight: var(--weight-heading);
   line-height: 1.25;
   color: var(--text-primary);
 }
@@ -93,7 +93,8 @@
   max-width: 100%;
   font-family: var(--font-zion-sans);
   font-size: var(--type-small);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
   line-height: 1.55;
   color: var(--text-primary);
   text-decoration: none;
@@ -132,7 +133,7 @@
 
 .hoursDays {
   font-size: var(--type-caption);
-  font-weight: 600;
+  font-weight: var(--weight-label);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-accent);
@@ -140,7 +141,8 @@
 
 .hoursTime {
   font-size: var(--type-small);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
@@ -162,7 +164,7 @@
   padding-top: 0.45rem;
   font-family: var(--font-zion-sans);
   font-size: var(--type-caption);
-  font-weight: 600;
+  font-weight: var(--weight-label);
   color: var(--text-accent);
   text-decoration: none;
 }

@@ -20,7 +20,7 @@ function renderPolicyParagraph(paragraph: string, key: number) {
   const trimmed = paragraph.trim();
   if (trimmed.startsWith('**') && trimmed.endsWith('**') && trimmed.length > 4) {
     return (
-      <p key={key} className="font-sans text-sm font-bold uppercase tracking-[0.12em] text-ink">
+      <p key={key} className="font-sans text-sm font-semibold uppercase tracking-[0.08em] text-ink">
         {trimmed.slice(2, -2)}
       </p>
     );
@@ -76,10 +76,10 @@ export default function PolicyDocumentView({
       <div className="mx-auto w-full max-w-[96rem] px-6 pt-20 sm:px-10 md:pt-24 lg:px-14 xl:px-16">
         <section className="flex flex-col items-center">
           <FadeIn direction="up" className="mb-12 text-center">
-            <span className="mb-5 inline-block rounded-full bg-gradient-to-r from-zion-accent to-[var(--palette-gold)] px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--palette-white)] shadow-md">
+            <span className="mb-5 inline-block rounded-full bg-gradient-to-r from-zion-accent to-[var(--palette-gold)] px-5 py-2 text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-white)] shadow-sm">
               {badge}
             </span>
-            <h2 className="mt-2 font-serif text-4xl text-ink md:text-5xl">{title}</h2>
+            <h2 className="mt-2 font-serif text-4xl font-normal text-ink md:text-5xl">{title}</h2>
             {intro ? (
               <p className="mx-auto mt-4 max-w-2xl font-sans text-base leading-relaxed text-muted md:text-lg">
                 {intro}
@@ -100,7 +100,7 @@ export default function PolicyDocumentView({
                   placeholder={searchPlaceholder}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  className="w-full rounded-full border-none bg-transparent py-3.5 pr-6 pl-14 font-serif text-lg text-ink outline-none placeholder:text-ink/50"
+                  className="w-full rounded-full border-none bg-transparent py-3.5 pr-6 pl-14 font-sans text-base text-ink outline-none placeholder:text-muted/80"
                 />
               </label>
             </div>
@@ -110,14 +110,14 @@ export default function PolicyDocumentView({
             {flatSections.length === 0 ? (
               <FadeIn direction="up" className="lg:col-span-2">
                 <div className="rounded-[2rem] border border-zion-accent/20 bg-surface/70 px-8 py-16 text-center shadow-[0_8px_30px_color-mix(in_srgb,var(--palette-night)_4%,transparent)] backdrop-blur-md">
-                  <p className="mb-2 font-serif text-2xl text-ink">{emptyTitle}</p>
-                  <p className="font-serif text-lg text-muted">
+                  <p className="mb-2 font-serif text-2xl font-medium text-ink">{emptyTitle}</p>
+                  <p className="font-sans text-base text-muted">
                     We couldn&apos;t find anything matching &ldquo;{search}&rdquo;.
                   </p>
                   <div className="mt-8 flex flex-wrap justify-center gap-4">
                     <Link
                       href="/contact"
-                      className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-3 text-sm font-bold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-[var(--palette-client-button-hover)]"
+                      className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-3 text-sm font-medium uppercase tracking-[0.1em] text-ink transition-colors duration-300 hover:bg-[var(--palette-client-button-hover)]"
                     >
                       Contact Us
                     </Link>
@@ -153,11 +153,11 @@ export default function PolicyDocumentView({
                         className="flex w-full items-center justify-between gap-6 p-7 text-left focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--focus-ring)] md:p-9 lg:p-10"
                       >
                         <div className="min-w-0">
-                          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-accent-ink transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none">
+                          <p className="mb-2 text-xs font-medium uppercase tracking-[0.12em] text-accent-ink transition-transform duration-300 group-hover:translate-x-0.5 motion-reduce:transition-none">
                             {item.categoryName}
                           </p>
                           <h3
-                            className={`font-serif text-xl transition-colors duration-300 md:text-2xl ${
+                            className={`font-sans text-lg font-medium transition-colors duration-300 md:text-xl ${
                               isOpen
                                 ? 'text-accent-ink'
                                 : 'text-ink group-hover:text-[var(--palette-gold-ink)]'
@@ -187,7 +187,7 @@ export default function PolicyDocumentView({
                         <div className="overflow-hidden">
                           <div className="border-t border-zion-accent/15 p-7 pt-4 md:p-9 md:pt-5 lg:p-10 lg:pt-6">
                             <div
-                              className={`space-y-4 font-serif text-lg leading-relaxed text-ink/80 transition-transform duration-500 ease-out motion-reduce:transition-none ${
+                              className={`space-y-4 font-sans text-base leading-[1.75] text-ink/90 transition-transform duration-500 ease-out motion-reduce:transition-none ${
                                 isOpen ? 'translate-y-0' : '-translate-y-2'
                               }`}
                             >

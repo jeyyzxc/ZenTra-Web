@@ -40,8 +40,8 @@
 
 .eyebrow {
   font-size: var(--type-caption);
-  font-weight: 700;
-  letter-spacing: 0.25em;
+  font-weight: var(--weight-label);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-accent);
 }
@@ -186,17 +186,17 @@
 
 .author {
   margin-top: 1.35rem;
-  font-family: var(--font-zion-sahitya);
+  font-family: var(--font-zion-serif);
   font-size: 1.25rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--text-primary);
 }
 
 .eventType {
   margin-top: 0.25rem;
   font-size: var(--type-caption);
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-weight: var(--weight-label);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-accent);
 }
@@ -204,7 +204,7 @@
 .eventDate {
   margin-top: 0.35rem;
   font-size: var(--type-caption);
-  font-weight: 600;
+  font-weight: var(--weight-regular);
   color: var(--text-muted);
 }
 
@@ -221,8 +221,8 @@
   background: transparent;
   padding: 0.75rem 1.75rem;
   font-size: var(--type-caption);
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  font-weight: var(--weight-label);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--text-primary);
   text-decoration: none;

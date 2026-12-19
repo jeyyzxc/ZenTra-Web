@@ -16,8 +16,8 @@ export async function GET(request: Request) {
       status: 200,
       headers: { 'cache-control': 'no-store' },
     });
-  } catch (error) {
-    console.error('[ocular-slots] Unable to read slot availability:', error);
+  } catch {
+    console.error('[ocular-slots] Unable to read slot availability.');
     return Response.json(
       { error: 'Unable to check ocular visit time slots right now.' },
       { status: 500 },

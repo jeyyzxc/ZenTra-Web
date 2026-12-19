@@ -404,10 +404,10 @@ export default function PackageFlipbook({
             ) : null}
           </div>
           <div className="absolute inset-x-3 bottom-2.5 text-[var(--palette-white)]">
-            <p className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-[var(--palette-cream)]">
+            <p className="font-sans text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-cream)]">
               {sectionLabel}
             </p>
-            <h3 className="font-serif text-xl font-semibold leading-tight text-[var(--palette-white)]">
+            <h3 className="font-serif text-xl font-medium leading-tight text-[var(--palette-white)]">
               {pkg.name}
             </h3>
           </div>
@@ -520,7 +520,7 @@ export default function PackageFlipbook({
                 {label} Packages Edition
               </h3>
               <div className="my-5 h-px w-16 bg-[var(--palette-booklet-cover)]" />
-              <p className="font-serif text-base leading-relaxed text-[var(--palette-muted)] sm:text-lg">
+              <p className="font-sans text-base leading-relaxed text-[var(--palette-muted)]">
                 Browse each bound page in this collection for official rates, guest-count tiers,
                 excess headcount fees, and complete venue, catering, styling, and coordination
                 inclusions.
@@ -528,7 +528,7 @@ export default function PackageFlipbook({
             </div>
 
             <div className="mt-8 rounded-2xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/60 p-5">
-              <p className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                 Zion Standard Privileges
               </p>
               <ul className="mt-3 space-y-2 font-sans text-sm text-ink">
@@ -631,17 +631,17 @@ export default function PackageFlipbook({
                   </span>
                 ) : null}
                 {pkg.scheduleRestriction ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-paper)]/95 px-3 py-1 font-sans text-xs font-bold text-ink">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-paper)]/95 px-3 py-1 font-sans text-xs font-semibold text-ink">
                     <Calendar size={13} aria-hidden="true" />
                     {pkg.scheduleRestriction}
                   </span>
                 ) : null}
               </div>
               <div className="absolute inset-x-4 bottom-3 text-[var(--palette-white)]">
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-cream)]">
+                <p className="font-sans text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-cream)]">
                   {sectionLabel}
                 </p>
-                <h3 className="font-serif text-2xl font-semibold text-[var(--palette-white)] sm:text-3xl">
+                <h3 className="font-serif text-2xl font-medium text-[var(--palette-white)] sm:text-3xl">
                   {pkg.name}
                 </h3>
               </div>
@@ -653,10 +653,10 @@ export default function PackageFlipbook({
 
             <div className={styles.pkgPricePanel}>
               <div className={styles.pkgPriceRow}>
-                <span className="font-serif text-3xl font-bold text-ink">
+                <span className="font-sans text-2xl font-semibold tabular-nums text-ink sm:text-3xl">
                   {formatPhp(activeTier?.price ?? pkg.price)}
                 </span>
-                <span className="font-sans text-sm font-bold text-[var(--palette-gold-ink)]">
+                <span className="font-sans text-sm font-medium text-[var(--palette-gold-ink)]">
                   Good for {activeTier?.label ?? `${pkg.paxIncluded} pax`}
                 </span>
               </div>
@@ -791,7 +791,7 @@ export default function PackageFlipbook({
                   </span>
                   <div>
                     <p className={styles.pageKicker}>Zion Events Place</p>
-                    <h2 className="font-serif text-lg font-semibold text-ink sm:text-xl">
+                    <h2 className="font-serif text-lg font-medium text-ink sm:text-xl">
                       {label} Official Package Flipbook
                     </h2>
                   </div>
@@ -984,10 +984,12 @@ export default function PackageFlipbook({
                 </>
               ) : (
                 <div className={styles.underlayInner}>
-                  <span className="font-sans text-xs uppercase tracking-[0.26em] text-[var(--palette-gold-ink)]">
+                  <span className="font-sans text-xs uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
                     Zion Events Place
                   </span>
-                  <span className="font-serif text-2xl text-ink">{label} Collection</span>
+                  <span className="font-serif text-2xl font-normal text-ink">
+                    {label} Collection
+                  </span>
                 </div>
               )}
             </div>
@@ -1008,7 +1010,7 @@ export default function PackageFlipbook({
               >
                 <span className={styles.spineCrease} aria-hidden="true" />
                 <span className={styles.innerFrame}>
-                  <span className="font-sans text-xs font-medium uppercase tracking-[0.28em] text-ink/75">
+                  <span className="font-sans text-xs font-medium uppercase tracking-[0.16em] text-ink/75">
                     Event Packages
                   </span>
 
@@ -1047,7 +1049,7 @@ export default function PackageFlipbook({
                 className={styles.coverBack}
               >
                 <span className={styles.coverBackInner}>
-                  <span className="font-sans text-xs uppercase tracking-[0.24em] text-[var(--palette-gold-ink)]/80">
+                  <span className="font-sans text-xs uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]/80">
                     Zion Events Place
                   </span>
                   <span className="relative flex w-full max-w-[10.5rem] items-center justify-center opacity-30">

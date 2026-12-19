@@ -1,3 +1,5 @@
+import { boundedSubmission } from '@/lib/submission-body';
+import { previewCookie } from '@/lib/attachment-access';
 import { ChatRequestError, createChatBudget, requireChatOrigin } from '@/lib/chatbot/request';
 import { PaymentProofError, storePaymentProofScreenshot } from '@/lib/payment-proof-storage';
 import { requireClientFeature, settingsErrorResponse } from '@/lib/system-settings';
@@ -14,7 +16,8 @@ export async function POST(request: Request) {
     consumeUploadBudget();
     await requireClientFeature('inquirySubmissions');
 
-    const formData = await request.formData();
+    const formData = await boundedSubmission(request, ['paymentProof']);
+    if (!(formData instanceof FormData)) throw new ChatRequestError('Please upload an image.', 415);
     const rawFile = formData.get('paymentProof');
     if (!(rawFile instanceof File) || rawFile.size <= 0) {
       return Response.json(
@@ -30,13 +33,13 @@ export async function POST(request: Request) {
 
     return Response.json(
       {
-        url: stored.publicUrl,
+        url: stored.accessUrl,
         fileName: stored.originalFilename,
         mimeType: stored.mimeType,
         byteSize: stored.byteSize,
         checksum: stored.checksum,
       },
-      { status: 201, headers },
+      { status: 201, headers: { ...headers, 'Set-Cookie': previewCookie(stored.accessUrl) } },
     );
   } catch (error) {
     if (error instanceof ChatRequestError) {
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.name === 'ClientFeatureDisabledError') {
       return settingsErrorResponse(error, 'Unable to upload payment proof right now.');
     }
-    console.error('[payment-proof] Upload failed:', error);
+    console.error('[payment-proof] Upload failed.');
     return Response.json(
       { error: 'Unable to upload payment screenshot right now. Please try again.' },
       { status: 500, headers },

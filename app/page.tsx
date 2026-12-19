@@ -1,6 +1,7 @@
 import HeroSection from '@/components/client/HeroSection';
 import SpacesSection from '@/components/client/SpacesSection';
 import FeaturesSection from '@/components/client/FeaturesSection';
+import HomeCalendarSection from '@/components/client/HomeCalendarSection';
 import TestimonialSection from '@/components/client/TestimonialSection';
 import HomeFaqSection from '@/components/client/HomeFaqSection';
 import HomeContactSection from '@/components/client/HomeContactSection';
@@ -24,6 +25,9 @@ export default function Home() {
         </FadeIn>
         <FadeIn direction="up">
           <FeaturesSection />
+        </FadeIn>
+        <FadeIn direction="up">
+          <HomeCalendarSection />
         </FadeIn>
         <FadeIn direction="up">
           <TestimonialSection />

@@ -1,4 +1,5 @@
 node_modules/
+.vs/
 .next/
 .next-*/
 out/
@@ -7,6 +8,7 @@ coverage/
 outputs/
 .codex-*/
 public/
+.private-uploads/
 package-lock.json
 next-env.d.ts
 *.tsbuildinfo

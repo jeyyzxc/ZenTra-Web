@@ -27,6 +27,19 @@ const SENSITIVE_FIELD_TERMS = [
   'accessToken',
   'refreshToken',
   'creditCard',
+  'cookie',
+  'authorization',
+  'privateKey',
+  'serviceRole',
+  'databaseUrl',
+  'postgresUrl',
+  'directUrl',
+  'webhookUrl',
+  'paymentVerification',
+  'visitorPhoto',
+  'proofUrl',
+  'editCode',
+  'errorMessage',
 ].map((field) => field.toLowerCase());
 function getHeader(headers: HeadersLike, key: string): string | null {
   if (!headers) {
@@ -42,7 +55,7 @@ function getHeader(headers: HeadersLike, key: string): string | null {
   return value ?? null;
 }
 function isSensitiveField(key: string) {
-  const normalizedKey = key.toLowerCase();
+  const normalizedKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
   return SENSITIVE_FIELD_TERMS.some((field) => normalizedKey.includes(field));
 }
 function serializeAuditValue(value: unknown): unknown {
@@ -59,10 +72,7 @@ function serializeAuditValue(value: unknown): unknown {
     return undefined;
   }
   if (value instanceof Error) {
-    return {
-      name: value.name,
-      message: value.message,
-    };
+    return errorMetadata(value);
   }
   if (Array.isArray(value)) {
     return value.map((item) => serializeAuditValue(item)).filter((item) => item !== undefined);
@@ -145,14 +155,8 @@ export function systemAuditActor(): Pick<AuditLogInput, 'userId' | 'userName' | 
   };
 }
 export function errorMetadata(error: unknown): Record<string, unknown> {
-  if (error instanceof Error) {
-    return {
-      errorName: error.name,
-      errorMessage: error.message,
-    };
-  }
   return {
-    errorMessage: String(error),
+    errorName: error instanceof Error && /^[a-zA-Z]+Error$/.test(error.name) ? error.name : 'Error',
   };
 }
 export async function createAuditLog(input: AuditLogInput): Promise<void> {
@@ -177,7 +181,7 @@ export async function createAuditLog(input: AuditLogInput): Promise<void> {
         source: input.source ?? null,
       },
     });
-  } catch (error) {
-    console.error('Audit logging failed:', error);
+  } catch {
+    console.error('Audit logging failed.');
   }
 }

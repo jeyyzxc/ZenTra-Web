@@ -33,6 +33,12 @@ const trackedFiles = execFileSync('git', ['ls-files', '-z'], { cwd: root, encodi
 );
 for (const file of trackedFiles) {
   if (
+    /(?:^|\/)\.env(?:$|\.)|\.(?:key|pem|pfx|p12|dump)$|(?:^|\/)\.private-uploads\//i.test(file) &&
+    file !== '.env.example'
+  ) {
+    failures.push('Private credential or runtime storage file is tracked by Git.');
+  }
+  if (
     stalePaths.some((directory) => file === directory || file.startsWith(`${directory}/`)) ||
     /(?:^|\/)\.codex-[^/]+\//.test(file) ||
     /\.tsbuildinfo$/.test(file)
@@ -40,6 +46,26 @@ for (const file of trackedFiles) {
     failures.push(`Generated artifact must not be tracked: ${file}`);
   }
 }
+
+function checkPublicDirectory(directory) {
+  for (const file of readdirSync(directory, { withFileTypes: true })) {
+    const location = path.join(directory, file.name);
+    if (file.isSymbolicLink()) {
+      failures.push('Public assets must not link outside the public folder.');
+    } else if (file.isDirectory()) {
+      checkPublicDirectory(location);
+    } else if (
+      file.name !== '.gitkeep' &&
+      (/^(?:uploads|\.private-uploads)[\\/]/i.test(
+        path.relative(path.join(root, 'public'), location),
+      ) ||
+        /^\.env|\.(?:key|pem|pfx|p12|dump|sql|log|bak)$/i.test(file.name))
+    ) {
+      failures.push('Remove sensitive files or runtime uploads from public assets.');
+    }
+  }
+}
+checkPublicDirectory(path.join(root, 'public'));
 
 const starterAssets = ['file.svg', 'globe.svg', 'next.svg', 'vercel.svg', 'window.svg'];
 for (const asset of starterAssets) {

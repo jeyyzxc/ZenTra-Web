@@ -149,7 +149,7 @@ export default function Navbar() {
                     <button
                       aria-expanded={isExpanded}
                       aria-controls="package-navigation-items"
-                      className={`inline-flex min-h-11 items-center gap-2 bg-transparent py-1.5 text-right font-sans text-[0.95rem] font-medium uppercase tracking-[0.13em] transition-all duration-300 hover:-translate-x-1 hover:text-[var(--palette-client-button)] sm:py-2 sm:text-lg sm:tracking-[0.2em] ${
+                      className={`inline-flex min-h-11 items-center gap-2 bg-transparent py-1.5 text-right font-sans text-[0.95rem] font-medium uppercase tracking-[0.11em] transition-all duration-300 hover:-translate-x-1 hover:text-[var(--palette-client-button)] sm:py-2 sm:text-lg sm:tracking-[0.14em] ${
                         isActive || isExpanded
                           ? 'font-semibold text-[var(--palette-client-button)]'
                           : 'text-ink'
@@ -179,7 +179,7 @@ export default function Navbar() {
                     <Link
                       href={item.href}
                       aria-current={isActive ? 'page' : undefined}
-                      className={`inline-flex min-h-11 items-center bg-transparent py-1.5 text-right font-sans text-[0.95rem] font-medium uppercase tracking-[0.13em] transition-all duration-300 hover:-translate-x-1 hover:text-[var(--palette-client-button)] sm:py-2 sm:text-lg sm:tracking-[0.2em] ${
+                      className={`inline-flex min-h-11 items-center bg-transparent py-1.5 text-right font-sans text-[0.95rem] font-medium uppercase tracking-[0.11em] transition-all duration-300 hover:-translate-x-1 hover:text-[var(--palette-client-button)] sm:py-2 sm:text-lg sm:tracking-[0.14em] ${
                         isActive ? 'font-semibold text-[var(--palette-client-button)]' : 'text-ink'
                       }`}
                       onClick={closeMenu}
@@ -229,7 +229,7 @@ export default function Navbar() {
             href="/booking"
             data-cta-button="true"
             aria-current={pathname === '/booking' ? 'page' : undefined}
-            className="group relative inline-flex min-h-12 w-full items-center justify-center gap-4 overflow-hidden border border-[var(--palette-client-button)] bg-transparent px-6 py-3 font-sans text-[0.95rem] font-medium uppercase tracking-[0.2em] text-ink no-underline transition-[background-color,color,border-color] duration-300 hover:border-[var(--palette-client-button)] motion-reduce:transition-none sm:text-base"
+            className="group relative inline-flex min-h-12 w-full items-center justify-center gap-4 overflow-hidden border border-[var(--palette-client-button)] bg-transparent px-6 py-3 font-sans text-[0.95rem] font-medium uppercase tracking-[0.12em] text-ink no-underline transition-[background-color,color,border-color] duration-300 hover:border-[var(--palette-client-button)] motion-reduce:transition-none sm:text-base"
             onClick={closeMenu}
             tabIndex={isMenuOpen ? 0 : -1}
           >

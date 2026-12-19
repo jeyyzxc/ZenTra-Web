@@ -1,8 +1,8 @@
 import 'server-only';
 
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
-import path from 'node:path';
+import { writeAttachment } from '@/lib/private-storage';
+import type { AttachmentCategory } from '@/lib/attachment-path';
 
 import { isAllowedPaymentProofMimeType, PAYMENT_PROOF_MAX_BYTES } from '@/config/payment-channels';
 
@@ -24,7 +24,7 @@ export interface StoredPaymentProof {
   mimeType: string;
   originalFilename: string;
   byteSize: number;
-  publicUrl: string;
+  accessUrl: string;
 }
 
 function cleanSegment(value: string, fallback: string) {
@@ -35,10 +35,6 @@ function cleanSegment(value: string, fallback: string) {
       .replace(/^-+|-+$/g, '')
       .slice(0, 96) || fallback
   );
-}
-
-function encodedObjectPath(objectPath: string) {
-  return objectPath.split('/').map(encodeURIComponent).join('/');
 }
 
 function extensionForMimeType(mimeType: string): string {
@@ -104,7 +100,7 @@ export async function validateClientImageFile(
   }
 
   if (file.size > PAYMENT_PROOF_MAX_BYTES) {
-    throw new PaymentProofError(`${label} must not exceed 5 MB.`, 400);
+    throw new PaymentProofError(`${label} must not exceed 4 MB.`, 400);
   }
 
   const arrayBuffer = await file.arrayBuffer();
@@ -149,133 +145,27 @@ export async function validatePaymentProofFile(file: File): Promise<{
   });
 }
 
-function supabaseStorageConfig() {
-  const url = process.env.SUPABASE_URL?.replace(/\/+$/, '');
-  const serviceRoleKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const bucket =
-    process.env.SUPABASE_PAYMENT_PROOFS_BUCKET ||
-    process.env.SUPABASE_TESTIMONY_PHOTOS_BUCKET ||
-    'payment-proofs';
-
-  if (!url || !serviceRoleKey) {
-    return null;
-  }
-
-  return { url, serviceRoleKey, bucket };
-}
-
-async function tryUploadToSupabase(input: {
-  objectPath: string;
-  bytes: Buffer;
-  mimeType: string;
-}): Promise<{ bucket: string; publicUrl: string } | null> {
-  const config = supabaseStorageConfig();
-  if (!config) return null;
-
-  try {
-    const response = await fetch(
-      `${config.url}/storage/v1/object/${encodeURIComponent(config.bucket)}/${encodedObjectPath(input.objectPath)}`,
-      {
-        method: 'POST',
-        headers: {
-          apikey: config.serviceRoleKey,
-          Authorization: `Bearer ${config.serviceRoleKey}`,
-          'Content-Type': input.mimeType,
-          'x-upsert': 'false',
-        },
-        body: new Uint8Array(input.bytes),
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
-
-    if (!response.ok) {
-      return null;
-    }
-
-    return {
-      bucket: config.bucket,
-      publicUrl: `${config.url}/storage/v1/object/public/${encodeURIComponent(config.bucket)}/${encodedObjectPath(input.objectPath)}`,
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function persistLocally(input: {
-  category: 'payment-proofs' | 'visitor-photos';
-  folder: string;
-  fileName: string;
-  bytes: Buffer;
-}): Promise<{ bucket: string; objectPath: string; publicUrl: string }> {
-  const relativeDir = path.join('public', 'uploads', input.category, input.folder);
-  const absoluteDir = path.join(process.cwd(), relativeDir);
-  await mkdir(absoluteDir, { recursive: true });
-  await writeFile(path.join(absoluteDir, input.fileName), input.bytes);
-
-  const objectPath = `${input.category}/${input.folder}/${input.fileName}`;
-  return {
-    bucket: 'local-uploads',
-    objectPath,
-    publicUrl: `/uploads/${objectPath}`,
-  };
-}
-
 export async function storeClientImageUpload(input: {
   file: File;
-  category: 'payment-proofs' | 'visitor-photos';
-  reference: string;
+  category: AttachmentCategory;
   label: string;
   defaultBaseName: string;
 }): Promise<StoredPaymentProof> {
-  const validated = await validateClientImageFile(input.file, {
-    label: input.label,
-    defaultBaseName: input.defaultBaseName,
-  });
-  const safeFolder = cleanSegment(input.reference || input.defaultBaseName, input.defaultBaseName);
-  const ext = path.extname(validated.originalFilename) || extensionForMimeType(validated.mimeType);
-  const baseName = cleanSegment(
-    validated.originalFilename.replace(/\.[^.]+$/, ''),
-    input.defaultBaseName,
-  );
-  const uniqueFileName = `${Date.now()}-${randomUUID().slice(0, 8)}-${baseName}${ext}`;
-  const objectPath = `${input.category}/${safeFolder}/${uniqueFileName}`;
-
-  const remote = await tryUploadToSupabase({
-    objectPath,
-    bytes: validated.bytes,
-    mimeType: validated.mimeType,
-  });
-
-  if (remote) {
+  const { bytes, ...metadata } = await validateClientImageFile(input.file, input);
+  const name = randomUUID() + extensionForMimeType(metadata.mimeType);
+  try {
+    const stored = await writeAttachment(input.category, name, bytes, metadata.mimeType);
     return {
-      provider: 'supabase',
-      bucket: remote.bucket,
-      objectPath,
-      checksum: validated.checksum,
-      mimeType: validated.mimeType,
-      originalFilename: validated.originalFilename,
-      byteSize: validated.byteSize,
-      publicUrl: remote.publicUrl,
+      ...metadata,
+      ...stored,
+      accessUrl: '/api/attachments/' + stored.objectPath,
     };
+  } catch {
+    throw new PaymentProofError(
+      'Secure image storage is unavailable. Please try again later.',
+      503,
+    );
   }
-
-  const local = await persistLocally({
-    category: input.category,
-    folder: safeFolder,
-    fileName: uniqueFileName,
-    bytes: validated.bytes,
-  });
-
-  return {
-    provider: 'local',
-    bucket: local.bucket,
-    objectPath: local.objectPath,
-    checksum: validated.checksum,
-    mimeType: validated.mimeType,
-    originalFilename: validated.originalFilename,
-    byteSize: validated.byteSize,
-    publicUrl: local.publicUrl,
-  };
 }
 
 export async function storePaymentProofScreenshot(input: {
@@ -285,7 +175,6 @@ export async function storePaymentProofScreenshot(input: {
   return storeClientImageUpload({
     file: input.file,
     category: 'payment-proofs',
-    reference: input.bookingReference || 'booking',
     label: 'Payment proof screenshot',
     defaultBaseName: 'payment-proof',
   });
@@ -298,7 +187,6 @@ export async function storeVisitorIdentificationPhoto(input: {
   return storeClientImageUpload({
     file: input.file,
     category: 'visitor-photos',
-    reference: input.visitReference || 'ocular-visit',
     label: 'Visitor identification photo',
     defaultBaseName: 'visitor-photo',
   });

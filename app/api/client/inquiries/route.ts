@@ -1,3 +1,4 @@
+import { previewCookie } from '@/lib/attachment-access';
 import { after } from 'next/server';
 import { inquiryErrorResponse, submitInquiry } from '@/lib/inquiry-service';
 import { requireClientFeature, settingsErrorResponse } from '@/lib/system-settings';
@@ -38,7 +39,10 @@ export async function POST(request: Request) {
       });
       after(() => deliverOperationalWebhook(workflow.id));
     }
-    return Response.json(response, { status: 201 });
+    const headers = new Headers({ 'Cache-Control': 'private, no-store' });
+    const path = result.paymentProof?.url || result.visitorPhoto?.url;
+    if (path) headers.set('Set-Cookie', previewCookie(path));
+    return Response.json(response, { status: 201, headers });
   } catch (error) {
     if (error instanceof Error && error.name === 'ClientFeatureDisabledError') {
       return settingsErrorResponse(error, 'Unable to submit your inquiry.');

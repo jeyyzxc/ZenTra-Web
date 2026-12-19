@@ -12,6 +12,10 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # Verification uses isolated test databases. The production build collects
+      # server modules but must not require real cloud database credentials.
+      DATABASE_URL: postgresql://localhost:5432/verify
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

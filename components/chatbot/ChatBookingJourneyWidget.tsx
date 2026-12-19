@@ -50,6 +50,7 @@ import {
   VENUE_ONLY_CART_ELECTRICITY_FEE,
 } from '@/lib/booking/package-recommendations';
 import { evaluateConciergeDate } from '@/lib/chatbot/concierge-enhancements';
+import { useLiveZionCalendar } from '@/components/client/useLiveZionCalendar';
 import type { ChatReplyWidget, ReceptionistAction } from '@/lib/chatbot/types';
 import {
   ChatContactFieldSet,
@@ -185,8 +186,15 @@ export function ChatBookingJourneyWidget({
   }, [qrLightboxOpen]);
 
   const isVenueOnly = eventType === 'Venue Only';
-  const bookedSet = useMemo(() => new Set(data.confirmedBookedDates), [data.confirmedBookedDates]);
-  const inquiredSet = useMemo(() => new Set(data.activeInquiryDates), [data.activeInquiryDates]);
+  const { calendarSets: liveCalendar } = useLiveZionCalendar({
+    initialBookedDates: data.confirmedBookedDates,
+    initialInquiredDates: data.activeInquiryDates,
+  });
+  const bookedSet = liveCalendar.bookedDates;
+  const inquiredSet = useMemo(
+    () => new Set<string>([...liveCalendar.pendingDates, ...liveCalendar.inquiredDates]),
+    [liveCalendar.pendingDates, liveCalendar.inquiredDates],
+  );
   const budgetOptions = useMemo(() => getBudgetRangesForEvent(eventType || 'Wedding'), [eventType]);
   const effectiveBudget = budgetRange || budgetOptions[0]?.id || 'Flexible / Open to Proposal';
 
@@ -232,7 +240,12 @@ export function ChatBookingJourneyWidget({
     if (iso < data.todayIso) {
       return 'Please choose today or an upcoming open date.';
     }
-    const evaluated = evaluateConciergeDate(iso, bookedSet, inquiredSet);
+    const evaluated = evaluateConciergeDate(
+      iso,
+      bookedSet,
+      inquiredSet,
+      liveCalendar.unavailableDates,
+    );
     if (evaluated.indicator !== 'available' && evaluated.indicator !== 'inquired') {
       return `${evaluated.readable} is unavailable (${evaluated.label}).`;
     }
@@ -945,7 +958,7 @@ export function ChatBookingJourneyWidget({
               <div className={styles.photoUploadHeader}>
                 <span className={styles.formLabel}>Payment Confirmation Screenshot</span>
               </div>
-              <p className={styles.photoUploadHint}>PNG, JPG, or WebP up to 5 MB.</p>
+              <p className={styles.photoUploadHint}>PNG, JPG, or WebP up to 4 MB.</p>
 
               {proofPreviewUrl ? (
                 <div className={styles.photoUploadPreviewRow}>

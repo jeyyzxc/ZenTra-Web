@@ -17,6 +17,8 @@ import {
   formatReadableIsoDate,
 } from '@/lib/chatbot/concierge-enhancements';
 import type { ChatReplyWidget, ReceptionistAction } from '@/lib/chatbot/types';
+import { PUBLIC_CALENDAR_MAX_FUTURE_YEARS } from '@/lib/public-calendar';
+import { useLiveZionCalendar } from '@/components/client/useLiveZionCalendar';
 import styles from './Chatbot.module.css';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
@@ -68,13 +70,18 @@ export function ChatCalendarWidget({
   const isBookingDateMode = data.mode === 'select_booking_date';
   const isStepDateMode = isInquiryDateMode || isBookingDateMode;
 
-  const today = useMemo(() => new Date(), []);
-  const todayIso = useMemo(
-    () => toIsoDate(today.getFullYear(), today.getMonth(), today.getDate()),
-    [today],
+  const { calendarSets, todayIso } = useLiveZionCalendar({
+    initialBookedDates: data.confirmedBookedDates,
+    initialInquiredDates: data.activeInquiryDates,
+  });
+
+  const [todayYear, todayMonthOneBased] = useMemo(
+    () => todayIso.split('-').map(Number) as [number, number, number],
+    [todayIso],
   );
-  const minYear = today.getFullYear();
-  const maxYear = today.getFullYear() + 2;
+  const todayMonthIndex = todayMonthOneBased - 1;
+  const minYear = todayYear;
+  const maxYear = todayYear + PUBLIC_CALENDAR_MAX_FUTURE_YEARS;
 
   const [viewYear, setViewYear] = useState(Math.min(Math.max(data.initialYear, minYear), maxYear));
   const [viewMonth, setViewMonth] = useState(data.initialMonth);
@@ -82,13 +89,11 @@ export function ChatCalendarWidget({
     data.selectedDate || data.highlightedDate || (isSiteVisitMode ? todayIso : ''),
   );
 
-  const confirmedBookedSet = useMemo(
-    () => new Set(data.confirmedBookedDates),
-    [data.confirmedBookedDates],
-  );
+  const confirmedBookedSet = calendarSets.bookedDates;
+  const adminUnavailableSet = calendarSets.unavailableDates;
   const activeInquirySet = useMemo(
-    () => new Set(data.activeInquiryDates),
-    [data.activeInquiryDates],
+    () => new Set<string>([...calendarSets.pendingDates, ...calendarSets.inquiredDates]),
+    [calendarSets.pendingDates, calendarSets.inquiredDates],
   );
 
   const yearOptions = useMemo(() => {
@@ -109,7 +114,12 @@ export function ChatCalendarWidget({
       const iso = toIsoDate(viewYear, viewMonth, day);
       if (iso >= todayIso) {
         const closedMon = isSiteVisitMode && isMondayIso(iso);
-        const evalResult = evaluateConciergeDate(iso, confirmedBookedSet, activeInquirySet);
+        const evalResult = evaluateConciergeDate(
+          iso,
+          confirmedBookedSet,
+          activeInquirySet,
+          adminUnavailableSet,
+        );
         if (
           !closedMon &&
           (evalResult.indicator === 'available' || evalResult.indicator === 'inquired')
@@ -119,16 +129,31 @@ export function ChatCalendarWidget({
       }
     }
     return { cells: list, openCountInMonth: openCount };
-  }, [viewYear, viewMonth, todayIso, isSiteVisitMode, confirmedBookedSet, activeInquirySet]);
+  }, [
+    viewYear,
+    viewMonth,
+    todayIso,
+    isSiteVisitMode,
+    confirmedBookedSet,
+    activeInquirySet,
+    adminUnavailableSet,
+  ]);
 
   const pickedEval = useMemo(
     () =>
-      pickedIso ? evaluateConciergeDate(pickedIso, confirmedBookedSet, activeInquirySet) : null,
-    [pickedIso, confirmedBookedSet, activeInquirySet],
+      pickedIso
+        ? evaluateConciergeDate(
+            pickedIso,
+            confirmedBookedSet,
+            activeInquirySet,
+            adminUnavailableSet,
+          )
+        : null,
+    [pickedIso, confirmedBookedSet, activeInquirySet, adminUnavailableSet],
   );
 
-  const isViewingCurrentMonth = viewYear === today.getFullYear() && viewMonth === today.getMonth();
-  const canGoPrev = viewYear > minYear || (viewYear === minYear && viewMonth > today.getMonth());
+  const isViewingCurrentMonth = viewYear === todayYear && viewMonth === todayMonthIndex;
+  const canGoPrev = viewYear > minYear || (viewYear === minYear && viewMonth > todayMonthIndex);
   const canGoNext = viewYear < maxYear || (viewYear === maxYear && viewMonth < 11);
 
   const goPrevMonth = () => {
@@ -152,8 +177,8 @@ export function ChatCalendarWidget({
   };
 
   const jumpToToday = () => {
-    setViewYear(today.getFullYear());
-    setViewMonth(today.getMonth());
+    setViewYear(todayYear);
+    setViewMonth(todayMonthIndex);
   };
 
   const jumpToNextOpenDate = () => {
@@ -164,6 +189,7 @@ export function ChatCalendarWidget({
       8,
       confirmedBookedSet,
       activeInquirySet,
+      adminUnavailableSet,
     );
     const nextOpen = candidates.find(
       (item) => item.iso >= todayIso && (!isSiteVisitMode || !isMondayIso(item.iso)),
@@ -301,7 +327,7 @@ export function ChatCalendarWidget({
                   <option
                     key={name}
                     value={index}
-                    disabled={viewYear === minYear && index < today.getMonth()}
+                    disabled={viewYear === minYear && index < todayMonthIndex}
                   >
                     {name}
                   </option>
@@ -324,8 +350,8 @@ export function ChatCalendarWidget({
                 onChange={(event) => {
                   const nextYear = Number(event.target.value);
                   setViewYear(nextYear);
-                  if (nextYear === minYear && viewMonth < today.getMonth()) {
-                    setViewMonth(today.getMonth());
+                  if (nextYear === minYear && viewMonth < todayMonthIndex) {
+                    setViewMonth(todayMonthIndex);
                   }
                 }}
               >
@@ -380,11 +406,7 @@ export function ChatCalendarWidget({
             ))}
           </div>
 
-          <div
-            className={styles.calDaysGrid}
-            role="grid"
-            aria-label={`${MONTH_NAMES[viewMonth]} ${viewYear}`}
-          >
+          <div className={styles.calDaysGrid} aria-label={`${MONTH_NAMES[viewMonth]} ${viewYear}`}>
             {cells.map((day, index) => {
               if (day === null) {
                 return (
@@ -401,7 +423,12 @@ export function ChatCalendarWidget({
               const isSelected = iso === pickedIso;
               const isToday = iso === todayIso;
               const isClosedMonday = isSiteVisitMode && !isPast && isMondayIso(iso);
-              const status = evaluateConciergeDate(iso, confirmedBookedSet, activeInquirySet);
+              const status = evaluateConciergeDate(
+                iso,
+                confirmedBookedSet,
+                activeInquirySet,
+                adminUnavailableSet,
+              );
               const isBlocked =
                 isPast ||
                 isClosedMonday ||
@@ -489,13 +516,15 @@ export function ChatCalendarWidget({
             <span className={`${styles.calDayDot} ${styles.dotHoliday}`} aria-hidden="true" />
             Holiday
           </span>
-          <span className={styles.calLegendChip}>
-            <span
-              className={`${styles.calDayDot} ${styles.dotAdminUnavailable}`}
-              aria-hidden="true"
-            />
-            {isSiteVisitMode ? 'Closed Mon' : 'Hold'}
-          </span>
+          {isSiteVisitMode || adminUnavailableSet.size > 0 ? (
+            <span className={styles.calLegendChip}>
+              <span
+                className={`${styles.calDayDot} ${styles.dotAdminUnavailable}`}
+                aria-hidden="true"
+              />
+              {isSiteVisitMode ? 'Closed Mon' : 'Admin Hold'}
+            </span>
+          ) : null}
         </div>
 
         {/* Live Selection Detail & Action Footer */}

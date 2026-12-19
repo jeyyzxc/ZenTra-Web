@@ -89,7 +89,7 @@ export function handlePublicContentError(error: unknown) {
       { status: 409 },
     );
   }
-  console.error('Public content request failed:', error);
+  console.error('Public content request failed.');
   return Response.json(
     { success: false, error: 'Public content request failed.' },
     { status: 500 },

@@ -34,7 +34,7 @@ export default function Footer() {
 
             {/* Middle 1: Explore Links */}
             <div className="flex flex-col gap-3 items-start text-left md:col-span-2 md:pl-4 lg:pl-16 xl:pl-20">
-              <p className="font-sans text-neutral-600 text-sm md:text-base font-bold uppercase mb-1 drop-shadow-sm">
+              <p className="font-sans text-neutral-600 text-xs md:text-sm font-semibold uppercase tracking-[0.1em] mb-1">
                 EXPLORE
               </p>
               <div className="flex flex-col gap-2 items-start">
@@ -70,7 +70,7 @@ export default function Footer() {
               <div className="flex min-w-0 flex-col items-start gap-5 sm:flex-row sm:items-stretch sm:gap-3 md:gap-4">
                 {/* Address (Left) */}
                 <div className="flex flex-col gap-2">
-                  <p className="font-sans text-neutral-600 text-sm md:text-base font-bold uppercase drop-shadow-sm">
+                  <p className="font-sans text-neutral-600 text-xs md:text-sm font-semibold uppercase tracking-[0.1em]">
                     VISIT US
                   </p>
                   <div className="flex flex-col text-neutral-900 text-sm md:text-base font-sans leading-relaxed">
@@ -85,19 +85,19 @@ export default function Footer() {
 
                 {/* Contact (Right) */}
                 <div className="flex flex-col gap-2">
-                  <p className="font-sans text-neutral-600 text-sm md:text-base font-bold uppercase drop-shadow-sm">
+                  <p className="font-sans text-neutral-600 text-xs md:text-sm font-semibold uppercase tracking-[0.1em]">
                     CONTACT US
                   </p>
                   <div className="flex flex-col gap-1 text-neutral-900 text-sm md:text-base font-sans leading-relaxed">
                     <a
                       href={BRAND.contact.phoneHref}
-                      className="relative transition-all duration-300 hover:translate-x-1.5 opacity-80 hover:opacity-100 hover:text-[var(--palette-gold-hover)] w-fit after:content-[''] after:absolute after:w-full after:scale-x-0 after:h-[1px] after:-bottom-0.5 after:left-0 after:bg-[var(--palette-gold-hover)] after:origin-bottom-right hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300"
+                      className="relative tabular-nums transition-all duration-300 hover:translate-x-1.5 opacity-90 hover:opacity-100 hover:text-[var(--palette-gold-hover)] w-fit after:content-[''] after:absolute after:w-full after:scale-x-0 after:h-[1px] after:-bottom-0.5 after:left-0 after:bg-[var(--palette-gold-hover)] after:origin-bottom-right hover:after:origin-bottom-left hover:after:scale-x-100 after:transition-transform after:duration-300"
                     >
                       Tel: {BRAND.contact.phone}
                     </a>
                     <a
                       href={BRAND.contact.emailHref}
-                      className="relative w-fit break-all opacity-80 transition-all duration-300 hover:translate-x-1.5 hover:text-[var(--palette-gold-hover)] hover:opacity-100 after:absolute after:-bottom-0.5 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 after:bg-[var(--palette-gold-hover)] after:transition-transform after:duration-300 after:content-[''] hover:after:origin-bottom-left hover:after:scale-x-100"
+                      className="relative w-fit break-all opacity-90 transition-all duration-300 hover:translate-x-1.5 hover:text-[var(--palette-gold-hover)] hover:opacity-100 after:absolute after:-bottom-0.5 after:left-0 after:h-[1px] after:w-full after:origin-bottom-right after:scale-x-0 after:bg-[var(--palette-gold-hover)] after:transition-transform after:duration-300 after:content-[''] hover:after:origin-bottom-left hover:after:scale-x-100"
                     >
                       {BRAND.contact.email}
                     </a>
@@ -109,7 +109,7 @@ export default function Footer() {
             {/* Right: Socials */}
             <div className="flex flex-col gap-3 items-start text-left md:col-span-2 md:items-end md:text-right md:justify-self-end">
               <div className="flex flex-col gap-1 md:items-end">
-                <p className="font-sans text-neutral-600 text-sm md:text-base font-bold uppercase drop-shadow-sm">
+                <p className="font-sans text-neutral-600 text-xs md:text-sm font-semibold uppercase tracking-[0.1em]">
                   FOLLOW US
                 </p>
                 <p className="text-neutral-900 text-sm md:text-base font-sans opacity-90">
@@ -129,9 +129,9 @@ export default function Footer() {
               aria-hidden="true"
               className="hidden h-3.5 w-px bg-neutral-900/20 dark:bg-[var(--palette-night-border)] sm:inline-block"
             />
-            <p className="inline-flex flex-wrap items-baseline justify-center gap-1 text-xs tracking-[0.03em] text-neutral-600 dark:text-muted sm:text-sm">
+            <p className="inline-flex flex-wrap items-baseline justify-center gap-1 text-xs tracking-[0.02em] text-neutral-600 dark:text-muted sm:text-sm">
               <span>{BRAND.poweredBy.label}</span>
-              <strong className="font-serif text-sm font-semibold tracking-[0.03em] text-neutral-900 dark:text-ink">
+              <strong className="font-serif text-sm font-medium tracking-[0.02em] text-neutral-900 dark:text-ink">
                 {BRAND.poweredBy.name}
               </strong>
             </p>

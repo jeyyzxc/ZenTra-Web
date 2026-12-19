@@ -1,3 +1,4 @@
+import { checkSubmittedAttachment } from '@/lib/attachment-access';
 import { getPublicSystemSettings } from '@/lib/system-settings';
 import { randomUUID } from 'node:crypto';
 import {
@@ -82,6 +83,7 @@ export async function POST(request: Request) {
   let session: ConversationSession | undefined;
   try {
     const input = await readChatRequest(request);
+    checkSubmittedAttachment(request, input.action);
     consumeBudget();
     triggerPendingInquiryFlushIfDue();
     const settings = await getPublicSystemSettings();

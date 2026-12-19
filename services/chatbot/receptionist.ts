@@ -1,3 +1,4 @@
+import { attachmentPath } from '@/lib/attachment-path';
 import 'server-only';
 import { planReceptionistTurn, type ReceptionistCommand } from '@/lib/chatbot/receptionist';
 import { receptionistIntent } from '@/lib/chatbot/intent';
@@ -93,7 +94,7 @@ import type {
 } from '@/lib/chatbot/types';
 import type { PublicSystemSettings } from '@/lib/system-settings-types';
 import { ConversationError } from '@/lib/chatbot/session-security';
-import { prisma } from '@/lib/prisma';
+import { loadLiveZionCalendarSetsSafe } from '@/services/public-calendar';
 import { createReceptionistBookingAdapter } from '@/services/orchestration/receptionist-booking.adapter';
 import { createReceptionistOrchestrationDispatch } from '@/services/orchestration/receptionist-dispatch';
 import {
@@ -238,69 +239,15 @@ type WorkflowDependencies = {
   now?: () => Date;
 };
 
-function toManilaIsoDate(date: Date): string {
-  const manila = new Date(date.getTime() + 8 * 60 * 60 * 1000);
-  return `${manila.getUTCFullYear()}-${String(manila.getUTCMonth() + 1).padStart(2, '0')}-${String(manila.getUTCDate()).padStart(2, '0')}`;
-}
-
 async function loadCalendarStatusSets(now: Date): Promise<{
   confirmedBookedDates: Set<string>;
   activeInquiryDates: Set<string>;
 }> {
-  const confirmedBookedDates = new Set<string>();
-  const activeInquiryDates = new Set<string>();
-
-  try {
-    const bookings = await prisma.adminBooking.findMany({
-      where: {
-        reservation: 'CONFIRMED',
-        startsAt: { gte: now },
-      },
-      select: { startsAt: true },
-      take: 365,
-    });
-    for (const item of bookings) {
-      confirmedBookedDates.add(toManilaIsoDate(item.startsAt));
-    }
-  } catch {
-    // Fallback if adminBooking table is unavailable.
-  }
-
-  try {
-    const events = await prisma.event.findMany({
-      where: {
-        status: 'CONFIRMED',
-        date: { gte: now },
-      },
-      select: { date: true },
-      take: 365,
-    });
-    for (const item of events) {
-      confirmedBookedDates.add(toManilaIsoDate(item.date));
-    }
-  } catch {
-    // Fallback if Event table is unavailable.
-  }
-
-  try {
-    const inquiries = await prisma.inquiry.findMany({
-      where: {
-        requestedEventDate: { gte: now },
-        status: { in: ['NEW', 'PENDING_RESPONSE', 'ANSWERED', 'FOLLOW_UP'] },
-      },
-      select: { requestedEventDate: true },
-      take: 365,
-    });
-    for (const item of inquiries) {
-      if (item.requestedEventDate) {
-        activeInquiryDates.add(toManilaIsoDate(item.requestedEventDate));
-      }
-    }
-  } catch {
-    // Fallback if Inquiry table is unavailable.
-  }
-
-  return { confirmedBookedDates, activeInquiryDates };
+  const live = await loadLiveZionCalendarSetsSafe(now);
+  return {
+    confirmedBookedDates: live.bookedDates,
+    activeInquiryDates: live.activeInquiryDates,
+  };
 }
 
 function withOutageBanner(state: ReceptionistConversation, reply: ChatReply): ChatReply {
@@ -791,20 +738,7 @@ export async function executeReceptionistTurn(
     const paymentSenderName = (parsed.senderName ?? '').trim().slice(0, 120);
     const paymentReferenceNumber = (parsed.referenceNumber ?? '').trim().slice(0, 80);
     const proofFileName = (parsed.proofFileName ?? '').trim().slice(0, 140);
-    const rawProofUrl = (parsed.proofUrl ?? '').trim().slice(0, 260);
-    let proofUrl = '';
-    if (rawProofUrl.startsWith('/uploads/payment-proofs/')) {
-      proofUrl = rawProofUrl;
-    } else if (rawProofUrl) {
-      try {
-        const parsedUrl = new URL(rawProofUrl);
-        if (parsedUrl.protocol === 'https:') {
-          proofUrl = parsedUrl.toString();
-        }
-      } catch {
-        proofUrl = '';
-      }
-    }
+    const proofUrl = attachmentPath(parsed.proofUrl, 'payment-proofs');
 
     const eventTheme = (parsed.eventTheme ?? '').trim().slice(0, 60);
     const budgetRange = (parsed.budgetRange ?? '').trim().slice(0, 80);

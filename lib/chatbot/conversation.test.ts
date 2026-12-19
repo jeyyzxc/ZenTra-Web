@@ -1215,9 +1215,13 @@ test('ocular visit form defaults automatically to current Manila date, validates
     assert.equal(mondayForm.widget.todayIso, '2026-11-23');
   }
 
-  const sampleLocalPhotoUrl = ['', 'uploads', 'visitor-photos', 'zeni-ocular', 'photo.jpg'].join(
-    '/',
-  );
+  const sampleLocalPhotoUrl = [
+    '',
+    'api',
+    'attachments',
+    'visitor-photos',
+    '11111111-1111-4111-8111-111111111111.jpg',
+  ].join('/');
   const withPhotoAndFb = validateSiteVisitSubmission(
     {
       name: 'Clara Reyes',
@@ -1541,7 +1545,7 @@ test('Zeni enforces one clean action zone per turn without stacking actions, lin
   assert.equal(shouldHideBottomSuggestions([directionsTurn]), true);
 });
 
-test('completed booking, inquiry, and ocular visit flows show Start a New Entry and preserve prior entries on fresh submissions', () => {
+test('completed booking, inquiry, and ocular visit Nflows show Start a New Entry and preserve prior entries on fresh submissions', () => {
   const state = createConversation(randomUUID(), new Date('2099-01-01T00:00:00Z'));
   state.client.name = 'Elena Santos';
   state.client.email = 'elena@example.test';

@@ -20,14 +20,14 @@ export default function HomeContactSection() {
 
             <h2
               id="home-contact-heading"
-              className="shrink-0 text-center font-serif text-[1.05rem] uppercase tracking-[0.08em] text-ink transition-all duration-700 ease-out group-hover:text-[var(--palette-client-section)] group-hover:drop-shadow-[0_1px_1px_color-mix(in_srgb,var(--palette-ink)_22%,transparent)] motion-reduce:transition-none min-[360px]:text-xl min-[360px]:tracking-[0.1em] md:text-4xl md:tracking-[0.2em] md:group-hover:tracking-[0.24em]"
+              className="shrink-0 text-center font-serif text-[1.05rem] font-normal uppercase tracking-[0.08em] text-ink transition-all duration-700 ease-out group-hover:text-[var(--palette-client-section)] group-hover:drop-shadow-[0_1px_1px_color-mix(in_srgb,var(--palette-ink)_22%,transparent)] motion-reduce:transition-none min-[360px]:text-xl min-[360px]:tracking-[0.1em] md:text-4xl md:tracking-[0.14em] md:group-hover:tracking-[0.17em]"
             >
               CONTACT US
             </h2>
 
             <div className="h-[1.5px] min-w-0 flex-1 bg-gradient-to-l from-transparent to-[var(--palette-client-section)]/75 opacity-70 transition-all duration-700 ease-out group-hover:to-[var(--palette-client-section)] group-hover:opacity-100 motion-reduce:transition-none md:max-w-20 md:group-hover:max-w-40" />
           </div>
-          <p className="mt-2 text-center font-serif text-base text-ink/80 md:text-lg">
+          <p className="mt-2 text-center font-sans text-base text-muted md:text-lg">
             Reach our team to inquire about your date or schedule a private venue tour.
           </p>
         </div>

@@ -85,7 +85,7 @@ test('Payment proof screenshot is strictly required and validates MIME type and 
     type: 'image/png',
     size: PAYMENT_PROOF_MAX_BYTES + 1,
   });
-  assert.match(oversizedError, /5 MB/i);
+  assert.match(oversizedError, /4 MB/i);
 
   const validSubmission = validateDownpaymentSubmission({
     method: 'BPI',

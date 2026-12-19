@@ -20,12 +20,12 @@ export default function ApplicationError({
         aria-labelledby="application-error-title"
         className="w-full max-w-xl rounded-3xl border border-amber-200 bg-white/95 p-8 text-center shadow-xl"
       >
-        <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-700">
+        <p className="text-xs font-medium uppercase tracking-[0.14em] text-amber-700">
           Temporary interruption
         </p>
         <h1
           id="application-error-title"
-          className="mt-3 font-serif text-3xl font-semibold text-[var(--palette-night-subtle)]"
+          className="mt-3 font-serif text-3xl font-medium text-[var(--palette-night-subtle)]"
         >
           This page could not finish loading
         </h1>

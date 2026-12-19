@@ -37,6 +37,7 @@ import {
 } from '@/lib/chatbot/direct-booking-flow';
 import { CONCIERGE_EVENT_OPTIONS, getConciergePackageOptions } from '@/lib/chatbot/inquiry-flow';
 import { evaluateConciergeDate, formatReadableIsoDate } from '@/lib/chatbot/concierge-enhancements';
+import { useLiveZionCalendar } from '@/components/client/useLiveZionCalendar';
 import {
   MAX_OCULAR_CLIENTS_PER_HOUR,
   OCULAR_SHARED_DURATION_MINUTES,
@@ -693,10 +694,14 @@ export function ChatSiteVisitFormWidget({
     };
   }, [photoPreviewUrl]);
 
-  const bookedSet = useMemo(() => new Set(data.confirmedBookedDates), [data.confirmedBookedDates]);
+  const { calendarSets: liveCalendar } = useLiveZionCalendar({
+    initialBookedDates: data.confirmedBookedDates,
+    initialInquiredDates: data.activeInquiryDates,
+  });
+  const bookedSet = liveCalendar.bookedDates;
   const inquiredSet = useMemo(
-    () => new Set(data.activeInquiryDates ?? []),
-    [data.activeInquiryDates],
+    () => new Set<string>([...liveCalendar.pendingDates, ...liveCalendar.inquiredDates]),
+    [liveCalendar.pendingDates, liveCalendar.inquiredDates],
   );
   const weekday = useMemo(() => getWeekdayFromIso(visitDate), [visitDate]);
   const [liveSlotData, setLiveSlotData] = useState<{
@@ -754,7 +759,12 @@ export function ChatSiteVisitFormWidget({
     if (visitDate === data.todayIso && !data.canVisitToday) {
       return data.todayClosedReason || 'Today is unavailable. Please choose another date.';
     }
-    const evaluated = evaluateConciergeDate(visitDate, bookedSet, inquiredSet);
+    const evaluated = evaluateConciergeDate(
+      visitDate,
+      bookedSet,
+      inquiredSet,
+      liveCalendar.unavailableDates,
+    );
     if (
       evaluated.indicator === 'booked' ||
       evaluated.indicator === 'holiday' ||
@@ -771,6 +781,7 @@ export function ChatSiteVisitFormWidget({
     weekday,
     bookedSet,
     inquiredSet,
+    liveCalendar.unavailableDates,
   ]);
 
   const handlePhotoChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -783,7 +794,7 @@ export function ChatSiteVisitFormWidget({
       return;
     }
     if (file.size > PAYMENT_PROOF_MAX_BYTES) {
-      setPhotoError('Photo must be 5 MB or smaller.');
+      setPhotoError('Photo must be 4 MB or smaller.');
       return;
     }
 

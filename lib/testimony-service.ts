@@ -1,3 +1,5 @@
+import { boundedSubmission } from '@/lib/submission-body';
+import { ChatRequestError, createChatBudget } from '@/lib/chatbot/request';
 import 'server-only';
 
 import { randomUUID } from 'node:crypto';
@@ -266,10 +268,11 @@ function testimonyToDto(
     ...(editMeta ? { canEdit: editMeta.canEdit, editPolicy: editMeta.editPolicy } : {}),
   };
 }
+const consumeTestimonyBudget = createChatBudget(60);
 async function requestPayload(request: Request) {
-  const contentType = request.headers.get('content-type') || '';
-  if (contentType.includes('multipart/form-data')) {
-    const formData = await request.formData();
+  consumeTestimonyBudget();
+  const formData = await boundedSubmission(request, ['photo']);
+  if (formData instanceof FormData) {
     const payload: Record<string, FormDataEntryValue> = {};
     formData.forEach((value, key) => {
       payload[key] = value;
@@ -280,7 +283,7 @@ async function requestPayload(request: Request) {
     };
   }
   return {
-    payload: (await request.json()) as Record<string, unknown>,
+    payload: formData,
     photo: null,
   };
 }
@@ -1013,7 +1016,11 @@ export async function updateClientTestimony(request: Request, testimonyId: strin
   }
 }
 export function testimonyErrorResponse(error: unknown, fallback = 'Unable to process testimony.') {
-  if (error instanceof TestimonyError || error instanceof TestimonyPhotoError) {
+  if (
+    error instanceof ChatRequestError ||
+    error instanceof TestimonyError ||
+    error instanceof TestimonyPhotoError
+  ) {
     return Response.json({ error: error.message }, { status: error.status });
   }
   if (error instanceof Error && error.message.startsWith('Unauthorized')) {
@@ -1025,6 +1032,6 @@ export function testimonyErrorResponse(error: unknown, fallback = 'Unable to pro
   if (error instanceof SyntaxError) {
     return Response.json({ error: 'The request body is invalid.' }, { status: 400 });
   }
-  console.error(fallback, error);
+  console.error(fallback);
   return Response.json({ error: fallback }, { status: 500 });
 }

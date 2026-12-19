@@ -1,13 +1,13 @@
 import 'server-only';
+import { databaseUrl } from '@/lib/env';
 import pg, { type PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { DeveloperError, hash } from './security';
 
 const globalDb = globalThis as unknown as { developerPool?: pg.Pool };
-// Separate from Prisma's development query logger: credentials and knowledge are never logged.
 function createDeveloperPool() {
   const pool = new pg.Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: databaseUrl(),
     max: 3,
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 30000,

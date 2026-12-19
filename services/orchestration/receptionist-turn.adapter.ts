@@ -39,6 +39,7 @@ import type { ReceptionistCommand } from '@/lib/chatbot/receptionist';
 import type { ChatReply, ChatSource, ReceptionistAction } from '@/lib/chatbot/types';
 import { BRAND } from '@/config/brand';
 import { prisma } from '@/lib/prisma';
+import { loadLiveZionCalendarSetsSafe } from '@/services/public-calendar';
 import { readOrchestrationSettings } from './developer-settings';
 
 const ALLOWED_REPLY_KINDS = new Set<ChatReply['kind']>([
@@ -409,16 +410,31 @@ export async function executeN8nReceptionistTurn(input: {
   const summary = conversationSummary(input.state);
   const ticketNumber = summary.ticketNumber ?? formatConciergeTicketNumber(input.state.id);
   const primaryDate = input.state.booking.dates[0] || '';
+  const liveCalendar = await loadLiveZionCalendarSetsSafe();
   const dateEvaluation = primaryDate
     ? {
-        ...evaluateConciergeDate(primaryDate),
-        closestAlternatives: findClosestAvailableDates(primaryDate, 3),
+        ...evaluateConciergeDate(
+          primaryDate,
+          liveCalendar.bookedDates,
+          liveCalendar.activeInquiryDates,
+          liveCalendar.unavailableDates,
+        ),
+        closestAlternatives: findClosestAvailableDates(
+          primaryDate,
+          3,
+          liveCalendar.bookedDates,
+          liveCalendar.activeInquiryDates,
+          liveCalendar.unavailableDates,
+        ),
       }
     : null;
   const monthlyCalendarPreview = buildMonthlyCalendarStatusReply(
     input.state,
     input.command.question,
     new Date(),
+    liveCalendar.bookedDates,
+    liveCalendar.activeInquiryDates,
+    liveCalendar.unavailableDates,
   ).message;
 
   const qLower = input.command.question.toLowerCase();

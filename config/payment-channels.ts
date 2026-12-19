@@ -27,7 +27,7 @@ export const PAYMENT_PROOF_ALLOWED_MIME_TYPES = ['image/png', 'image/jpeg', 'ima
 
 export const PAYMENT_PROOF_ACCEPT_ATTRIBUTE = PAYMENT_PROOF_ALLOWED_MIME_TYPES.join(',');
 
-export const PAYMENT_PROOF_MAX_BYTES = 5 * 1024 * 1024;
+export const PAYMENT_PROOF_MAX_BYTES = 4 * 1024 * 1024;
 
 export const PAYMENT_CHANNELS: readonly PaymentChannel[] = [
   {
@@ -171,7 +171,7 @@ export function validatePaymentProofFileMeta(
     return 'The selected payment screenshot appears empty. Please upload a valid image.';
   }
   if (file.size > PAYMENT_PROOF_MAX_BYTES) {
-    return 'Payment proof screenshot must not exceed 5 MB.';
+    return 'Payment proof screenshot must not exceed 4 MB.';
   }
   return '';
 }

@@ -69,7 +69,7 @@
   width: fit-content;
   font-family: var(--font-zion-serif);
   font-size: 1.35rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   line-height: 1.15;
   color: var(--chat-ink);
   margin: 0;
@@ -359,7 +359,7 @@
   border: 1px solid color-mix(in srgb, var(--palette-gold) 36%, transparent);
   color: var(--palette-gold-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -367,7 +367,7 @@
 .widgetTitle {
   font-family: var(--font-zion-serif);
   font-size: 1.125rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   line-height: 1.25;
   color: var(--chat-ink);
 }
@@ -445,7 +445,7 @@
 
 .formLabel {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-label);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--palette-gold-ink);
@@ -521,7 +521,7 @@
   color: var(--palette-ink);
   font-family: var(--font-zion-sans);
   font-size: 0.8125rem;
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   letter-spacing: 0.015em;
   line-height: 1.25;
   text-align: center;
@@ -810,7 +810,7 @@
 .packageCompactTitle {
   font-family: var(--font-zion-serif);
   font-size: 0.875rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   line-height: 1.25;
   color: var(--chat-ink);
   overflow-wrap: break-word;
@@ -840,7 +840,7 @@
   background: var(--palette-white);
   border: 1px solid color-mix(in srgb, var(--palette-gold) 38%, transparent);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
   line-height: 1.25;
   overflow-wrap: break-word;
@@ -924,7 +924,7 @@
 .bookingQuoteEyebrow {
   display: block;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--palette-gold-ink);
@@ -934,14 +934,15 @@
   margin: 0;
   font-family: var(--font-zion-serif);
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--chat-ink);
 }
 
 .bookingQuoteTotal {
-  font-family: var(--font-zion-serif);
+  font-family: var(--font-zion-sans);
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
+  font-variant-numeric: tabular-nums;
   color: var(--chat-ink);
 }
 
@@ -1028,7 +1029,7 @@
 
 .sharedSlotTag {
   color: var(--palette-gold-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .photoUploadBox {
@@ -1192,7 +1193,7 @@
 
 .inlineEditTitle {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--palette-gold-ink);
@@ -1216,7 +1217,7 @@
 .nextStepsTitle {
   margin: 0;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--palette-gold-ink);
@@ -1315,7 +1316,7 @@
 .calTitle {
   font-family: var(--font-zion-serif);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   line-height: 1.2;
   color: var(--chat-ink);
 }
@@ -1334,7 +1335,7 @@
   border: 1px solid color-mix(in srgb, var(--palette-success) 28%, transparent);
   color: var(--palette-success);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   line-height: 1.2;
 }
 
@@ -1412,7 +1413,7 @@
   color: var(--chat-ink);
   font-family: var(--font-zion-sans);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   cursor: pointer;
 }
 
@@ -1475,7 +1476,7 @@
   border-bottom: 1px solid color-mix(in srgb, var(--palette-gold) 18%, transparent);
   text-align: center;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-label);
   letter-spacing: 0.04em;
   color: var(--palette-gold-ink);
 }
@@ -1567,7 +1568,7 @@
 
 .dayToday {
   border-color: var(--palette-gold-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .dayBooked {
@@ -1598,7 +1599,7 @@
   background: var(--palette-booklet-cover);
   border-color: var(--palette-gold-ink);
   color: var(--palette-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   box-shadow: 0 5px 12px -6px color-mix(in srgb, var(--palette-ink) 45%, transparent);
 }
 
@@ -1644,7 +1645,7 @@
 .calSelectionDate {
   font-family: var(--font-zion-serif);
   font-size: 0.92rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--chat-ink);
 }
 
@@ -1652,7 +1653,7 @@
   padding: 2px 8px;
   border-radius: 9999px;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   line-height: 1.25;
 }
 
@@ -1762,7 +1763,7 @@
   background: var(--palette-booklet-cover);
   border-color: var(--palette-gold-ink);
   color: var(--palette-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .showcaseMedia {
@@ -1798,7 +1799,7 @@
   background: var(--palette-booklet-cover);
   color: var(--palette-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -1822,7 +1823,7 @@
   margin: 0;
   font-family: var(--font-zion-serif);
   font-size: 1.15rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   line-height: 1.2;
   color: var(--palette-white);
 }
@@ -1852,16 +1853,17 @@
 
 .showcasePriceLabel {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .showcasePriceValue {
-  font-family: var(--font-zion-serif);
+  font-family: var(--font-zion-sans);
   font-size: 1.2rem;
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
+  font-variant-numeric: tabular-nums;
   color: var(--chat-ink);
 }
 
@@ -1904,7 +1906,7 @@
   background: var(--palette-booklet-cover);
   border-color: var(--palette-gold-ink);
   color: var(--palette-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .showcaseMetaRow {
@@ -1928,7 +1930,7 @@
 .showcaseScheduleNote {
   margin: 0;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
 }
 
@@ -2021,7 +2023,7 @@
 .showcaseDetailGroupTitle {
   margin: 0;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
 }
 
@@ -2077,7 +2079,7 @@
   background: var(--palette-cream);
   border: 1px solid color-mix(in srgb, var(--palette-gold) 38%, transparent);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--chat-ink);
 }
 
@@ -2133,7 +2135,7 @@
   background: var(--palette-booklet-cover);
   color: var(--palette-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .guideStepText {
@@ -2203,7 +2205,7 @@
   background: var(--palette-booklet-cover);
   border: 1.5px solid var(--palette-booklet-cover);
   color: var(--palette-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .linkChipPrimary:hover {
@@ -2244,7 +2246,7 @@
 .summaryTitle {
   font-family: var(--font-zion-serif);
   font-size: var(--type-lead);
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--chat-ink);
 }
 
@@ -2265,7 +2267,7 @@
   background: var(--palette-gold-soft);
   border: 1px solid var(--palette-gold-border);
   font-size: var(--type-small);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--chat-ink);
 }
 
@@ -2571,7 +2573,7 @@
   color: var(--chat-ink);
   font-family: var(--font-zion-sans);
   font-size: var(--type-small);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   line-height: 1.25;
   text-align: left;
   cursor: pointer;
@@ -2716,7 +2718,7 @@
 
 .newEntryOptionTitle {
   font-size: var(--type-small);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   line-height: 1.25;
   color: var(--chat-ink);
   overflow-wrap: anywhere;
@@ -2828,7 +2830,7 @@
   background: var(--palette-booklet-cover);
   border-color: var(--palette-booklet-cover);
   color: var(--palette-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   box-shadow: 0 5px 12px -9px color-mix(in srgb, var(--palette-ink) 40%, transparent);
 }
 
@@ -3187,7 +3189,7 @@
   background: var(--palette-booklet-cover);
   border-color: var(--palette-gold-ink);
   color: var(--palette-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .journeyStepTabDone {
@@ -3205,7 +3207,7 @@
   background: color-mix(in srgb, var(--palette-gold) 22%, var(--palette-white));
   color: var(--palette-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   flex-shrink: 0;
 }
 
@@ -3412,7 +3414,7 @@
   border: 1px solid color-mix(in srgb, var(--palette-gold) 42%, transparent);
   color: var(--palette-gold-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .guestStepperControlRow {
@@ -3458,9 +3460,10 @@
   border: 0;
   background: transparent;
   color: var(--chat-ink);
-  font-family: var(--font-zion-serif);
+  font-family: var(--font-zion-sans);
   font-size: 1.2rem;
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
@@ -3614,7 +3617,7 @@
 .visualChoiceTitle {
   font-family: var(--font-zion-serif);
   font-size: 0.92rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--chat-ink);
   line-height: 1.2;
 }
@@ -3656,7 +3659,7 @@
 
 .venueRateName {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
 }
 
@@ -3666,7 +3669,7 @@
   background: var(--palette-booklet-cover);
   color: var(--palette-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .venueRatePrice {
@@ -3689,7 +3692,7 @@
 
 .inclusionsSummary {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
   cursor: pointer;
 }
@@ -3767,7 +3770,7 @@
 
 .budgetOptionLabel {
   font-size: var(--type-small);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--chat-ink);
 }
 
@@ -3818,7 +3821,7 @@
 
 .reviewCardStep {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
   letter-spacing: 0.03em;
 }
@@ -3826,7 +3829,7 @@
 .reviewCardValue {
   margin: 0;
   font-size: var(--type-small);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--chat-ink);
   line-height: 1.35;
 }
@@ -3880,7 +3883,7 @@
   background: var(--palette-booklet-cover);
   color: var(--palette-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .recMatchPill {
@@ -3890,7 +3893,7 @@
   border: 1px solid color-mix(in srgb, var(--palette-gold) 35%, transparent);
   color: var(--palette-gold-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .recBudgetPill {
@@ -3899,14 +3902,14 @@
   background: var(--palette-success-soft);
   color: var(--palette-success);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .recPackageTitle {
   margin: 0;
   font-family: var(--font-zion-serif);
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--chat-ink);
 }
 
@@ -4004,7 +4007,7 @@
   border: 1px solid color-mix(in srgb, var(--palette-gold-ink) 40%, transparent);
   color: var(--palette-gold-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .paymentDetailBox {
@@ -4045,7 +4048,7 @@
 .paymentModeTabActive {
   background: var(--palette-white);
   color: var(--chat-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   box-shadow: 0 2px 6px -4px color-mix(in srgb, var(--palette-ink) 28%, transparent);
 }
 
@@ -4091,7 +4094,7 @@
   color: var(--chat-ink);
   font-family: var(--font-zion-sans);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   text-decoration: none;
   cursor: pointer;
   transition:
@@ -4207,7 +4210,7 @@
   width: 100%;
   font-family: var(--font-zion-serif);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--chat-ink);
 }
 
@@ -4231,7 +4234,7 @@
   align-items: center;
   gap: 6px;
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   color: var(--palette-gold-ink);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -4297,7 +4300,7 @@
 
 .ocularSlotTime {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   line-height: 1.25;
   color: var(--chat-ink);
 }
@@ -4346,7 +4349,7 @@
   border: 1px solid color-mix(in srgb, var(--palette-gold-ink) 32%, transparent);
   color: var(--palette-ink);
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
   line-height: 1.2;
 }
 

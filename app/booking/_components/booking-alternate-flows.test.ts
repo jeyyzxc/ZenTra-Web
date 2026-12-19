@@ -43,7 +43,7 @@ test('evaluateOcularVisitDate returns Sunday afternoon slots (2 PM–5 PM) and i
   assert.match(res.tourScopeLabel, /Garden Hall/i);
 });
 
-test('validateVisitorPhotoMeta allows optional omission and enforces PNG/JPG/WebP + 5 MB cap', () => {
+test('validateVisitorPhotoMeta allows optional omission and enforces PNG/JPG/WebP + 4 MB cap', () => {
   assert.equal(validateVisitorPhotoMeta(null), '');
   assert.equal(
     validateVisitorPhotoMeta({ type: 'image/jpeg', size: 120_000, name: 'selfie.jpg' }),
@@ -59,7 +59,7 @@ test('validateVisitorPhotoMeta allows optional omission and enforces PNG/JPG/Web
   );
   assert.match(
     validateVisitorPhotoMeta({ type: 'image/png', size: 6 * 1024 * 1024, name: 'huge.png' }),
-    /5 MB/i,
+    /4 MB/i,
   );
 });
 

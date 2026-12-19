@@ -25,6 +25,10 @@ node_modules/
 # misc
 .DS_Store
 *.pem
+*.key
+*.pfx
+*.p12
+*.dump
 
 # debug
 *.log
@@ -34,6 +38,7 @@ yarn-error.log*
 .pnpm-debug.log*
 
 # local tool/runtime artifacts
+.vs/
 .codex-logs/
 /.codex-spreadsheet-work/
 /.codex-spreadsheet-work-20261008/
@@ -41,6 +46,7 @@ outputs/
 /tmp/
 
 # runtime uploads; keep committed fixtures/placeholders only
+/.private-uploads/
 /public/uploads/**
 !/public/uploads/**/
 !/public/uploads/**/.gitkeep

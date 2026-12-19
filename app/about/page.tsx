@@ -66,17 +66,17 @@ export default function AboutPage() {
                 <div className="h-[1px] w-12 bg-zion-accent"></div>
                 <p className="eyebrow text-accent-ink">Our Journey</p>
               </div>
-              <h2 className="text-4xl md:text-6xl font-sahitya text-ink mb-8 leading-tight">
+              <h2 className="text-4xl md:text-6xl font-serif font-normal text-ink mb-8 leading-tight">
                 The Zion Events
                 <br />
                 Place Story
               </h2>
-              <p className="font-serif text-lg text-muted leading-relaxed mb-6">
+              <p className="font-sans text-base md:text-lg text-muted leading-relaxed mb-6">
                 Founded on the belief that every celebration deserves an extraordinary backdrop,
                 Zion Events Place was designed to blend breathtaking natural scenery with
                 sophisticated architecture.
               </p>
-              <p className="font-serif text-lg text-muted leading-relaxed mb-10">
+              <p className="font-sans text-base md:text-lg text-muted leading-relaxed mb-10">
                 What began as a passion for hosting intimate gatherings has blossomed into San Pedro
                 City&apos;s premier venue, where meticulous attention to detail meets unparalleled
                 elegance to bring your grandest visions to life.
@@ -84,7 +84,7 @@ export default function AboutPage() {
 
               <Link
                 href="/booking"
-                className="group relative inline-flex items-center gap-4 px-10 py-4 bg-transparent border border-[var(--palette-night-subtle)] text-ink font-sans text-sm font-bold uppercase tracking-widest overflow-hidden rounded-full transition-all hover:border-zion-accent hover:shadow-[0_0_20px_color-mix(in_srgb,var(--palette-gold)_30%,transparent)]"
+                className="group relative inline-flex items-center gap-4 px-10 py-4 bg-transparent border border-[var(--palette-night-subtle)] text-ink font-sans text-sm font-medium uppercase tracking-[0.12em] overflow-hidden rounded-full transition-all hover:border-zion-accent hover:shadow-[0_0_20px_color-mix(in_srgb,var(--palette-gold)_30%,transparent)]"
               >
                 <div className="absolute inset-0 bg-[var(--palette-night-subtle)] transition-transform duration-500 ease-in-out -translate-x-full group-hover:translate-x-0" />
                 <span className="relative z-10 transition-colors duration-500 group-hover:text-white">
@@ -110,10 +110,10 @@ export default function AboutPage() {
               ].map((stat, i) => (
                 <FadeIn key={i} direction="up" delay={stat.delay} className="w-full">
                   <div className="w-full py-8 md:py-4 flex flex-col items-center justify-center text-center group cursor-default">
-                    <span className="text-5xl md:text-6xl font-sahitya text-ink mb-3 transition-all duration-500 group-hover:-translate-y-2 group-hover:text-accent-ink drop-shadow-sm">
+                    <span className="text-5xl md:text-6xl font-serif font-medium tabular-nums text-ink mb-3 transition-all duration-500 group-hover:-translate-y-2 group-hover:text-accent-ink drop-shadow-sm">
                       <AnimatedNumber end={stat.end} suffix={stat.suffix} />
                     </span>
-                    <span className="text-xs md:text-sm font-serif font-bold uppercase tracking-[0.2em] text-muted transition-colors duration-500 group-hover:text-ink leading-relaxed">
+                    <span className="text-xs md:text-sm font-sans font-medium uppercase tracking-[0.12em] text-muted transition-colors duration-500 group-hover:text-ink leading-relaxed">
                       {stat.label}
                     </span>
                   </div>
@@ -131,7 +131,9 @@ export default function AboutPage() {
               <p className="eyebrow text-accent-ink">Our Advantages</p>
               <Star className="w-4 h-4 text-accent-ink" />
             </div>
-            <h2 className="text-4xl md:text-6xl font-sahitya text-ink">Why Choose Zion?</h2>
+            <h2 className="text-4xl md:text-6xl font-serif font-normal text-ink">
+              Why Choose Zion?
+            </h2>
           </FadeIn>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -172,8 +174,8 @@ export default function AboutPage() {
                   <div className="w-20 h-20 bg-gradient-to-br from-[var(--palette-gold-soft)] to-white rounded-2xl flex items-center justify-center mb-8 shadow-inner border border-zion-accent/20 group-hover:scale-110 transition-transform duration-500">
                     <adv.icon className="w-8 h-8 text-accent-ink" strokeWidth={1.5} />
                   </div>
-                  <h3 className="font-sahitya text-2xl mb-4 text-ink">{adv.title}</h3>
-                  <p className="font-serif text-muted leading-relaxed">{adv.desc}</p>
+                  <h3 className="font-serif text-2xl font-medium mb-4 text-ink">{adv.title}</h3>
+                  <p className="font-sans text-base text-muted leading-relaxed">{adv.desc}</p>
                 </div>
               </FadeIn>
             ))}
@@ -191,14 +193,14 @@ export default function AboutPage() {
                 <div className="h-[1px] w-12 bg-zion-accent"></div>
                 <p className="eyebrow text-accent-ink">Our Founders</p>
               </div>
-              <h2 className="text-4xl md:text-6xl font-sahitya text-ink mb-6 leading-tight">
+              <h2 className="text-4xl md:text-6xl font-serif font-normal text-ink mb-6 leading-tight">
                 Visionaries of Elegance
               </h2>
-              <p className="font-serif text-lg text-muted leading-relaxed mb-6">
+              <p className="font-sans text-base md:text-lg text-muted leading-relaxed mb-6">
                 Driven by a shared passion for hospitality and design, our founders established Zion
                 Events Place to redefine the standard for luxury celebrations in San Pedro City.
               </p>
-              <p className="font-serif text-lg text-muted leading-relaxed">
+              <p className="font-sans text-base md:text-lg text-muted leading-relaxed">
                 With decades of combined experience in event management, they have cultivated a
                 dedicated team that shares their unwavering commitment to excellence, ensuring that
                 every occasion hosted at Zion is nothing short of perfection.
@@ -227,18 +229,18 @@ export default function AboutPage() {
         <section className="max-w-4xl mx-auto px-4 pt-6 pb-12 flex flex-col items-center text-center">
           <FadeIn direction="up" className="flex flex-col items-center">
             <AnimatedDivider delay={300} className="w-32 h-1 bg-zion-accent mb-4" />
-            <h2 className="text-5xl md:text-7xl font-sahitya text-ink mb-6 leading-tight">
+            <h2 className="text-5xl md:text-7xl font-serif font-normal text-ink mb-6 leading-tight">
               Ready to Bring Your
               <br />
               Vision to Life?
             </h2>
-            <p className="font-serif text-xl md:text-2xl text-muted mb-8 max-w-2xl">
+            <p className="font-sans text-lg md:text-xl leading-relaxed text-muted mb-8 max-w-2xl">
               Discover a breathtaking setting where your special moments become lasting,
               unforgettable memories.
             </p>
             <Link
               href="/contact"
-              className="group relative inline-flex items-center justify-center px-12 py-5 bg-[var(--palette-night-subtle)] text-white font-sans text-sm font-bold uppercase tracking-[0.2em] overflow-hidden rounded-full transition-all shadow-[0_15px_30px_-10px_color-mix(in_srgb,var(--palette-night)_40%,transparent)] hover:shadow-[0_20px_40px_-15px_color-mix(in_srgb,var(--palette-gold)_50%,transparent)]"
+              className="group relative inline-flex items-center justify-center px-12 py-5 bg-[var(--palette-night-subtle)] text-white font-sans text-sm font-medium uppercase tracking-[0.12em] overflow-hidden rounded-full transition-all shadow-[0_15px_30px_-10px_color-mix(in_srgb,var(--palette-night)_40%,transparent)] hover:shadow-[0_20px_40px_-15px_color-mix(in_srgb,var(--palette-gold)_50%,transparent)]"
             >
               <div className="absolute inset-0 bg-[var(--palette-client-button)] transition-transform duration-500 ease-in-out translate-y-full group-hover:translate-y-0" />
               <span className="relative z-10 transition-colors duration-500 group-hover:text-ink">

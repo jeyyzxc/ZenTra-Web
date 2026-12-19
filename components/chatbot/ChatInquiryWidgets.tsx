@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { formatReadableDate } from '@/lib/booking/booking-helpers';
 import { evaluateConciergeDate } from '@/lib/chatbot/concierge-enhancements';
+import { useLiveZionCalendar } from '@/components/client/useLiveZionCalendar';
 import { computeDirectBookingPricing } from '@/lib/chatbot/direct-booking-flow';
 import { CONCIERGE_EVENT_OPTIONS, getConciergePackageOptions } from '@/lib/chatbot/inquiry-flow';
 import type { ChatReplyWidget, ReceptionistAction } from '@/lib/chatbot/types';
@@ -178,13 +179,14 @@ export function ChatInquiryFormWidget({
   const [showContactErrors, setShowContactErrors] = useState(false);
   const [fieldError, setFieldError] = useState('');
 
-  const bookedSet = useMemo(
-    () => new Set(data.confirmedBookedDates ?? []),
-    [data.confirmedBookedDates],
-  );
+  const { calendarSets: liveCalendar } = useLiveZionCalendar({
+    initialBookedDates: data.confirmedBookedDates,
+    initialInquiredDates: data.activeInquiryDates,
+  });
+  const bookedSet = liveCalendar.bookedDates;
   const inquiredSet = useMemo(
-    () => new Set(data.activeInquiryDates ?? []),
-    [data.activeInquiryDates],
+    () => new Set<string>([...liveCalendar.pendingDates, ...liveCalendar.inquiredDates]),
+    [liveCalendar.pendingDates, liveCalendar.inquiredDates],
   );
 
   const packageOptions = useMemo(
@@ -213,7 +215,12 @@ export function ChatInquiryFormWidget({
     if (iso < todayIso) {
       return 'Please choose today or an upcoming open date.';
     }
-    const evaluated = evaluateConciergeDate(iso, bookedSet, inquiredSet);
+    const evaluated = evaluateConciergeDate(
+      iso,
+      bookedSet,
+      inquiredSet,
+      liveCalendar.unavailableDates,
+    );
     if (evaluated.indicator !== 'available' && evaluated.indicator !== 'inquired') {
       return `${evaluated.readable} is unavailable (${evaluated.label}).`;
     }

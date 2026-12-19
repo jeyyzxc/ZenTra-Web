@@ -15,6 +15,9 @@ export default defineConfig({
     // Schema changes must use a direct/session connection. The application
     // runtime can independently use Supavisor transaction mode through
     // DATABASE_URL when deployed to Vercel.
-    url: process.env['DIRECT_URL'] || process.env['DATABASE_URL'],
+    url:
+      process.env['DIRECT_URL'] ||
+      process.env['POSTGRES_URL_NON_POOLING'] ||
+      process.env['DATABASE_URL'],
   },
 });

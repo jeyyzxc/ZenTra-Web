@@ -84,17 +84,17 @@ export default function FacilitiesShowcase({
         <FadeIn className="mx-auto max-w-4xl text-center">
           <div className="mb-5 inline-flex items-center gap-3 rounded-full border border-[var(--palette-gold-border)]/25 bg-surface/70 px-5 py-2 shadow-sm backdrop-blur-md">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--palette-gold-border)]" />
-            <p className="text-xs font-bold uppercase tracking-[0.28em] text-[var(--palette-gold-ink)]">
+            <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
               Explore our settings
             </p>
           </div>
-          <h2 className="font-sahitya text-[clamp(2.75rem,7vw,5.6rem)] leading-[0.95] tracking-[-0.035em] text-[var(--palette-night-subtle)]">
+          <h2 className="font-serif font-normal text-[clamp(2.75rem,7vw,5.6rem)] leading-[0.98] tracking-[-0.025em] text-[var(--palette-night-subtle)]">
             Three distinct spaces.
             <span className="mt-2 block font-normal italic text-[var(--palette-gold-border)]">
               One remarkable setting.
             </span>
           </h2>
-          <p className="mx-auto mt-7 max-w-2xl font-serif text-[clamp(1rem,2vw,1.25rem)] leading-8 text-[var(--palette-muted)]">
+          <p className="mx-auto mt-7 max-w-2xl font-sans text-base leading-relaxed text-[var(--palette-muted)] sm:text-lg">
             Move beautifully from indoor elegance to open-air celebrations, with every setting
             designed to make your guests feel considered and every moment feel effortless.
           </p>
@@ -131,13 +131,15 @@ export default function FacilitiesShowcase({
                   <div className="absolute inset-0 bg-gradient-to-t from-[var(--palette-night-card)]/75 via-transparent to-black/10" />
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 p-6 text-white sm:p-8">
                     <div>
-                      <p className="text-xs font-bold uppercase tracking-[0.25em] text-[var(--palette-cream)]">
+                      <p className="text-xs font-medium uppercase tracking-[0.14em] text-[var(--palette-cream)]">
                         {space.category}
                       </p>
-                      <p className="mt-2 font-sahitya text-3xl sm:text-4xl">{space.name}</p>
+                      <p className="mt-2 font-serif text-3xl font-normal sm:text-4xl">
+                        {space.name}
+                      </p>
                     </div>
                     <span
-                      className="font-sahitya text-5xl text-white/45 sm:text-6xl"
+                      className="font-serif text-5xl font-normal text-white/45 sm:text-6xl"
                       aria-hidden="true"
                     >
                       {space.number}
@@ -146,7 +148,7 @@ export default function FacilitiesShowcase({
 
                   {space.isNew ? (
                     <div className="absolute left-5 top-5 sm:left-8 sm:top-8">
-                      <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-cream)]/70 bg-[var(--palette-night-subtle)]/88 px-4 py-2 text-xs font-bold uppercase tracking-[0.24em] text-[var(--palette-gold-soft)] shadow-[0_10px_30px_color-mix(in_srgb,var(--palette-night)_28%,transparent)] backdrop-blur-md">
+                      <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-cream)]/70 bg-[var(--palette-night-subtle)]/88 px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--palette-gold-soft)] shadow-[0_10px_30px_color-mix(in_srgb,var(--palette-night)_28%,transparent)] backdrop-blur-md">
                         <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                         New
                       </span>
@@ -159,18 +161,18 @@ export default function FacilitiesShowcase({
                     isReversed ? 'lg:order-1' : ''
                   }`}
                 >
-                  <p className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[var(--palette-gold-border)]/25 bg-[var(--palette-paper)] px-3.5 py-1 text-xs font-bold uppercase tracking-[0.22em] text-[var(--palette-gold-ink)]">
+                  <p className="mb-4 inline-flex w-fit items-center gap-2 rounded-full border border-[var(--palette-gold-border)]/25 bg-[var(--palette-paper)] px-3.5 py-1 text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                     <span
                       className="h-1.5 w-1.5 rounded-full bg-[var(--palette-gold-border)]"
                       aria-hidden="true"
                     />
                     Setting {space.number}
                   </p>
-                  <h3 className="font-sahitya text-[clamp(2.4rem,4vw,4rem)] leading-none tracking-[-0.025em] text-[var(--palette-night-subtle)]">
+                  <h3 className="font-serif font-normal text-[clamp(2.4rem,4vw,4rem)] leading-none tracking-[-0.02em] text-[var(--palette-night-subtle)]">
                     {space.name}
                   </h3>
                   <div className="my-6 h-px w-16 bg-gradient-to-r from-[var(--palette-gold-border)] to-transparent" />
-                  <p className="font-serif text-base leading-8 text-[var(--palette-muted)] sm:text-lg">
+                  <p className="font-sans text-base leading-relaxed text-[var(--palette-muted)] sm:text-[1.0625rem]">
                     {space.description}
                   </p>
 
@@ -178,7 +180,7 @@ export default function FacilitiesShowcase({
                     {space.features.map((feature) => (
                       <li
                         key={feature.label}
-                        className="flex items-center gap-3 rounded-2xl border border-[var(--palette-gold-hover)]/20 bg-[var(--palette-paper)] px-4 py-3 text-sm font-semibold text-[var(--palette-forest)] transition-colors duration-300 hover:border-[var(--palette-gold-border)]/45 hover:bg-[var(--palette-gold-soft)] motion-reduce:transition-none"
+                        className="flex items-center gap-3 rounded-2xl border border-[var(--palette-gold-hover)]/20 bg-[var(--palette-paper)] px-4 py-3 text-sm font-medium text-[var(--palette-forest)] transition-colors duration-300 hover:border-[var(--palette-gold-border)]/45 hover:bg-[var(--palette-gold-soft)] motion-reduce:transition-none"
                       >
                         <feature.icon
                           className="h-4 w-4 shrink-0 text-[var(--palette-gold-border)]"
@@ -192,7 +194,7 @@ export default function FacilitiesShowcase({
 
                   <OpenChatbotButton
                     prompt={`Tell me about ${space.name}`}
-                    className="mt-9 inline-flex min-h-11 w-fit items-center gap-3 rounded-full border border-[var(--palette-night-subtle)]/15 px-5 py-3 text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-night-subtle)] transition-all duration-300 hover:border-[var(--palette-gold-border)] hover:bg-[var(--palette-night-subtle)] hover:text-[var(--palette-gold-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transition-none"
+                    className="mt-9 inline-flex min-h-11 w-fit items-center gap-3 rounded-full border border-[var(--palette-night-subtle)]/15 px-5 py-3 text-xs font-medium uppercase tracking-[0.1em] text-[var(--palette-night-subtle)] transition-all duration-300 hover:border-[var(--palette-gold-border)] hover:bg-[var(--palette-night-subtle)] hover:text-[var(--palette-gold-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transition-none"
                   >
                     Ask about this setting
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -216,7 +218,7 @@ export default function FacilitiesShowcase({
               aria-hidden="true"
               className="h-px flex-1 bg-gradient-to-r from-transparent via-[var(--palette-gold-border)]/45 to-transparent"
             />
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.26em] text-[var(--palette-gold-ink)]">
+            <span className="font-sans text-xs font-medium uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
               Flexible Booking Option
             </span>
             <span
@@ -239,7 +241,7 @@ export default function FacilitiesShowcase({
                 className="absolute inset-0 bg-gradient-to-t from-[var(--palette-night-card)]/70 via-transparent to-black/10"
               />
               <div className="absolute inset-x-5 bottom-5 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-cream)]/60 bg-[var(--palette-night-subtle)]/85 px-3.5 py-1.5 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-soft)] backdrop-blur-md">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--palette-cream)]/60 bg-[var(--palette-night-subtle)]/85 px-3.5 py-1.5 font-sans text-xs font-medium uppercase tracking-[0.12em] text-[var(--palette-gold-soft)] backdrop-blur-md">
                   <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
                   Exclusive Full-Estate Rental
                 </span>
@@ -247,18 +249,18 @@ export default function FacilitiesShowcase({
             </div>
 
             <div className="flex flex-col justify-center p-7 sm:p-10 lg:col-span-7 lg:p-12">
-              <p className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-[var(--palette-gold-border)]/35 bg-[var(--palette-booklet-cover)]/35 px-3.5 py-1 font-sans text-xs font-bold uppercase tracking-[0.2em] text-ink">
+              <p className="mb-3 inline-flex w-fit items-center gap-2 rounded-full border border-[var(--palette-gold-border)]/35 bg-[var(--palette-booklet-cover)]/35 px-3.5 py-1 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink">
                 {venueOnlyOption.badge}
               </p>
 
               <h3
                 id="venue-only-option-heading"
-                className="font-sahitya text-[clamp(2.25rem,3.6vw,3.4rem)] leading-none tracking-[-0.025em] text-[var(--palette-night-subtle)]"
+                className="font-serif font-normal text-[clamp(2.25rem,3.6vw,3.4rem)] leading-none tracking-[-0.02em] text-[var(--palette-night-subtle)]"
               >
                 {venueOnlyOption.name}
               </h3>
 
-              <p className="mt-4 font-serif text-base leading-8 text-[var(--palette-muted)] sm:text-lg">
+              <p className="mt-4 font-sans text-base leading-relaxed text-[var(--palette-muted)] sm:text-[1.0625rem]">
                 {venueOnlyOption.description}
               </p>
 
@@ -268,10 +270,12 @@ export default function FacilitiesShowcase({
                     key={rate.label}
                     className="rounded-2xl border border-[var(--palette-gold-border)]/30 bg-[var(--palette-white)] px-4 py-3.5 shadow-2xs"
                   >
-                    <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                    <p className="font-sans text-xs font-medium uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                       {rate.label}
                     </p>
-                    <p className="mt-1 font-sahitya text-2xl font-bold text-ink">{rate.price}</p>
+                    <p className="mt-1 font-sans text-2xl font-semibold tabular-nums text-ink">
+                      {rate.price}
+                    </p>
                     <p className="font-sans text-xs text-[var(--palette-muted)]">{rate.note}</p>
                   </div>
                 ))}
@@ -281,7 +285,7 @@ export default function FacilitiesShowcase({
                 {venueOnlyOption.highlights.map((item) => (
                   <li
                     key={item.label}
-                    className="flex items-center gap-2.5 rounded-xl border border-[var(--palette-gold-hover)]/20 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs font-semibold text-[var(--palette-forest)] sm:text-sm"
+                    className="flex items-center gap-2.5 rounded-xl border border-[var(--palette-gold-hover)]/20 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs font-medium text-[var(--palette-forest)] sm:text-sm"
                   >
                     <item.icon
                       className="h-4 w-4 shrink-0 text-[var(--palette-gold-border)]"
@@ -296,7 +300,7 @@ export default function FacilitiesShowcase({
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 <Link
                   href="/booking?eventType=Venue+Only"
-                  className="inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
+                  className="inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
                 >
                   <span>Book Venue Only</span>
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -304,7 +308,7 @@ export default function FacilitiesShowcase({
 
                 <OpenChatbotButton
                   prompt="Tell me about the Venue Only option and rates"
-                  className="inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[var(--palette-night-subtle)]/20 bg-[var(--palette-white)] px-5 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-night-subtle)] transition-all duration-300 hover:border-[var(--palette-gold-border)] hover:bg-[var(--palette-night-subtle)] hover:text-[var(--palette-gold-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transition-none"
+                  className="inline-flex min-h-12 items-center gap-2.5 rounded-full border border-[var(--palette-night-subtle)]/20 bg-[var(--palette-white)] px-5 py-3 font-sans text-xs font-medium uppercase tracking-[0.1em] text-[var(--palette-night-subtle)] transition-all duration-300 hover:border-[var(--palette-gold-border)] hover:bg-[var(--palette-night-subtle)] hover:text-[var(--palette-gold-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transition-none"
                 >
                   <span>Ask about Venue Only</span>
                   <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -323,20 +327,20 @@ export default function FacilitiesShowcase({
               className="absolute left-1/2 top-0 h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-zion-accent/25 blur-3xl"
             />
             <div className="relative mx-auto max-w-3xl">
-              <p className="mb-5 text-xs font-bold uppercase tracking-[0.28em] text-[var(--palette-gold)]">
+              <p className="mb-5 text-xs font-medium uppercase tracking-[0.14em] text-[var(--palette-gold)]">
                 Your celebration starts here
               </p>
-              <h2 className="font-sahitya text-[clamp(2.5rem,6vw,5rem)] leading-[0.98]">
+              <h2 className="font-serif font-normal text-[clamp(2.5rem,6vw,5rem)] leading-[1.02]">
                 See every setting in person.
               </h2>
-              <p className="mx-auto mt-6 max-w-2xl font-serif text-base leading-8 text-white/70 sm:text-lg">
+              <p className="mx-auto mt-6 max-w-2xl font-sans text-base leading-relaxed text-white/85 sm:text-lg">
                 Walk through each setting, explore your preferred setup, and let our team help you
                 choose the space that best supports your guest experience.
               </p>
               <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
                 <OpenChatbotButton
                   prompt="What are your visiting hours and how do I arrange an ocular visit?"
-                  className="group relative inline-flex min-h-12 w-full items-center justify-center px-8 py-3.5 bg-[var(--palette-night-subtle)] text-white font-sans text-xs font-bold uppercase tracking-[0.18em] overflow-hidden rounded-full transition-all shadow-[0_15px_30px_-10px_color-mix(in_srgb,var(--palette-night)_40%,transparent)] hover:shadow-[0_20px_40px_-15px_color-mix(in_srgb,var(--palette-gold)_50%,transparent)] sm:w-auto"
+                  className="group relative inline-flex min-h-12 w-full items-center justify-center px-8 py-3.5 bg-[var(--palette-night-subtle)] text-white font-sans text-xs font-medium uppercase tracking-[0.12em] overflow-hidden rounded-full transition-all shadow-[0_15px_30px_-10px_color-mix(in_srgb,var(--palette-night)_40%,transparent)] hover:shadow-[0_20px_40px_-15px_color-mix(in_srgb,var(--palette-gold)_50%,transparent)] sm:w-auto"
                 >
                   <div className="absolute inset-0 bg-[var(--palette-client-button)] transition-transform duration-500 ease-in-out translate-y-full group-hover:translate-y-0" />
                   <span className="relative z-10 flex items-center gap-3 transition-colors duration-500 group-hover:text-ink">

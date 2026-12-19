@@ -32,7 +32,7 @@ export default function HeroSection() {
           </p>
           <Link
             href="/about"
-            className="group relative mt-8 inline-flex min-h-12 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-transparent px-9 py-3 font-sans text-sm font-bold uppercase tracking-[0.18em] text-white transition-all duration-500 hover:shadow-[0_18px_36px_-14px_color-mix(in_srgb,var(--palette-client-button)_55%,transparent)]"
+            className="group relative mt-8 inline-flex min-h-12 items-center justify-center overflow-hidden rounded-full border-2 border-[var(--palette-client-button)] bg-transparent px-9 py-3 font-sans text-sm font-medium uppercase tracking-[0.12em] text-white transition-all duration-500 hover:shadow-[0_18px_36px_-14px_color-mix(in_srgb,var(--palette-client-button)_55%,transparent)]"
           >
             <span
               aria-hidden="true"

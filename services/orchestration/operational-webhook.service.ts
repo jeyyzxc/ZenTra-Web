@@ -52,9 +52,6 @@ function retryAt(attemptCount: number, baseMs: number) {
   const delayMs = Math.min(baseMs * 2 ** Math.max(attemptCount - 1, 0), 30 * 60000);
   return new Date(Date.now() + delayMs);
 }
-function safeResponseBody(value: string) {
-  return value.slice(0, 2000);
-}
 export async function queueOperationalWebhook(input: {
   event: OperationalWebhookEvent;
   relatedRecordId: string;
@@ -146,7 +143,7 @@ export async function deliverOperationalWebhook(workflowLogId: string) {
       }),
     });
     httpStatus = response.status;
-    const responseText = safeResponseBody(await response.text());
+    await response.body?.cancel();
     if (!response.ok) {
       throw new Error(`n8n webhook returned HTTP ${response.status}.`);
     }
@@ -163,15 +160,16 @@ export async function deliverOperationalWebhook(workflowLogId: string) {
             nextAttemptAt: null,
             httpStatus,
           },
-          response: responseText,
         } as Prisma.InputJsonValue,
       },
     });
     return { delivered: true, status: 'delivered' as const };
-  } catch (error) {
+  } catch {
     const exhausted = attemptCount >= maxAttempts;
     const nextAttemptAt = exhausted ? null : retryAt(attemptCount, settings.retryBaseMs);
-    const errorMessage = error instanceof Error ? error.message : 'Operational webhook failed.';
+    const errorMessage = httpStatus
+      ? `Operational webhook failed (HTTP ${httpStatus}).`
+      : 'Operational webhook unavailable.';
     await prisma.n8nWorkflowLog.update({
       where: { id: log.id },
       data: {

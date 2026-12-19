@@ -3,7 +3,7 @@ import 'server-only';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import pg from 'pg';
-import { requireServerEnv } from '@/lib/env';
+import { databaseUrl } from '@/lib/env';
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
@@ -18,7 +18,7 @@ function positiveInteger(name: string, fallback: number, maximum: number) {
 
 function createPrismaPool() {
   const pool = new pg.Pool({
-    connectionString: requireServerEnv('DATABASE_URL'),
+    connectionString: databaseUrl(),
     // Keep each serverless instance deliberately small. Supavisor transaction
     // mode multiplexes these short-lived client pools onto the database.
     max: positiveInteger('DATABASE_POOL_MAX', process.env.NODE_ENV === 'production' ? 3 : 10, 20),
@@ -28,9 +28,7 @@ function createPrismaPool() {
     keepAliveInitialDelayMillis: 10_000,
     allowExitOnIdle: true,
   });
-  pool.on('error', (error) => {
-    console.error('[prisma] Idle PostgreSQL client error:', error.message);
-  });
+  pool.on('error', () => console.error('[prisma] Database connection unavailable.'));
   return pool;
 }
 
@@ -41,7 +39,7 @@ function createPrismaClient() {
   const adapter = new PrismaPg(pool, { disposeExternalPool: true });
   return new PrismaClient({
     adapter,
-    log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+    log: [],
   });
 }
 

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
-import { triggerPendingInquiryFlushIfDue } from '@/services/chatbot/pending-inquiry-queue';
+import { requireOutboundWebhookUrl } from '@/lib/email-delivery';
+import { privateBucket } from '@/lib/private-storage';
 import { readOrchestrationSettings } from '@/services/orchestration/developer-settings';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +10,7 @@ function safeWebhookHost(value: string | undefined) {
   if (!value?.trim()) return null;
 
   try {
-    return new URL(value).host;
+    return requireOutboundWebhookUrl(value, 'Inquiry webhook');
   } catch {
     return null;
   }
@@ -21,9 +22,24 @@ export async function GET() {
 
   try {
     const result = await prisma.$queryRaw<Array<{ database: boolean }>>`
-      SELECT TRUE AS "database"
+      SELECT (count(*) = 12
+        AND bool_and(has_table_privilege(c.oid, 'SELECT'))
+        AND (NOT ${process.env.VERCEL === '1'} OR bool_and(c.relrowsecurity AND NOT EXISTS (
+          SELECT FROM pg_roles AS r WHERE r.rolname IN ('anon','authenticated')
+          AND has_table_privilege(r.oid,c.oid,'SELECT,INSERT,UPDATE,DELETE')
+        )))
+      ) AS "database"
+      FROM pg_class AS c
+      JOIN pg_namespace AS n ON n.oid = c.relnamespace
+      WHERE n.nspname = 'public' AND c.relkind='r' AND c.relname IN (
+        'users','sessions','inquiries','packages','package_versions','media_assets','testimonies',
+        'system_settings','zion_admin_bookings','zion_admin_cash_payments','zion_admin_contracts',
+        'zion_receptionist_conversations'
+      )
     `;
     database = result[0]?.database === true;
+    if (database && process.env.VERCEL === '1')
+      await Promise.all([privateBucket('payment-proofs'), privateBucket('testimony-photos')]);
   } catch {
     databaseError = true;
   }
@@ -46,9 +62,6 @@ export async function GET() {
     : [];
   const inquiryNotificationsReady = !notificationsEnabled || configurationIssues.length === 0;
   const ready = !databaseError && database && inquiryNotificationsReady;
-  if (database) {
-    triggerPendingInquiryFlushIfDue();
-  }
 
   return Response.json(
     {

@@ -40,8 +40,8 @@
   color: var(--text-primary);
   font-family: var(--font-zion-sans);
   font-size: var(--type-small);
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: var(--weight-label);
+  line-height: 1.45;
   text-align: left;
   cursor: pointer;
 }
@@ -142,7 +142,7 @@
   color: var(--text-primary);
   font-family: var(--font-zion-sans);
   font-size: var(--type-small);
-  font-weight: 600;
+  font-weight: var(--weight-label);
   text-decoration: none;
   white-space: nowrap;
   transition:

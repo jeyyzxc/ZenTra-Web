@@ -248,7 +248,7 @@ export default function JourneyMountainMap({
         ) : null}
         <div className="flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-[var(--palette-gold-ink)]" aria-hidden="true" />
-          <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+          <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] tabular-nums text-[var(--palette-gold-ink)]">
             {headerBadgePrefix ? `${headerBadgePrefix} · ` : ''}
             {progressPercent}% Complete
           </span>
@@ -404,7 +404,7 @@ export default function JourneyMountainMap({
             return (
               <li key={node.step} className="relative flex flex-col items-center text-center">
                 {isCurrent ? (
-                  <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-booklet-cover)] shadow-sm">
+                  <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2.5 py-0.5 font-sans text-xs font-medium uppercase tracking-[0.08em] text-[var(--palette-booklet-cover)] shadow-sm">
                     You are here
                   </span>
                 ) : null}
@@ -447,7 +447,7 @@ export default function JourneyMountainMap({
                   </span>
 
                   <span
-                    className={`mt-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] ${
+                    className={`mt-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] ${
                       isCurrent || isCompleted
                         ? 'text-[var(--palette-gold-ink)]'
                         : 'text-[var(--palette-gold-ink)]/60'
@@ -456,8 +456,8 @@ export default function JourneyMountainMap({
                     {node.code}
                   </span>
                   <span
-                    className={`mt-0.5 font-serif text-sm font-medium ${
-                      isCurrent || isCompleted ? 'text-ink' : 'text-ink/55'
+                    className={`mt-0.5 font-sans text-sm font-medium ${
+                      isCurrent || isCompleted ? 'text-ink' : 'text-ink/60'
                     }`}
                   >
                     {node.milestoneTitle}

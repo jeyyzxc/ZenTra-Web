@@ -169,7 +169,7 @@ export function PackageSuggestionsView({
       <div className="space-y-3.5 border-b border-[var(--palette-gold)]/20 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink">
               <Sparkles className="h-3 w-3" aria-hidden="true" />
               Ranked by Relevancy
             </span>
@@ -184,7 +184,7 @@ export function PackageSuggestionsView({
           <button
             type="button"
             onClick={onBackToReview}
-            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)]"
+            className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)]"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Edit Details</span>
@@ -278,12 +278,12 @@ export function PackageSuggestionsView({
                 {/* Top-Left Best Match / Best Value Badge */}
                 <div className="absolute top-2.5 left-2.5">
                   {rec.badge === 'Best Match' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-sm">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-sm">
                       <Crown className="h-3 w-3" strokeWidth={2.4} aria-hidden="true" />
                       Best Match
                     </span>
                   ) : rec.badge === 'Best Value' ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success)] px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-[var(--palette-white)] shadow-sm">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success)] px-2.5 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-white)] shadow-sm">
                       <BadgeCheck className="h-3 w-3" strokeWidth={2.4} aria-hidden="true" />
                       Best Value
                     </span>
@@ -295,7 +295,7 @@ export function PackageSuggestionsView({
                 </div>
 
                 {/* Top-Right Match % */}
-                <span className="absolute top-2.5 right-2.5 rounded-full border border-[var(--palette-white)]/50 bg-[var(--palette-paper)]/92 px-2.5 py-0.5 font-sans text-xs font-bold text-ink shadow-xs backdrop-blur-xs">
+                <span className="absolute top-2.5 right-2.5 rounded-full border border-[var(--palette-white)]/50 bg-[var(--palette-paper)]/92 px-2.5 py-0.5 font-sans text-xs font-semibold text-ink shadow-xs backdrop-blur-xs">
                   {rec.matchScore}%
                 </span>
 
@@ -327,7 +327,7 @@ export function PackageSuggestionsView({
                   <div className="mt-3 grid grid-cols-2 gap-2 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/40 p-2.5">
                     <div>
                       <p className="font-sans text-xs font-semibold text-ink/60">Total</p>
-                      <p className="font-serif text-base font-bold text-ink">
+                      <p className="font-sans  font-semibold tabular-nums text-ink">
                         {formatPhp(rec.estimatedTotal)}
                       </p>
                       <p className="font-sans text-xs text-ink/60">
@@ -340,7 +340,7 @@ export function PackageSuggestionsView({
                       <p className="font-sans text-xs font-semibold text-[var(--palette-gold-ink)]">
                         {rec.pkg.downpaymentPercent}% Down
                       </p>
-                      <p className="font-serif text-base font-bold text-[var(--palette-gold-ink)]">
+                      <p className="font-sans  font-semibold tabular-nums text-[var(--palette-gold-ink)]">
                         {formatPhp(rec.downpaymentAmount)}
                       </p>
                       <p className="font-sans text-xs text-ink/60">Locks date</p>
@@ -381,7 +381,7 @@ export function PackageSuggestionsView({
                     type="button"
                     aria-pressed={isSelected}
                     onClick={() => onSelectPackage(rec.pkg.id)}
-                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] transition-all ${
+                    className={`flex min-h-11 w-full items-center justify-center gap-1.5 rounded-full border px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] transition-all ${
                       isSelected
                         ? 'border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] text-ink shadow-xs'
                         : isTopPick
@@ -484,12 +484,12 @@ export function PackageSuggestionsView({
                         {/* Top-Left Badges */}
                         <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
                           {expandedRec.badge === 'Best Match' ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm">
                               <Crown className="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
                               Best Match
                             </span>
                           ) : expandedRec.badge === 'Best Value' ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-white)] shadow-sm">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success)] px-3 py-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-white)] shadow-sm">
                               <BadgeCheck
                                 className="h-3.5 w-3.5"
                                 strokeWidth={2.4}
@@ -498,7 +498,7 @@ export function PackageSuggestionsView({
                               Best Value
                             </span>
                           ) : null}
-                          <span className="rounded-full border border-[var(--palette-white)]/40 bg-[var(--palette-paper)]/92 px-3 py-1 font-sans text-xs font-bold text-ink shadow-xs backdrop-blur-xs">
+                          <span className="rounded-full border border-[var(--palette-white)]/40 bg-[var(--palette-paper)]/92 px-3 py-1 font-sans text-xs font-semibold text-ink shadow-xs backdrop-blur-xs">
                             {expandedRec.matchScore}% Match
                           </span>
                           {expandedRec.withinBudget ? (
@@ -522,7 +522,7 @@ export function PackageSuggestionsView({
 
                         {/* Bottom Hero Title */}
                         <div className="absolute right-5 bottom-4 left-5">
-                          <p className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-booklet-cover)]">
+                          <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-booklet-cover)]">
                             {expandedRec.pkg.subtitle}
                           </p>
                           <h3
@@ -577,7 +577,7 @@ export function PackageSuggestionsView({
                             <p className="font-sans text-xs font-semibold text-ink/60">
                               Estimated Total
                             </p>
-                            <p className="mt-0.5 font-serif text-xl font-bold text-ink">
+                            <p className="mt-0.5 font-sans  font-semibold tabular-nums text-ink">
                               {formatPhp(expandedRec.estimatedTotal)}
                             </p>
                             <p className="font-sans text-xs text-ink/70">
@@ -591,7 +591,7 @@ export function PackageSuggestionsView({
                             <p className="font-sans text-xs font-semibold text-[var(--palette-gold-ink)]">
                               {expandedRec.pkg.downpaymentPercent}% Downpayment
                             </p>
-                            <p className="mt-0.5 font-serif text-xl font-bold text-[var(--palette-gold-ink)]">
+                            <p className="mt-0.5 font-sans  font-semibold tabular-nums text-[var(--palette-gold-ink)]">
                               {formatPhp(expandedRec.downpaymentAmount)}
                             </p>
                             <p className="font-sans text-xs text-ink/70">Secures date</p>
@@ -635,7 +635,7 @@ export function PackageSuggestionsView({
                             aria-hidden="true"
                           />
                           <div>
-                            <span className="font-bold text-[var(--palette-gold-ink)]">
+                            <span className="font-semibold text-[var(--palette-gold-ink)]">
                               Venue Access:{' '}
                             </span>
                             <span>{expandedRec.pkg.venueAccessSummary}</span>
@@ -645,14 +645,16 @@ export function PackageSuggestionsView({
                         {expandedRec.pkg.basePackageName ? (
                           <p className="rounded-2xl border border-[var(--palette-booklet-cover)]/60 bg-[var(--palette-cream)]/60 px-4 py-2.5 font-sans text-xs font-medium text-ink sm:text-sm">
                             Includes everything in{' '}
-                            <strong className="font-bold">{expandedRec.pkg.basePackageName}</strong>
+                            <strong className="font-semibold">
+                              {expandedRec.pkg.basePackageName}
+                            </strong>
                             , plus the complete upgrades below:
                           </p>
                         ) : null}
 
                         {/* Categorized Inclusions Grid */}
                         <div>
-                          <h4 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                          <h4 className="mb-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                             Complete Package Inclusions
                           </h4>
                           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
@@ -684,7 +686,7 @@ export function PackageSuggestionsView({
                         {/* Important Notes & Terms */}
                         {expandedRec.pkg.policyNotes.length > 0 ? (
                           <div className="rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-cream)]/35 p-4">
-                            <h4 className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                            <h4 className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                               Important Notes &amp; Policies
                             </h4>
                             <ul className="mt-2 space-y-1 font-sans text-xs leading-relaxed text-ink/80">
@@ -713,7 +715,7 @@ export function PackageSuggestionsView({
                         <button
                           type="button"
                           onClick={closeExpandedPackage}
-                          className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-5 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
+                          className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-5 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink transition-colors hover:bg-[var(--palette-cream)]"
                         >
                           Close
                         </button>
@@ -725,7 +727,7 @@ export function PackageSuggestionsView({
                               setExpandedPackageId(null);
                               onProceedToDownpayment();
                             }}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
                           >
                             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Proceed to Downpayment</span>
@@ -737,7 +739,7 @@ export function PackageSuggestionsView({
                               onSelectPackage(expandedRec.pkg.id);
                               closeExpandedPackage();
                             }}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
+                            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-sm transition-all hover:bg-[var(--palette-client-button-hover)]"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                             <span>Select This Package</span>
@@ -757,7 +759,7 @@ export function PackageSuggestionsView({
       {selectedRec ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/65 px-4 py-3.5 sm:px-5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+            <span className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
               Selected:
             </span>
             <span className="font-serif text-lg font-medium text-ink">{selectedRec.pkg.name}</span>
@@ -776,7 +778,7 @@ export function PackageSuggestionsView({
           <button
             type="button"
             onClick={onProceedToDownpayment}
-            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md"
           >
             <Lock className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Proceed to Downpayment</span>
@@ -1029,7 +1031,7 @@ export function DownpaymentView({
       <div className="space-y-3.5 border-b border-[var(--palette-gold)]/20 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--palette-booklet-cover)]/45 px-3 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink">
               <Lock className="h-3 w-3" aria-hidden="true" />
               {isVenueOnly
                 ? `Venue Only · Fixed ${selectedRecommendation.pkg.isPeakRate ? 'Peak' : 'Non-Peak'} Rate · ${selectedRecommendation.pkg.downpaymentPercent}% Downpayment`
@@ -1046,7 +1048,7 @@ export function DownpaymentView({
           <button
             type="button"
             onClick={onBackToSuggestions}
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.14em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-4 py-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-2xs transition-all hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{isVenueOnly ? 'Edit Details' : 'Change Package'}</span>
@@ -1091,7 +1093,7 @@ export function DownpaymentView({
               <p className="font-sans text-xs text-ink/60">
                 Required Downpayment ({selectedRecommendation.pkg.downpaymentPercent}%)
               </p>
-              <p className="font-serif text-sm font-bold text-[var(--palette-gold-ink)] sm:text-base">
+              <p className="font-sans  font-semibold tabular-nums text-[var(--palette-gold-ink)] sm:text-base">
                 {formatPhp(selectedRecommendation.downpaymentAmount)}
               </p>
             </div>
@@ -1105,7 +1107,7 @@ export function DownpaymentView({
           {/* 1. Payment Channel Selector */}
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                 1. Choose Payment Channel
               </p>
               <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-ink/70">
@@ -1146,7 +1148,7 @@ export function DownpaymentView({
                           aria-hidden="true"
                         />
                       )}
-                      <span className="truncate font-sans text-xs font-bold text-ink">
+                      <span className="truncate font-sans text-xs font-semibold text-ink">
                         {channel.label}
                       </span>
                     </div>
@@ -1154,7 +1156,7 @@ export function DownpaymentView({
                     <div className="flex shrink-0 items-center gap-1">
                       {channel.qrCode ? (
                         <span
-                          className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-sans text-xs font-bold ${
+                          className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 font-sans text-xs font-semibold ${
                             active
                               ? 'bg-[var(--palette-booklet-cover)] text-ink'
                               : 'bg-[var(--palette-cream)] text-[var(--palette-gold-ink)]'
@@ -1182,7 +1184,7 @@ export function DownpaymentView({
           <div className="rounded-2xl border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/50 p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
               <div>
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                <p className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                   {isCashPayment
                     ? '2. On-Hand Cash Downpayment (Zion Admin)'
                     : hasQrOption
@@ -1208,7 +1210,7 @@ export function DownpaymentView({
                     type="button"
                     aria-pressed={effectiveMode === 'qr'}
                     onClick={() => handleSelectTransferMode('qr')}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                       effectiveMode === 'qr'
                         ? 'bg-[var(--palette-booklet-cover)] text-ink shadow-2xs'
                         : 'text-ink/75 hover:text-ink'
@@ -1221,7 +1223,7 @@ export function DownpaymentView({
                     type="button"
                     aria-pressed={effectiveMode === 'account'}
                     onClick={() => handleSelectTransferMode('account')}
-                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 py-1.5 font-sans text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] ${
                       effectiveMode === 'account'
                         ? 'bg-[var(--palette-booklet-cover)] text-ink shadow-2xs'
                         : 'text-ink/75 hover:text-ink'
@@ -1265,7 +1267,7 @@ export function DownpaymentView({
                         lastLightboxTriggerRef.current = event.currentTarget;
                         setLightboxMode('qr');
                       }}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-gold)]/40 bg-[var(--palette-paper)] px-3.5 py-2.5 font-sans text-xs font-semibold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
                     >
                       <Maximize2
                         className="h-4 w-4 shrink-0 text-[var(--palette-gold-ink)]"
@@ -1276,7 +1278,7 @@ export function DownpaymentView({
                     <a
                       href={activeChannel.qrCode.src}
                       download={activeChannel.qrCode.downloadFileName}
-                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-3.5 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-3.5 py-2.5 font-sans text-xs font-semibold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2 motion-reduce:transform-none motion-reduce:transition-none"
                     >
                       <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span>Save QR</span>
@@ -1295,7 +1297,7 @@ export function DownpaymentView({
                         </span>
                       ) : null}
                     </div>
-                    <p className="mt-0.5 font-sans text-sm font-bold text-ink">
+                    <p className="mt-0.5 font-sans text-sm font-semibold text-ink">
                       {activeChannel.accountName}
                     </p>
                   </div>
@@ -1307,7 +1309,7 @@ export function DownpaymentView({
                           ? `${activeChannel.label} Mobile No.`
                           : `${activeChannel.label} Account No.`}
                       </p>
-                      <p className="mt-0.5 font-mono text-sm font-bold tracking-wide text-ink">
+                      <p className="mt-0.5 font-mono text-sm font-semibold tracking-wide text-ink">
                         {activeChannel.accountNumber}
                       </p>
                     </div>
@@ -1338,7 +1340,7 @@ export function DownpaymentView({
                       <p className="font-sans text-xs font-semibold text-ink/80">
                         Exact Amount Due Now
                       </p>
-                      <p className="font-serif text-lg font-bold text-ink">
+                      <p className="font-sans  font-semibold tabular-nums text-ink">
                         {formatPhp(selectedRecommendation.downpaymentAmount)}
                       </p>
                     </div>
@@ -1361,7 +1363,7 @@ export function DownpaymentView({
                     <p className="font-sans text-xs text-ink/60">
                       {isCashPayment ? 'Received By' : 'Account Name'}
                     </p>
-                    <p className="mt-0.5 font-sans text-sm font-bold text-ink">
+                    <p className="mt-0.5 font-sans text-sm font-semibold text-ink">
                       {activeChannel.accountName}
                     </p>
                     {activeChannel.accountType && !isCashPayment ? (
@@ -1380,7 +1382,7 @@ export function DownpaymentView({
                             ? `${activeChannel.label} Mobile No.`
                             : `${activeChannel.label} Account No.`}
                       </p>
-                      <p className="mt-0.5 truncate font-mono text-sm font-bold tracking-wide text-ink">
+                      <p className="mt-0.5 truncate font-mono text-sm font-semibold tracking-wide text-ink">
                         {activeChannel.accountNumber}
                       </p>
                     </div>
@@ -1412,7 +1414,7 @@ export function DownpaymentView({
                     <p className="font-sans text-xs text-ink/70">
                       {isCashPayment ? 'Cash Downpayment' : 'Amount Due Now'}
                     </p>
-                    <p className="mt-0.5 font-serif text-base font-bold text-ink">
+                    <p className="mt-0.5 font-sans  font-semibold tabular-nums text-ink">
                       {formatPhp(selectedRecommendation.downpaymentAmount)}
                     </p>
                   </div>
@@ -1425,7 +1427,7 @@ export function DownpaymentView({
                       <button
                         type="button"
                         onClick={() => handleSelectTransferMode('qr')}
-                        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-3 py-1 font-sans text-xs font-bold text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                        className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border border-[var(--palette-gold)]/35 bg-[var(--palette-white)] px-3 py-1 font-sans text-xs font-semibold text-ink transition-colors hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
                       >
                         <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Show {activeChannel.label} QR</span>
@@ -1459,7 +1461,7 @@ export function DownpaymentView({
           {/* 3. Payment Verification & Screenshot Upload */}
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+              <p className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                 {isCashPayment
                   ? '3. Cash Receipt & Verification Proof'
                   : '3. Transfer Verification & Payment Screenshot'}
@@ -1470,7 +1472,7 @@ export function DownpaymentView({
               <div>
                 <label
                   htmlFor="downpayment-sender-name"
-                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/80"
+                  className="mb-1 block font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink/80"
                 >
                   {isCashPayment ? 'Payer Name' : 'Sender Name'}{' '}
                   <span className="text-[var(--palette-danger)]" aria-hidden="true">
@@ -1501,7 +1503,7 @@ export function DownpaymentView({
               <div>
                 <label
                   htmlFor="downpayment-ref-number"
-                  className="mb-1 block font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/80"
+                  className="mb-1 block font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink/80"
                 >
                   {isCashPayment ? 'Official Receipt No.' : 'Reference No.'}{' '}
                   <span className="text-[var(--palette-danger)]" aria-hidden="true">
@@ -1538,7 +1540,7 @@ export function DownpaymentView({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label
                   htmlFor="downpayment-receipt"
-                  className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink/80"
+                  className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink/80"
                 >
                   {isCashPayment
                     ? 'Signed Cash Receipt Photo / Screenshot'
@@ -1551,8 +1553,8 @@ export function DownpaymentView({
                 className="font-sans text-xs leading-relaxed text-ink/75"
               >
                 {isCashPayment
-                  ? 'Upload a clear PNG, JPG, or WebP photo of the signed Zion admin receipt (max 5 MB).'
-                  : 'Upload a clear PNG, JPG, or WebP screenshot of your completed transfer (max 5 MB) showing the recipient, amount, date/time, and reference number.'}
+                  ? 'Upload a clear PNG, JPG, or WebP photo of the signed Zion admin receipt (max 4 MB).'
+                  : 'Upload a clear PNG, JPG, or WebP screenshot of your completed transfer (max 4 MB) showing the recipient, amount, date/time, and reference number.'}
               </p>
 
               <input
@@ -1600,7 +1602,7 @@ export function DownpaymentView({
                     )}
 
                     <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success-soft)] px-2.5 py-0.5 font-sans text-xs font-bold text-[var(--palette-success)]">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[var(--palette-success-soft)] px-2.5 py-0.5 font-sans text-xs font-semibold text-[var(--palette-success)]">
                         <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Screenshot Ready for Verification</span>
                       </span>
@@ -1672,13 +1674,13 @@ export function DownpaymentView({
                       Drag &amp; drop your payment screenshot here
                     </p>
                     <p className="font-sans text-xs text-ink/65">
-                      PNG, JPG, or WebP image · Maximum 5 MB
+                      PNG, JPG, or WebP image · Maximum 4 MB
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/55 px-5 py-2 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)]/55 px-5 py-2 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink transition-colors hover:bg-[var(--palette-booklet-cover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
                   >
                     <FileImage className="h-4 w-4" aria-hidden="true" />
                     <span>Upload Payment Screenshot</span>
@@ -1752,7 +1754,7 @@ export function DownpaymentView({
             <button
               type="button"
               onClick={handleConfirm}
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-6 py-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
             >
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               <span>Submit Downpayment &amp; Secure Date</span>
@@ -1771,7 +1773,7 @@ export function DownpaymentView({
               className="object-cover"
             />
             {selectedRecommendation.badge ? (
-              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold uppercase tracking-[0.1em] text-ink shadow-xs">
+              <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink shadow-xs">
                 {selectedRecommendation.badge}
               </span>
             ) : null}
@@ -1824,15 +1826,15 @@ export function DownpaymentView({
               <dt className="font-semibold text-ink">
                 {isVenueOnly ? 'Fixed Venue Total' : 'Estimated Total'}
               </dt>
-              <dd className="font-bold text-ink">
+              <dd className="font-semibold text-ink">
                 {formatPhp(selectedRecommendation.estimatedTotal)}
               </dd>
             </div>
             <div className="flex justify-between gap-2 rounded-xl bg-[var(--palette-booklet-cover)]/35 px-3 py-2">
-              <dt className="font-bold text-ink">
+              <dt className="font-semibold text-ink">
                 Downpayment ({selectedRecommendation.pkg.downpaymentPercent}%)
               </dt>
-              <dd className="font-serif text-base font-bold text-ink">
+              <dd className="font-sans  font-semibold tabular-nums text-ink">
                 {formatPhp(selectedRecommendation.downpaymentAmount)}
               </dd>
             </div>
@@ -1846,7 +1848,7 @@ export function DownpaymentView({
 
           {/* Payment Verification Readiness Checklist */}
           <div className="mt-4 rounded-xl border border-[var(--palette-gold)]/20 bg-[var(--palette-paper)] p-3">
-            <p className="font-sans text-xs font-bold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
+            <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Verification Checklist
             </p>
             <ul className="mt-2 space-y-1.5 font-sans text-xs text-ink/80">
@@ -1925,7 +1927,7 @@ export function DownpaymentView({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                        <p className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                           Official {activeChannel.qrCode.networkLabel}
                         </p>
                         <h3
@@ -1959,11 +1961,13 @@ export function DownpaymentView({
                     <div className="mt-4 space-y-2 rounded-2xl border border-[var(--palette-gold)]/20 bg-[var(--palette-white)] p-3.5 font-sans text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-ink/65">Account Holder</span>
-                        <strong className="font-bold text-ink">{activeChannel.accountName}</strong>
+                        <strong className="font-semibold text-ink">
+                          {activeChannel.accountName}
+                        </strong>
                       </div>
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-ink/65">Account / Mobile No.</span>
-                        <strong className="font-mono font-bold text-ink">
+                        <strong className="font-mono font-semibold text-ink">
                           {activeChannel.accountNumber}
                         </strong>
                       </div>
@@ -1977,7 +1981,7 @@ export function DownpaymentView({
                       ) : null}
                       <div className="flex items-center justify-between gap-2 border-t border-[var(--palette-gold)]/15 pt-2">
                         <span className="font-semibold text-ink/80">Downpayment Due</span>
-                        <strong className="font-serif text-base font-bold text-[var(--palette-gold-ink)]">
+                        <strong className="font-sans  font-semibold tabular-nums text-[var(--palette-gold-ink)]">
                           {formatPhp(selectedRecommendation.downpaymentAmount)}
                         </strong>
                       </div>
@@ -1987,7 +1991,7 @@ export function DownpaymentView({
                       <button
                         type="button"
                         onClick={handleCopyAccount}
-                        className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] motion-reduce:transform-none motion-reduce:transition-none"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-gold)]/40 bg-[var(--palette-white)] px-4 py-2.5 font-sans text-xs font-semibold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--palette-gold-ink)] hover:bg-[var(--palette-cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] motion-reduce:transform-none motion-reduce:transition-none"
                       >
                         {copiedAccount ? (
                           <>
@@ -2007,7 +2011,7 @@ export function DownpaymentView({
                       <a
                         href={activeChannel.qrCode.src}
                         download={activeChannel.qrCode.downloadFileName}
-                        className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-4 py-2.5 font-sans text-xs font-bold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] motion-reduce:transform-none motion-reduce:transition-none"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-4 py-2.5 font-sans text-xs font-semibold tracking-[0.04em] text-ink shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] motion-reduce:transform-none motion-reduce:transition-none"
                       >
                         <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span>Save QR</span>
@@ -2041,7 +2045,7 @@ export function DownpaymentView({
                   >
                     <div className="flex items-start justify-between gap-3 pb-3">
                       <div className="min-w-0">
-                        <p className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                        <p className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                           Attached Payment Proof
                         </p>
                         <h3

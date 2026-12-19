@@ -1,9 +1,38 @@
 import Link from 'next/link';
 import { ArrowUpRight } from 'lucide-react';
+import { attachmentPath } from '@/lib/attachment-path';
 import type { AdminData } from './types';
 import styles from './admin.module.css';
 import { Badge } from './AdminBadge';
 import { useAdminDate } from './AdminPreferencesProvider';
+
+function InquiryMessage({ message = '' }: { message?: string }) {
+  return (
+    <p>
+      {message.split('\n').map((line, index) => {
+        const [label, ...parts] = line.split(': ');
+        const value = parts.join(': ');
+        const proof = label === 'Payment Proof URL';
+        const photo = label === 'Visitor ID Photo URL' || label === 'Photo URL';
+        const href =
+          (proof || photo) && attachmentPath(value, proof ? 'payment-proofs' : 'visitor-photos');
+        return (
+          <span key={index}>
+            {index > 0 && <br />}
+            {href ? (
+              <a className={styles.secondary} href={href} target="_blank" rel="noopener noreferrer">
+                {proof ? 'View payment proof' : 'View visitor photo'} (new tab)
+                <ArrowUpRight size={15} aria-hidden="true" />
+              </a>
+            ) : (
+              line
+            )}
+          </span>
+        );
+      })}
+    </p>
+  );
+}
 
 export default function AdminOverviewSections({
   section,
@@ -72,7 +101,7 @@ export default function AdminOverviewSections({
                   </>
                 )}
               </dl>
-              <p>{inquiry.message}</p>
+              <InquiryMessage message={inquiry.message} />
               <Link
                 className={styles.secondary}
                 href={`/admin/bookings?inquiry=${encodeURIComponent(inquiry.id || '')}`}

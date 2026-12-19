@@ -1,5 +1,159 @@
 # Design change log
 
+## 18 December 2026 — Protect application credentials and client attachments
+
+Task: review the project and safeguard configuration, API submissions and private images while preserving the existing panels.
+
+- Updated the 4 MB file hints and validation in the home calendar guide, booking alternate and post-review flows, and both chat booking widgets. The testimony image skips optimization so publication is rechecked. AdminOverviewSections uses the existing secondary link style to open validated payment/visitor attachments in a new tab. No token, palette, type, layout system or motion changes.
+- Related implementation: `lib/attachment-*`, `lib/private-storage.ts`, `lib/submission-body.ts`, the upload, inquiry, testimony and chatbot handlers, admin access checks on attachment routes, shared environment and health checks, and `scripts/check-public-output.mjs`.
+- Local verification: format and verify passed (159 tests, 49 contrast checks, lint, type checks and production build). No matching configured secrets in 367 browser assets/prerendered files. The three former public proof paths returned 404 without authentication. Health correctly reported incomplete local webhook configuration.
+- In-browser review: booking and ocular visit entry at 1280 and 320 CSS pixels had no horizontal document overflow. Space selected the visit flow; Enter opened the date picker with a visible outline and Escape returned focus. At 320 pixels the chat greeting overlapped part of the open calendar; follow-up belongs to the client and receptionist owners.
+- Not verified visually: authenticated links, later upload steps, all success/error states, themes, reduced motion, 200% text scaling, 400% zoom and assistive technology. Cloud storage and delivery were not exercised. Security tests use an isolated database and simulated bucket responses.
+
+## 11 December 2026 — All-Events Booking Guide Rewrite & Direct Step-Tap Cleanup on Homepage Calendar
+
+User task: Remove the `Back` and `Next` buttons from the homepage Booking Guide (since visitors can tap/click each numbered step directly), and rebuild the guide content so it accurately covers every event type and workflow in Zion’s system rather than focusing only on weddings.
+
+Affected files:
+
+- `components/client/HomeCalendarSection.tsx`, `components/client/HomeCalendarSection.module.css`: removed the redundant `Back`/`Next` buttons and unused `.stepNavGroup`/`.stepNavBtn` CSS rules; rewrote all 5 roadmap steps (`01`–`05`) against `config/official-packages.ts`, `lib/booking/booking-constants.ts`, `config/payment-channels.ts`, `config/terms.ts`, and `config/policies.ts` to accurately reflect all 7 supported event types (`Weddings`, `Debuts`, `Birthdays`, `Christenings`, `Christmas Parties`, `Gender Reveals`, `Venue Only`), all 3 client flows (`Event Booking`, `Ocular Visit`, `Event Inquiry`), exact downpayment rates (`30%` all-in packages, `50%` Venue Only), all official payment channels (`GCash`, `BPI`, `BDO` InstaPay QR, `Maya`, `GoTyme`, `Metrobank`, `UnionBank`, and `On-Hand Cash` at Zion Admin), and verified balance/check-out/deposit rules.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/public-calendar.test.ts` (7/7 passed), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (943 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual/interactive checks across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard step selection, and reduced motion plus cross-chat design handoffs to Client (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Admin (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 11 December 2026 — Unified Calendar Control Bar, Custom Minimalist Month/Year Popovers, Clean Gray Unavailable Dates, and Interactive Indicators
+
+User task: Place the left/right navigation arrows alongside both Month and Year pickers inside one unified header container with readable, clean, modern minimalist dropdown choices; remove strikethrough and diagonal lines on unavailable/inaccessible dates so they appear cleanly gray; and rebuild the calendar status indicators to be modern, elegant, structured, readable, responsive, and interactive.
+
+Affected files:
+
+- `components/client/HomeCalendarSection.tsx`, `components/client/HomeCalendarSection.module.css`: replaced separate header controls and OS `<select>` menus with one unified rounded control capsule (`[ < | Month ▾ · Year ▾ | > ]`) featuring accessible custom Month (3×4 grid, past months disabled) and Year (`currentYear`..`currentYear + 3` with `Current` badge and `Check` indicator) popovers with Escape/outside-click dismissal; removed all strikethrough and diagonal hatch lines on unavailable dates so Booked, Holiday, and Admin Hold tiles render in clean solid neutral gray with one crisp centered indicator underneath each date number; and rebuilt the bottom indicator bar into 5 interactive status pills (`Available`, `Inquired`, `Booked`, `Holiday`, `Admin Hold`) with live monthly counts that spotlight matching dates on the grid and display a concise contextual breakdown with a `Clear` reset button.
+- `components/client/ZionDatePicker.tsx`: removed `line-through` on blocked gray dates so Book Now date pickers match the homepage calendar’s clean solid-gray unavailable look.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/public-calendar.test.ts` (7/7 passed), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (943 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual/interactive checks across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation of custom popovers and interactive indicator pills, and reduced motion plus cross-chat design handoffs to Client (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Admin (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 11 December 2026 — Interactive Start-to-End Booking Guide Map & Unified Homepage Sub-Text on Zion Calendar
+
+User task: Remove the preferred-dates / date-selector interaction from the homepage Zion Calendar and replace it with a clear, direct, accurate interactive step-by-step booking guide/map from start to end, and match the sub-text under `ZION CALENDAR` directly to the other homepage feature sections.
+
+Affected files:
+
+- `components/client/HomeCalendarSection.tsx`, `components/client/HomeCalendarSection.module.css`: removed the preferred-dates (`Ideal`) indicators and date-selection footer so the left pane serves as a pure, uncluttered live availability calendar (left/right arrows, centered Month & Year picker bounded from current year through +3 years, gray hatched + strikethrough + icon-coded inaccessible tiles for Booked, Holiday, and Admin Hold dates, and a single-row legend); added a connected 5-step interactive `Booking Guide` roadmap (`01 Check Date & Plan` → `02 Choose Your Package` → `03 Reserve Your Date` → `04 Verification & Settlement` → `05 Celebrate at Zion`) with clickable step nodes, live progress counter, `Back`/`Next` steppers, and a direct `Book Now` link; and aligned the section sub-text (`mt-2 text-center font-sans text-base text-muted md:text-lg`) directly to `HomeFaqSection` and `HomeContactSection`.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/public-calendar.test.ts` (7/7 passed), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (943 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual QA across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation, and reduced motion plus cross-chat design handoffs to Client (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Admin (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 11 December 2026 — Minimal Homepage Zion Calendar Rebuild, Centered Month/Year Controls (3-Year Horizon), and Gray Inaccessible Blocked States
+
+User task: Rebuild the appearance, design, and layout of the homepage calendar by removing unnecessary text, redundant headings, and side-panel clutter; place left/right arrow controls on both sides with an interactive centered Month & Year picker restricted to the current year through three years ahead (blocking past months/years); and automatically lock/gray-out booked events, Philippine holidays, and admin-unavailable dates with clear multi-cue indicators.
+
+Affected files:
+
+- `components/client/HomeCalendarSection.tsx`, `components/client/HomeCalendarSection.module.css`: rebuilt the homepage calendar into one centered, clutter-free card (`max-w-3xl`) featuring a symmetric 3-column header (left `<` arrow, centered interactive Month & Year `<select>` pills with zero redundant heading text, right `>` arrow), strict past-month/past-year lockout and 3-year future ceiling (`currentYear` through `currentYear + 3`), automatically `disabled` neutral-gray hatched + strikethrough + icon-coded (`Ban` booked, `CalendarOff` holiday, `Lock` admin hold) tiles with hover tooltips, a compact single-row legend, and a minimal single-line selection footer linking directly to `/booking?eventDate=...`.
+- `lib/public-calendar.ts`, `lib/public-calendar.test.ts`, `services/public-calendar.ts`, `components/client/useLiveZionCalendar.ts`: added `PUBLIC_CALENDAR_MAX_FUTURE_YEARS = 3`, added `'unavailable'` (`unavailableDates`) admin-hold/maintenance support across `AdminBooking` blocks and optional `SystemSetting` blackout dates, expanded the live horizon through `currentYear + 3`, and updated 3-way parity tests.
+- `lib/chatbot/concierge-enhancements.ts`, `services/orchestration/receptionist-turn.adapter.ts`, `components/chatbot/ChatCalendarWidget.tsx`, `components/chatbot/ChatFormPrimitives.tsx`, `components/chatbot/ChatBookingJourneyWidget.tsx`, `components/chatbot/ChatInquiryWidgets.tsx`, `components/chatbot/ChatBookingAndVisitWidgets.tsx`, `lib/booking/booking-helpers.ts`, `components/client/ZionDatePicker.tsx`, `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/BookingAlternateFlows.tsx`: aligned Zeni Chatbot and Book Now (`/booking`) date pickers to the exact same `currentYear`..`currentYear + 3` horizon, centered month/year switching, live `unavailableDates` admin holds, and neutral-gray disabled blocked states.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/public-calendar.test.ts` (7/7 passed, including 3-year future horizon, admin holds, and full-month 3-way parity), `node --import tsx --test app/booking/_components/booking-alternate-flows.test.ts` (5/5 passed), `npm run test:chatbot` (83/83 passed across 10 test files), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (943 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual QA across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation, reduced motion, and live DB blocked-date updates plus cross-chat design handoffs to Client (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Admin (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 4 December 2026 — Homepage Zion Calendar Rebuild & Full 3-Way Live Calendar Unification (Homepage, Zeni Chatbot, Book Now)
+
+User task: Rebuild the Zion Calendar on the client homepage to remove the top live-status/counts ribbon highlighted in the user's screenshot, and unify the calendars across the Client Homepage, Zeni Chatbot, and Book Now (`/booking`) so all three display the exact same real-time schedule status.
+
+Affected files:
+
+- `lib/public-calendar.ts`, `lib/public-calendar.test.ts`: established one canonical Manila-time status evaluation precedence (`past > booked > holiday > pending/inquired > available`) with shared `LiveZionCalendarSets` / `toLiveZionCalendarSets` helpers and added full-month 3-way parity tests verifying Homepage, Zeni Chatbot, and Book Now match identically with zero synthetic hash bookings/inquiries.
+- `services/public-calendar.ts`: expanded `loadLiveZionCalendarSets` / `loadLiveZionCalendarSetsSafe` to read the complete bookable horizon from PostgreSQL (`AdminBooking` confirmed & requested multi-day spans, `Event` confirmed & pending, and non-ocular active `Inquiry` rows including `booking_downpayment` / `zeni_direct_booking` pending holds) with zero PII exposed.
+- `components/client/useLiveZionCalendar.ts`: created a shared client live-sync hook subscribing all client calendar UIs to `/api/client/calendar` (`cache: 'no-store'`) with silent tab-return (`visibilitychange`) and cross-widget booking/inquiry update (`notifyLiveZionCalendarUpdated`) synchronization.
+- `components/client/HomeCalendarSection.tsx`, `components/client/HomeCalendarSection.module.css`: removed the entire top `.statusBar` strip (`Live Zion Schedule`, timestamp, `open`/`ideal`/`booked` pill counters, and top-bar refresh button plus unused CSS/keyframes), preserved the uncluttered two-column calendar + Selected Date Status + `Perfect Dates to Book` helper layout, and aligned holiday tiles, badges, and legend (`Ideal Pick`, `Available`, `Inquired`, `Booked`, `Holiday`) identically with Zeni and Book Now.
+- `lib/chatbot/concierge-enhancements.ts`, `services/chatbot/receptionist.ts`, `services/orchestration/receptionist-turn.adapter.ts`, `components/chatbot/ChatCalendarWidget.tsx`, `components/chatbot/ChatFormPrimitives.tsx`, `components/chatbot/ChatBookingJourneyWidget.tsx`, `components/chatbot/ChatInquiryWidgets.tsx`, `components/chatbot/ChatBookingAndVisitWidgets.tsx`: removed all legacy synthetic hash bookings/inquiries and Monday-mod-3 blocks from `evaluateConciergeDate`, switched Zeni's server queries and n8n turn adapter to `loadLiveZionCalendarSetsSafe`, standardized Manila timezone dates, synced Zeni's calendar & inline date pickers live to `/api/client/calendar`, and simplified legends to truthful states (`Open`, `Inquired`, `Booked`, `Holiday`, plus `Closed Mon` in ocular visit mode).
+- `lib/booking/booking-helpers.ts`, `components/client/ZionDatePicker.tsx`, `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/BookingAlternateFlows.tsx`: removed all synthetic hash scheduling from `resolveScheduleStatus` / `resolveOcularVisitDateStatus`, added `holiday` status support and tooltips to `ZionDatePicker`, wired Book Now's Event Booking, Event Inquiry, and Ocular Visit flows to live `useLiveZionCalendar()` data, and broadcast `notifyLiveZionCalendarUpdated()` upon submission.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/public-calendar.test.ts` (6/6 passed, including full-month 3-way Homepage/Chatbot/Book Now parity & zero synthetic bookings), `node --import tsx --test app/booking/_components/booking-alternate-flows.test.ts` (5/5 passed), `npm run test:chatbot` (83/83 passed across 10 test files), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (943 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual QA across Homepage, Zeni Chatbot, and `/booking` (desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation, reduced motion, and live DB booking updates) plus cross-chat design handoffs to Client (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Admin (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 3 December 2026 — Live Zion Calendar & "Perfect Dates to Book" Helper on Client Homepage
+
+User task: Add a Zion Calendar section on the public client homepage that accurately displays the live, updated status of Zion's venue calendar along with helper indicators so visitors can clearly see which dates remain open and which dates are ideal to book for their event.
+
+Affected files:
+
+- `lib/public-calendar.ts`, `lib/public-calendar.test.ts`: created a pure Manila-time calendar evaluation and recommendation engine (`evaluatePublicCalendarDay`, `buildPublicCalendarMonth`, `pickRecommendedDates`, `findNearestOpenDates`) with exact live status precedence (`booked > pending/inquired > available`, zero synthetic hash bookings), Philippine public holiday & Monday ocular-maintenance planning notes, 4 client preference filters (`Best Overall`, `Weekends`, `Weekdays`, `Soonest Open`), and unit tests.
+- `services/public-calendar.ts`, `app/api/client/calendar/route.ts`: built a `server-only` live PostgreSQL availability reader and public `GET /api/client/calendar?year=YYYY&month=MM` (`force-dynamic`, `cache-control: no-store`) endpoint aggregating real confirmed bookings (`AdminBooking.CONFIRMED`, `Event.CONFIRMED`, including multi-day spans in `Asia/Manila`), pending requests (`AdminBooking.REQUESTED`, `Event.PENDING`), and active event inquiries (excluding ocular visit rows) with zero private client PII exposed.
+- `components/client/HomeCalendarSection.tsx`, `components/client/HomeCalendarSection.module.css`, `app/page.tsx`: added the `ZION CALENDAR` section to the client homepage between `FeaturesSection` and `TestimonialSection`, pairing a live-synced interactive monthly calendar (`Ideal Pick` gold sparkle indicator, `Available` green dot, `Pending / Inquired` amber dot, `Booked` strikethrough + red dot, holiday cue, accessible legend, live sync timestamp + refresh control, and tab-return auto-refresh) with a Selected Date guidance inspector (`Book This Date` → `/booking?eventDate=...`, `Inquire First` → `/booking?mode=inquiry&eventDate=...`, and 3 closest open alternatives when a booked/pending date is inspected) and a filterable `Perfect Dates to Book` quick-pick helper—built strictly with `styles/tokens.css` tokens, calibrated typography weights (`400`/`500`/`600`), `44px` touch targets, visible focus rings, `320px` mobile reflow, and `prefers-reduced-motion` support.
+
+Verification actually executed:
+
+- `node --import tsx --test lib/public-calendar.test.ts` (4/4 passed), `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (942 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual QA of the homepage Zion Calendar section across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, keyboard operation, reduced motion, and live DB booking updates plus cross-chat design handoffs to Client panel developer (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Admin panel developer (`01a1b015-4221-74e3-9436-578e8066c855`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 3 December 2026 — Role-Based, Restrained Typography Calibration Across All Surfaces
+
+User task: Ensure font families, text formatting, and weights across the entire system match each element's scenario, functionality, role, and hospitality vibe without looking heavy, loud, or exaggerated.
+
+Affected files:
+
+- `styles/tokens.css`, `styles/primitives.css`: added semantic role tokens (`--weight-display: 400`, `--weight-heading: 500`, `--weight-label: 500`, `--weight-emphasis: 600`, `--tracking-eyebrow: 0.1em`, `--tracking-button: 0.08em`); calibrated `.page-title`, `.section-title`, `.public-page :where(h1, h2, h3, h4)`, and `.info-heading` down from heavy `600` to refined `--weight-heading` (`500`) and `.eyebrow` to `--weight-label` (`500`) with `0.1em` tracking so Playfair Display stays airy and editorial.
+- `app/contact/page.tsx`, `app/contact/_components/InquiryForm.tsx`, `components/client/HomeContactSection.tsx`, `components/client/HomeContactSection.module.css`, `components/client/HomeFaqSection.tsx`, `components/client/HomeFaqSection.module.css`: removed stacked `600`/`700` bolding across Contact Us cards and Inquiry Form — setting card titles to `Playfair Display 500`, display `How can we help?` to `400`, addresses/directions/times to `Inter 400` (`tabular-nums`), day labels and phone/email links to calm `Inter 500`, form labels to friendly sentence-case `Inter 500`, form inputs to `1rem` (`text-base`), and `Send Message` to calm `Inter 500` (while preserving non-bold `400` CTAs on the homepage Contact band).
+- `components/layout/Navbar.tsx`, `components/layout/Footer.tsx`, `components/client/HeroSection.tsx`, `components/client/CinematicPageHero.tsx`, `components/events/PackageHeroSection.tsx`, `components/client/SpacesSection.tsx`, `components/client/FeaturesSection.tsx`, `components/client/PartnersSection.tsx`, `components/client/TestimonialSection.module.css`, `app/about/page.tsx`, `app/faq/_components/FAQClient.tsx`, `components/client/PolicyDocumentView.tsx`, `components/client/FacilitiesShowcase.tsx`, `app/gallery/page.tsx`, `components/client/CategorizedGallery.tsx`, `app/testimonies/_components/TestimoniesClient.tsx`, `components/client/ClientFeatureUnavailable.tsx`, `components/public-content/StructuredContentRenderer.tsx`, `components/client/ZionDatePicker.tsx`, `app/error.tsx`, `app/not-found.tsx`: aligned display headings to `Playfair Display 400`, card/section headings to `500`, FAQ/policy questions and filters to `Inter 500`, functional consent copy from serif to `Inter`, primary CTAs and badges from loud `font-bold tracking-[0.18em–0.28em]` to restrained `font-medium`/`font-semibold` with `0.08em–0.14em` tracking, and numeric rates to `Inter 600 tabular-nums`.
+- `components/events/PackageLayout.tsx`, `components/events/PackageFlipbook.tsx`, `components/events/PackageFlipbook.module.css`, `app/booking/_components/JourneyMountainMap.tsx`, `app/booking/_components/BookingZionMapAndRecap.tsx`, `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/BookingAlternateFlows.tsx`, `app/booking/_components/BookingPostReviewFlow.tsx`: converted all 12 `font-serif font-bold` pricing/downpayment/guest-count displays to crisp `Inter 600 tabular-nums`, replaced 159 `font-bold` instances across booking flows with restrained `font-semibold`, and calmed wide `0.16em–0.22em` uppercase tracking.
+- `components/chatbot/Chatbot.module.css`, `components/admin/AdminZenaAssistant.module.css`, `components/admin/admin.module.css`: calibrated 59 Zeni and 6 Zenti `700`-weight rules plus admin sidebar brand typography to role tokens (`--weight-heading` `500` on serif titles, `Inter --weight-emphasis` `600` + `tabular-nums` on numeric counters/prices, `--weight-label` `500` on form/calendar labels, and `--weight-emphasis` `600` on primary actions and status badges).
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary` (936 files), `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; pre-existing unrelated `.codex-spreadsheet-work*` files (`check:hygiene`) and `public/images/payment` (`check-removed-features`) remain untouched; live browser visual QA across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, light/dark themes, and reduced motion plus cross-chat design handoffs to Admin (`01a1b015-4221-74e3-9436-578e8066c855`), Client (`01a1e86c-a06e-7563-ba02-c4eef00d1662`), Receptionist (`01a1e870-2dee-7d41-a2bf-e588153feaff`), Developer (`01a1e074-3bc3-7ef1-95ac-ab12e3201b27`), and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
+## 3 December 2026 — System-Wide Typography, Weight & Readability Rebuild (Contact Us & Client Surfaces)
+
+User task: Rebuild font styles, thickness, and legibility across the system—especially fixing hard-to-read Contact Information and Business Hours text on `/contact`—so text across all surfaces is visible, clean, clear, neat, and user-friendly.
+
+Affected files:
+
+- `styles/tokens.css`, `app/globals.css`, `styles/primitives.css`: added `--weight-bold: 700` and refined `--line-body: 1.65` / `--line-heading: 1.22`; enabled `Inter` high-legibility OpenType glyph features (`'cv02', 'cv03', 'cv04', 'cv11'`, `font-optical-sizing: auto`, `text-rendering: optimizeLegibility`) globally on `body`; added `font-variant-numeric: lining-nums` on `.font-serif` / `.font-sahitya` so Playfair Display headings and numbers never render bobbing oldstyle figures; elevated public `h1`–`h4` and `.info-heading` weights to balanced `--weight-semibold` (`600`) while keeping readable body/form content in `Inter` (`400`–`600`).
+- `app/contact/page.tsx`, `app/contact/_components/InquiryForm.tsx`: rebuilt all Contact Us cards (**Our Location**, **Business Hours**, **Contact Information**, **Social Media**, **How can we help?**, and **Direction**) to keep crisp semibold Playfair Display strictly for headings while switching addresses, visiting hours, phone numbers, email addresses, descriptions, directions, and form toast/helper notes to clean `Inter` (`font-sans`) with `tabular-nums`, balanced `font-medium`/`font-semibold` weights, clear `Email Address` / `Phone Number` micro-labels, full-contrast text tokens (eliminating faded `text-ink/65`), and responsive `pl-0 sm:pl-16` reflow for `320px` mobile.
+- `app/about/page.tsx`, `app/faq/_components/FAQClient.tsx`, `components/client/PolicyDocumentView.tsx`, `components/client/FacilitiesShowcase.tsx`, `app/gallery/page.tsx`, `components/client/CategorizedGallery.tsx`, `app/testimonies/_components/TestimoniesClient.tsx`, `components/client/FeaturesSection.tsx`, `components/client/HomeFaqSection.tsx`, `components/client/HomeContactSection.tsx`, `components/client/HomeContactSection.module.css`, `components/client/ClientFeatureUnavailable.tsx`, `components/events/PackageLayout.tsx`, `components/events/PackageFlipbook.tsx`, `components/events/PackageFlipbook.module.css`, `components/layout/Footer.tsx`, `app/booking/_components/JourneyMountainMap.tsx`, `app/booking/_components/BookingJourneyClient.tsx`, `app/booking/_components/BookingAlternateFlows.tsx`: aligned all body paragraphs, FAQ/policy answers, search inputs, review textareas, filter controls, section subtitles, phone/hours links, package prices, and guest-count numeric inputs to crisp `Inter` (`font-sans`, `tabular-nums` for numbers) while reserving Playfair Display for editorial headings.
+
+Verification actually executed:
+
+- `npm run format:check`, `npm run check:design` (49/49 palette/semantic contrast checks), `npm run check:client-boundary`, `npm run typecheck` (`tsc --noEmit`, 0 errors), and `npm run lint` (`eslint . --max-warnings=0`, 0 errors/warnings).
+
+Review limits:
+
+- `npm run build` skipped due to transient Windows sandbox `.next/` `EPERM`; because shared typography rules in `styles/tokens.css`, `app/globals.css`, and `styles/primitives.css` were updated, cross-panel visual QA across desktop, `320px` mobile, `200%` text scaling / `400%` zoom, light/dark themes, and reduced motion plus design handoffs to all four panel chats (Admin `01a1b015-4221-74e3-9436-578e8066c855`, Client `01a1e86c-a06e-7563-ba02-c4eef00d1662`, Receptionist `01a1e870-2dee-7d41-a2bf-e588153feaff`, Developer `01a1e074-3bc3-7ef1-95ac-ab12e3201b27`) and Design Checker (`01a1e7c9-e34b-7a63-9beb-e82e9a11736e`) remain pending.
+
 ## 3 December 2026 — Updated Client Panel Location to Verified Zion Google Maps Pin
 
 User task: Update the venue address and location displayed across the public client panel to match the exact address and location pinned on Zion Events Place's Google Maps listing.

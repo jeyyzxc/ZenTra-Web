@@ -1,4 +1,5 @@
 import 'server-only';
+import { signingSecret } from '@/lib/env';
 
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -17,17 +18,8 @@ const MAX_COOKIE_TOKENS = 10;
 const EDIT_WINDOW_MS = TESTIMONY_EDIT_WINDOW_HOURS * 60 * 60 * 1000;
 const EDIT_COOLDOWN_MS = TESTIMONY_EDIT_COOLDOWN_SECONDS * 1000;
 
-function resolveSigningSecret(): string {
-  return (
-    process.env.AUTH_SECRET?.trim() ||
-    process.env.NEXTAUTH_SECRET?.trim() ||
-    process.env.DATABASE_URL?.trim() ||
-    'zion-local-testimony-edit-secret'
-  );
-}
-
 function hmacSignature(payload: string): string {
-  return createHmac('sha256', resolveSigningSecret()).update(payload).digest('base64url');
+  return createHmac('sha256', signingSecret()).update(payload).digest('base64url');
 }
 
 export function normalizeTestimonyEditCode(raw: string): string {

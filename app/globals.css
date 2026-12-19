@@ -37,7 +37,17 @@ body {
   color: var(--foreground);
   font-family: var(--font-zion-sans);
   font-size: var(--type-body);
+  font-weight: var(--weight-regular);
   line-height: var(--line-body);
+  font-optical-sizing: auto;
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  text-rendering: optimizeLegibility;
+}
+
+/* Keep Playfair Display headings and numeric figures evenly aligned on the baseline. */
+.font-serif,
+.font-sahitya {
+  font-variant-numeric: lining-nums;
 }
 
 html {

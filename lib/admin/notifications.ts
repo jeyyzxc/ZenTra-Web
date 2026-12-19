@@ -30,6 +30,7 @@ export async function processAdminNotifications() {
     try {
       const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
+        redirect: 'error',
         headers: {
           Authorization: `Bearer ${process.env.ADMIN_RESEND_API_KEY}`,
           'Content-Type': 'application/json',

@@ -4,8 +4,14 @@ import {
   PAYMENT_PROOF_MAX_BYTES,
 } from '@/config/payment-channels';
 import { OCULAR_SUNDAY_SLOTS, OCULAR_WEEKDAY_SLOTS } from '@/lib/ocular-visit-schedule';
+import {
+  getHolidayNameForIso,
+  getManilaTodayIso,
+  parseIsoParts,
+  type LiveZionCalendarSets,
+} from '@/lib/public-calendar';
 
-export type ZionDateStatus = 'available' | 'inquired' | 'booked' | 'unavailable';
+export type ZionDateStatus = 'available' | 'inquired' | 'booked' | 'holiday' | 'unavailable';
 
 export const DEFAULT_OCULAR_TOUR_LABEL = 'All Zion Settings (Selah Hall, Garden Hall & Pool Area)';
 
@@ -189,11 +195,7 @@ export function validateFacebookAccount(value: string): string {
 }
 
 export function getTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return getManilaTodayIso();
 }
 
 export function getManilaNowInfo(now: Date = new Date()): {
@@ -278,36 +280,38 @@ export function getGuestScaleLabel(count: number): string {
   return 'Grand Reception';
 }
 
-export function resolveScheduleStatus(iso: string): ZionDateStatus {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'available';
-  const [year, month, day] = iso.split('-').map(Number);
-  const dateObj = new Date(year, month - 1, day);
-  const weekday = dateObj.getDay();
-  const hash = (year * 31 + month * 17 + day * 13) % 19;
+export function resolveScheduleStatus(
+  iso: string,
+  liveCalendar?: LiveZionCalendarSets | null,
+): ZionDateStatus {
+  if (!parseIsoParts(iso)) return 'available';
 
-  if (weekday === 1 && day % 3 === 0) {
+  if (liveCalendar?.bookedDates.has(iso)) {
+    return 'booked';
+  }
+  if (liveCalendar?.unavailableDates.has(iso)) {
     return 'unavailable';
   }
-  if ((weekday === 6 || weekday === 0) && (hash === 2 || hash === 7 || hash === 14)) {
-    return 'booked';
+  if (getHolidayNameForIso(iso)) {
+    return 'holiday';
   }
-  if (hash === 5) {
-    return 'booked';
-  }
-  if (weekday === 5 || weekday === 6 || hash === 3 || hash === 9 || hash === 15) {
+  if (liveCalendar?.pendingDates.has(iso) || liveCalendar?.inquiredDates.has(iso)) {
     return 'inquired';
   }
   return 'available';
 }
 
-export function resolveOcularVisitDateStatus(iso: string): ZionDateStatus {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 'available';
+export function resolveOcularVisitDateStatus(
+  iso: string,
+  liveCalendar?: LiveZionCalendarSets | null,
+): ZionDateStatus {
+  if (!parseIsoParts(iso)) return 'available';
   const [year, month, day] = iso.split('-').map(Number);
-  const weekday = new Date(year, month - 1, day).getDay();
+  const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
   if (weekday === 1) {
     return 'unavailable';
   }
-  return resolveScheduleStatus(iso);
+  return resolveScheduleStatus(iso, liveCalendar);
 }
 
 export interface OcularVisitDateEvaluation {
@@ -322,12 +326,13 @@ export interface OcularVisitDateEvaluation {
 export function evaluateOcularVisitDate(
   iso: string,
   now: Date = new Date(),
+  liveCalendar?: LiveZionCalendarSets | null,
 ): OcularVisitDateEvaluation {
   const manila = getManilaNowInfo(now);
   const defaultWeekdayHours = 'Tuesday to Saturday · 10:00 AM to 6:00 PM';
   const sundayHours = 'Sunday · 2:00 PM to 6:00 PM';
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+  if (!parseIsoParts(iso)) {
     return {
       ok: false,
       error: 'Please select your preferred ocular visit date.',
@@ -350,7 +355,7 @@ export function evaluateOcularVisitDate(
   }
 
   const [y, m, d] = iso.split('-').map(Number);
-  const weekday = new Date(y, m - 1, d).getDay();
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
   const isSunday = weekday === 0;
   const slots = isSunday ? OCULAR_SUNDAY_SLOTS : OCULAR_WEEKDAY_SLOTS;
   const hoursLabel = isSunday ? sundayHours : defaultWeekdayHours;
@@ -379,11 +384,16 @@ export function evaluateOcularVisitDate(
     };
   }
 
-  const dateStatus = resolveOcularVisitDateStatus(iso);
-  if (dateStatus === 'booked' || dateStatus === 'unavailable') {
+  const dateStatus = resolveOcularVisitDateStatus(iso, liveCalendar);
+  if (dateStatus === 'booked' || dateStatus === 'holiday' || dateStatus === 'unavailable') {
+    const holidayName = getHolidayNameForIso(iso);
+    const reason =
+      dateStatus === 'holiday' && holidayName
+        ? `${formatReadableDate(iso)} is unavailable due to ${holidayName}. Please select an open date.`
+        : `${formatReadableDate(iso)} is unavailable for an ocular visit. Please select an open date.`;
     return {
       ok: false,
-      error: `${formatReadableDate(iso)} is unavailable for an ocular visit. Please select an open date.`,
+      error: reason,
       isSunday,
       slots,
       hoursLabel,
@@ -411,7 +421,7 @@ export function validateVisitorPhotoMeta(
     return 'The selected photo file appears to be empty.';
   }
   if (file.size > PAYMENT_PROOF_MAX_BYTES) {
-    return `Visitor identification photo must be 5 MB or smaller (selected: ${formatPaymentProofSize(file.size)}).`;
+    return `Visitor identification photo must be 4 MB or smaller (selected: ${formatPaymentProofSize(file.size)}).`;
   }
   return '';
 }

@@ -1,38 +1,126 @@
 # ZenTra Web
 
-ZenTra Web serves the Zion Events Place public website and its authenticated staff and developer workspaces.
+**ZenTra Web** is the unified web platform for **Zion Events Place** (San Pedro, Laguna). Built with Next.js App Router, React, TypeScript, and PostgreSQL, it brings together public venue discovery, live schedule checking, event booking, virtual reception, and private operational workspaces in one modular application.
 
-## Application surfaces
+---
 
-- The public website includes venue and package browsing, managed content, testimonials, and `/booking` for event requests, ocular visits, and inquiries. Visitors can submit payment proof for review through the booking flow.
-- **Ask Zion** is the visitor-facing receptionist. See [the chatbot guide](docs/chatbot.md).
-- `/admin` is the authenticated staff workspace for bookings, payments, contracts, and operations. See [the admin guide](docs/admin-panel.md).
-- `/developer` is the separately authenticated Command Center for connections, approved n8n workflows, task templates, knowledge, and published content. See [developer setup and production ingress](docs/developer-panel.md).
+## What the System Is About
 
-Run `npm run check:client-boundary` to verify the separation.
+Zion Events Place hosts **one exclusive event per day** across its signature spaces (**Selah Hall**, **The Garden Hall**, and **The Pool & Scenic Grounds**) for **Weddings**, **Debuts**, **Birthdays**, **Christenings**, **Christmas Parties**, **Gender Reveals**, and **Venue Only** rentals.
 
-The application follows the architecture and dependency rules in [`docs/architecture.md`](docs/architecture.md). Run `npm run check:hygiene` to enforce its filesystem conventions.
+ZenTra Web serves four strictly isolated surfaces:
 
-## Local setup
+| Surface                     | Audience             | Role                                                                                                     |
+| --------------------------- | -------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Public Client Website**   | Prospective clients  | Venue showcase, interactive audio package flipbooks, live schedule calendar, and the `/booking` hub.     |
+| **Zeni Virtual Concierge**  | Public visitors      | Guided receptionist grounded exclusively in published venue, FAQ, and package data.                      |
+| **Staff Admin Workspace**   | Authorized staff     | Authenticated portal for bookings, payment verification, contracts, calendar holds, inquiries & reports. |
+| **Developer Control Panel** | Authorized operators | Independently restricted control plane (disabled by default) for content publishing and system health.   |
 
-1. Install dependencies with `npm ci`.
-2. Copy `.env.example` to `.env.local` and provide the client runtime values.
-3. Generate the Prisma client with `npm run db:generate`.
-4. Start the app with `npm run dev`, then open `http://localhost:3001`.
+---
 
-Zentra Web uses port **3001** for both `npm run dev` and `npm start` (after a production build). Keep `NEXT_PUBLIC_APP_URL`, `AUTH_URL`, and the local `DEVELOPER_ORIGIN` set to `http://localhost:3001`. The admin panel is at `http://localhost:3001/admin`.
+## End-to-End System Process Flow
 
-`prisma/` contains the application schemas and the additive SQL contracts for staff operations, developer operations, and the receptionist. See the panel guides for environment setup and schema installation.
+```text
+Explore Venue & Live Calendar ──▶ Ask Zeni (Optional) ──▶ Submit via /booking
+                                                                  │
+   ┌──────────────────────────────┬───────────────────────────────┴──────────────────────────────┐
+   ▼                              ▼                                                              ▼
+Event Booking (5 steps)     Ocular Visit (3 steps)                                        Event Inquiry (5 steps)
+Pick occasion, date,        Pick an open visiting slot                                    Share custom event needs
+package & upload proof      & receive appointment pass                                    for a tailored staff quote
+   │                              │                                                              │
+   └──────────────────────────────┴───────────────────────────────┬──────────────────────────────┘
+                                                                  ▼
+                                               Staff Review, Payment Verification &
+                                            Exclusive Date Lock (Syncs Public Calendar)
+```
 
-## Verification
+1. **Discover Spaces & Packages**
+   Visitors explore the homepage (`/`), facilities, gallery, testimonies, FAQs, and dedicated event pages (`/events/*`), where each occasion features an interactive package flipbook with realistic page-turn audio and upfront inclusions.
+2. **Check Live Availability**
+   The unified **Zion Calendar** (synchronized across the Homepage, Zeni Concierge, and `/booking`) displays live venue availability from the current year through three years ahead. Past dates, public holidays, confirmed bookings, pending reservations, and venue-blocked dates are automatically disabled without exposing private client details.
+3. **Get Guided Help via Zeni (Optional)**
+   Visitors can ask **Zeni** about spaces, packages, availability, or venue policies, use inline availability widgets, escalate a consented inquiry to staff, or jump straight into `/booking` with their details prefilled.
+4. **Book, Schedule a Visit, or Inquire (`/booking`)**
+   - **Event Booking (5 steps):** Guided by bespoke package-themed progress animations (with a wave indicator for _Venue Only_), clients choose their event type, theme or Venue Only rental, guest count, live date, and package/add-ons, upload downpayment proof for review, and receive a printable Official Booking Receipt.
+   - **Ocular Visit (3 steps):** Clients reserve an appointment within official visiting hours (`Tue–Sat 10:00 AM–6:00 PM`, `Sun 2:00 PM–6:00 PM`; closed Mondays) and receive an appointment pass.
+   - **Event Inquiry (5 steps):** Clients submit custom event specifications directly to the staff queue.
+5. **Staff Verification & Event Preparation**
+   Authorized staff review incoming inquiries and payment proofs in the private admin workspace, verify payments, confirm exclusive event dates (immediately updating the public calendar), manage contracts and settlement milestones, and track analytics.
+6. **Controlled Content & Knowledge Updates**
+   Published FAQs, public venue pages, and approved workflow integrations are maintained through structured review and publication controls so unpublished drafts and internal data never appear on the public site.
 
-The [design and engineering standard](docs/design-standard.md) and `AGENTS.md` govern the current system and all future updates. Shared design tokens live in `styles/tokens.css`. Use `npm run format` before verification; `npm run format:check` and `npm run check:design` enforce source consistency and prevent new visual exceptions. See [the change log](docs/design-change-log.md) for verified scope and remaining review work.
+---
 
-- `npm run check:client-boundary` checks forbidden panel paths/imports and missing static media references.
-- `npm run check:hygiene` checks the standard project layout and rejects tracked generated artifacts.
-- `npm run typecheck` validates TypeScript.
-- `npm run test` checks retired feature boundaries and discovers colocated test files across the application, including booking, chatbot, admin, developer, and orchestration tests.
-- `npm run test:chatbot` verifies visitor answers, request validation, and public-source boundaries in an isolated test database.
-- `npm run lint` runs Next.js, accessibility, and dependency-boundary rules with zero warnings allowed.
-- `npm run build` creates the production bundle.
-- `npm run verify` runs the full sequence.
+## Architecture & Tech Stack
+
+- **Stack:** Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4 + centralized design tokens (`styles/tokens.css`), PostgreSQL, Prisma 7, Framer Motion, and Zod.
+- **Project Layout:**
+  - `app/` — App Router pages, layouts, and server route handlers (route-local modules live in private `_folders`).
+  - `components/` — Reusable UI grouped by domain (`client`, `events`, `chatbot`, `admin`, `developer`, `layout`, `shared`).
+  - `services/` — Server-only business logic (`import 'server-only'`) isolated from browser bundles.
+  - `lib/` & `config/` — Shared validation, helpers, and static public configuration.
+  - `styles/` — Design tokens (`tokens.css`) and layout primitives (`primitives.css`).
+  - `prisma/` — Database schema definitions and additive SQL contracts.
+  - `docs/` — Architecture and engineering standards.
+
+---
+
+## Local Development
+
+### Prerequisites
+
+- **Node.js `22.x`** and npm
+- **PostgreSQL** database
+
+### Setup
+
+1. Install dependencies:
+
+   ```bash
+   npm ci
+   ```
+
+2. Create a local environment file from [`.env.example`](.env.example) as `.env.local` and supply your private local values. Keep `.env.local` out of version control and never expose server credentials to client code.
+3. Generate the Prisma client:
+
+   ```bash
+   npm run db:generate
+   ```
+
+4. Start the local server (pinned to port **`3001`**):
+
+   ```bash
+   npm run dev
+   ```
+
+   Open `http://localhost:3001`.
+
+### Common Commands
+
+| Command                         | Purpose                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `npm run dev`                   | Start the local development server on port `3001`.                           |
+| `npm run build` / `npm start`   | Build and serve the production application on port `3001`.                   |
+| `npm run format`                | Format source files with Prettier.                                           |
+| `npm run check:design`          | Verify design token and contrast rules.                                      |
+| `npm run check:client-boundary` | Verify strict isolation between public, staff, and developer modules.        |
+| `npm run typecheck`             | Run strict TypeScript type checking.                                         |
+| `npm run lint`                  | Run ESLint and accessibility checks with zero warnings allowed.              |
+| `npm test`                      | Run automated unit and isolated integration tests.                           |
+| `npm run verify`                | Run the full formatting, design, boundary, hygiene, lint, test & build gate. |
+
+---
+
+## Security, Privacy & Standards
+
+- **Workspace Isolation:** Public, staff, and developer workspaces enforce independent access controls and strict server/client module boundaries.
+- **Data Protection:** Sensitive uploads, visitor sessions, and operational records are isolated server-side; public endpoints expose only visitor-safe data and never leak private identities, credentials, or internal infrastructure details.
+- **Design & Accessibility:** Built around [`styles/tokens.css`](styles/tokens.css) and WCAG 2.2 AA standards (semantic markup, keyboard navigation, responsive mobile reflow, and reduced-motion support).
+
+## Further Reading
+
+- [`docs/architecture.md`](docs/architecture.md) — Layer boundaries and dependency rules.
+- [`docs/design-standard.md`](docs/design-standard.md) — Visual design system and accessibility standards.
+- [`AGENTS.md`](AGENTS.md) — Engineering and verification guidelines.

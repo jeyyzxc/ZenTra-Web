@@ -1,7 +1,6 @@
 import 'server-only';
 
 import { EventCategoryStatus, PackageStatus, Prisma } from '@prisma/client';
-import { errorMetadata } from '@/lib/audit';
 import { prisma, withDbConnectionRetry } from '@/lib/prisma';
 import { optimizedPublicMediaPath } from '@/lib/public-media';
 export class ServicesPackagesError extends Error {
@@ -223,11 +222,10 @@ export function handleServicesError(error: unknown) {
   if (error instanceof Error && error.message.startsWith('Forbidden')) {
     return Response.json({ error: error.message }, { status: 403 });
   }
-  console.error('Services and packages operation failed:', error);
+  console.error('Services and packages operation failed.');
   return Response.json(
     {
       error: 'Unable to process services and packages request.',
-      details: process.env.NODE_ENV === 'development' ? errorMetadata(error) : undefined,
     },
     { status: 500 },
   );

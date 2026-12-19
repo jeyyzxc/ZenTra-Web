@@ -130,7 +130,7 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
             >
               <span className="flex items-center gap-2.5">
                 <List className="h-4 w-4 text-accent-ink" aria-hidden="true" />
-                <span className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-ink">
+                <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink">
                   Quick Guide
                 </span>
               </span>
@@ -151,7 +151,7 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
             >
               <div className="overflow-hidden">
                 {groupedFaqs.length === 0 ? (
-                  <p className="font-serif text-sm text-muted">No matching topics.</p>
+                  <p className="font-sans text-sm text-muted">No matching topics.</p>
                 ) : (
                   <ol className="flex flex-col gap-2.5">
                     {groupedFaqs.map((group, idx) => {
@@ -161,14 +161,14 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
                           <a
                             href={`#${group.id}`}
                             onClick={() => setActiveGroupId(group.id)}
-                            className={`group flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-sm transition-all duration-300 ${
+                            className={`group flex items-center justify-between gap-3 rounded-xl px-3.5 py-3 font-sans text-sm transition-all duration-300 ${
                               isActive
                                 ? 'bg-[var(--palette-client-button)]/20 font-semibold text-ink'
-                                : 'text-muted hover:bg-surface/80 hover:text-ink'
+                                : 'font-medium text-muted hover:bg-surface/80 hover:text-ink'
                             }`}
                           >
-                            <span className="flex items-center gap-2.5 font-serif leading-snug">
-                              <span className="font-sans text-xs font-semibold text-accent-ink/80">
+                            <span className="flex items-center gap-2.5 leading-snug">
+                              <span className="font-sans text-xs font-semibold tabular-nums text-accent-ink/80">
                                 {String(idx + 1).padStart(2, '0')}
                               </span>
                               <span>{group.shortLabel}</span>
@@ -190,10 +190,10 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
         {/* Main FAQ Section */}
         <section className="flex min-w-0 flex-col items-center">
           <div className="mb-14 text-center" style={{ animation: 'fadeInUp 0.8s ease-out both' }}>
-            <span className="mb-6 inline-block rounded-full bg-gradient-to-r from-zion-accent to-[var(--palette-gold)] px-5 py-2 text-xs font-bold uppercase tracking-[0.2em] text-white shadow-md">
+            <span className="mb-6 inline-block rounded-full bg-gradient-to-r from-zion-accent to-[var(--palette-gold)] px-5 py-2 text-xs font-medium uppercase tracking-[0.12em] text-white shadow-sm">
               Got Questions?
             </span>
-            <h2 className="mt-2 font-serif text-4xl text-ink md:text-5xl">
+            <h2 className="mt-2 font-serif text-4xl font-normal text-ink md:text-5xl">
               Frequently Asked Questions
             </h2>
           </div>
@@ -210,7 +210,7 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
                 placeholder="Search for an answer or topic..."
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                className="w-full rounded-full border-none bg-transparent py-3.5 pl-14 pr-6 font-serif text-lg text-ink outline-none placeholder:text-ink/50"
+                className="w-full rounded-full border-none bg-transparent py-3.5 pl-14 pr-6 font-sans text-base text-ink outline-none placeholder:text-muted/80"
               />
             </label>
           </div>
@@ -222,14 +222,14 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
                 className="rounded-[2rem] border border-zion-accent/20 bg-surface/70 px-10 py-16 text-center shadow-[0_8px_30px_color-mix(in_srgb,var(--palette-night)_4%,transparent)] backdrop-blur-md"
                 style={{ animation: 'fadeIn 0.5s ease-out both' }}
               >
-                <p className="mb-2 font-serif text-2xl text-ink">No answers found.</p>
-                <p className="font-serif text-lg text-muted">
+                <p className="mb-2 font-serif text-2xl font-medium text-ink">No answers found.</p>
+                <p className="font-sans text-base text-muted">
                   We couldn&apos;t find anything matching &ldquo;{search}&rdquo;.
                 </p>
                 <div className="mt-8 flex flex-wrap justify-center gap-4">
                   <Link
                     href="/contact"
-                    className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-3 text-sm font-bold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-[var(--palette-client-button-hover)]"
+                    className="inline-flex items-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-3 text-sm font-medium uppercase tracking-[0.1em] text-ink transition-colors duration-300 hover:bg-[var(--palette-client-button-hover)]"
                   >
                     <MessageCircle className="h-4 w-4" />
                     Contact Us
@@ -245,13 +245,13 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
                   className="scroll-mt-28 flex w-full flex-col gap-6"
                 >
                   <div className="mb-1 flex items-center gap-3.5 px-2">
-                    <span className="font-sans text-xs font-bold uppercase tracking-[0.2em] text-accent-ink">
+                    <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] tabular-nums text-accent-ink">
                       {String(groupIndex + 1).padStart(2, '0')}
                     </span>
                     <span aria-hidden="true" className="h-px w-10 bg-zion-accent/50" />
                     <h3
                       id={`${group.id}-heading`}
-                      className="font-serif text-2xl font-semibold tracking-wide text-ink md:text-3xl"
+                      className="font-serif text-2xl font-medium tracking-wide text-ink md:text-3xl"
                     >
                       {group.title}
                     </h3>
@@ -281,7 +281,7 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
                             className="flex w-full items-center justify-between gap-8 px-8 py-7 text-left sm:px-10 sm:py-8"
                           >
                             <span
-                              className={`block font-serif text-xl leading-snug transition-colors duration-300 md:text-2xl ${isOpen ? 'text-accent-ink' : 'text-ink'}`}
+                              className={`block font-sans text-lg font-medium leading-snug transition-colors duration-300 md:text-xl ${isOpen ? 'text-accent-ink' : 'text-ink'}`}
                             >
                               {faq.question}
                             </span>
@@ -306,7 +306,7 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
                             <div className="overflow-hidden">
                               <div className="px-8 pb-8 pt-2 sm:px-10 sm:pb-10">
                                 <div className="mb-6 h-[2px] w-14 rounded-full bg-zion-accent/40"></div>
-                                <p className="whitespace-pre-wrap font-serif text-lg leading-[1.85] text-muted">
+                                <p className="whitespace-pre-wrap font-sans text-base leading-[1.75] text-ink/90">
                                   {faq.answer}
                                 </p>
                               </div>
@@ -331,10 +331,10 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
           <section className="group relative overflow-hidden rounded-[2rem] border border-zion-accent/20 bg-surface/70 p-9 shadow-[0_8px_30px_color-mix(in_srgb,var(--palette-night)_4%,transparent)] backdrop-blur-md transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_color-mix(in_srgb,var(--palette-gold)_15%,transparent)]">
             <div className="absolute right-0 top-0 -mr-12 -mt-12 h-40 w-40 rounded-full bg-gradient-to-br from-zion-accent/15 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150"></div>
 
-            <h3 className="relative z-10 mb-4 font-serif text-2xl font-bold text-ink transition-colors group-hover:text-accent-ink">
+            <h3 className="relative z-10 mb-4 font-serif text-2xl font-medium text-ink transition-colors group-hover:text-accent-ink">
               Need Help?
             </h3>
-            <p className="relative z-10 mb-8 font-serif leading-relaxed text-muted">
+            <p className="relative z-10 mb-8 font-sans text-base leading-relaxed text-muted">
               Planning &amp; coordination → Head Coordinator / Group Chat. Payments, pricing &amp;
               SOA → Sir Tim Soriano / Zion FB Page.
             </p>
@@ -342,7 +342,7 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
             <div className="relative z-10 flex flex-col gap-4">
               <Link
                 href="/contact"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-3.5 text-sm font-bold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-[var(--palette-client-button-hover)]"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-full border-2 border-[var(--palette-client-button)] bg-[var(--palette-client-button)] px-6 py-3.5 text-sm font-medium uppercase tracking-[0.1em] text-ink transition-colors duration-300 hover:bg-[var(--palette-client-button-hover)]"
               >
                 <MessageCircle className="h-4 w-4" />
                 Contact Us
@@ -354,16 +354,16 @@ export default function FAQClient({ faqs }: { faqs: PublicFaq[] }) {
           <section className="group relative overflow-hidden rounded-[2rem] border border-zion-accent/20 bg-surface/70 p-9 shadow-[0_8px_30px_color-mix(in_srgb,var(--palette-night)_4%,transparent)] backdrop-blur-md transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_20px_40px_color-mix(in_srgb,var(--palette-gold)_15%,transparent)]">
             <div className="absolute right-0 top-0 -mr-12 -mt-12 h-40 w-40 rounded-full bg-gradient-to-br from-zion-accent/15 to-transparent blur-2xl transition-transform duration-700 group-hover:scale-150"></div>
 
-            <h3 className="relative z-10 mb-4 font-serif text-2xl font-bold text-ink transition-colors group-hover:text-accent-ink">
+            <h3 className="relative z-10 mb-4 font-serif text-2xl font-medium text-ink transition-colors group-hover:text-accent-ink">
               Venue Viewings
             </h3>
-            <p className="relative z-10 mb-8 font-serif leading-relaxed text-muted">
+            <p className="relative z-10 mb-8 font-sans text-base leading-relaxed text-muted">
               We highly encourage ocular visits so you can experience the elegance of Zion Events
               Place in person.
             </p>
             <OpenChatbotButton
               prompt="What are your visiting hours and how do I arrange an ocular visit?"
-              className="relative z-10 inline-flex items-center border-b-[1.5px] border-zion-accent/40 pb-1 text-sm font-bold uppercase tracking-[0.2em] text-accent-ink transition-colors duration-300 hover:border-zion-accent hover:text-ink"
+              className="relative z-10 inline-flex items-center border-b-[1.5px] border-zion-accent/40 pb-1 text-sm font-medium uppercase tracking-[0.1em] text-accent-ink transition-colors duration-300 hover:border-zion-accent hover:text-ink"
             >
               Arrange an Ocular Visit{' '}
               <span className="ml-2 transition-transform group-hover:translate-x-1">→</span>

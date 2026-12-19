@@ -185,7 +185,7 @@
   margin: 0;
   font-family: var(--font-zion-serif);
   font-size: 1.35rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   line-height: 1.15;
   color: var(--zenti-ink);
 }
@@ -349,16 +349,17 @@
 }
 
 .pulseCount {
-  font-family: var(--font-zion-serif);
+  font-family: var(--font-zion-sans);
   font-size: 1rem;
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
+  font-variant-numeric: tabular-nums;
   color: var(--zenti-ink);
   line-height: 1.1;
 }
 
 .pulseLabel {
   font-size: var(--type-caption);
-  font-weight: 600;
+  font-weight: var(--weight-label);
   color: var(--zenti-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -666,7 +667,8 @@
 
 .cardRef {
   font-size: var(--type-caption);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
+  font-variant-numeric: tabular-nums;
   color: var(--palette-gold-ink);
   letter-spacing: 0.4px;
 }
@@ -678,7 +680,7 @@
 .cardClient {
   font-family: var(--font-zion-serif);
   font-size: 0.975rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--zenti-ink);
   line-height: 1.25;
 }
@@ -793,7 +795,7 @@
   background: var(--zenti-accent);
   border-color: var(--zenti-accent);
   color: var(--zenti-accent-ink);
-  font-weight: 700;
+  font-weight: var(--weight-emphasis);
 }
 
 .actionPrimary:hover:not(:disabled) {
@@ -824,7 +826,7 @@
   margin: 0;
   font-family: var(--font-zion-serif);
   font-size: 0.975rem;
-  font-weight: 700;
+  font-weight: var(--weight-heading);
   color: var(--zenti-ink);
 }
 
@@ -834,7 +836,7 @@
   gap: 4px;
   font-size: var(--type-caption);
   color: var(--zenti-muted);
-  font-weight: 600;
+  font-weight: var(--weight-label);
 }
 
 .inlineFormField input,

@@ -104,9 +104,14 @@ import {
 
 import ZionDatePicker from '@/components/client/ZionDatePicker';
 import ZionSelectPopover from '@/components/client/ZionSelectPopover';
+import {
+  notifyLiveZionCalendarUpdated,
+  useLiveZionCalendar,
+} from '@/components/client/useLiveZionCalendar';
 import { BRAND } from '@/config/brand';
 import { findOfficialPackageByName, isPeakSeasonMonth } from '@/config/official-packages';
 import { getPaymentChannelById } from '@/config/payment-channels';
+import { getHolidayNameForIso, PUBLIC_CALENDAR_MAX_FUTURE_YEARS } from '@/lib/public-calendar';
 import {
   clearConciergeBookingPrefill,
   CONCIERGE_BOOKING_PREFILL_EVENT,
@@ -263,10 +268,18 @@ export default function BookingJourneyClient() {
       window.removeEventListener('storage', handleStorageEvent);
     };
   }, [applyConciergePrefill]);
-  const getDateStatus = useCallback((iso: string) => resolveScheduleStatus(iso), []);
+  const { calendarSets: liveCalendar } = useLiveZionCalendar();
+  const maxBookableDateIso = useMemo(() => {
+    const year = Number(todayIso.slice(0, 4)) || new Date().getFullYear();
+    return `${year + PUBLIC_CALENDAR_MAX_FUTURE_YEARS}-12-31`;
+  }, [todayIso]);
+  const getDateStatus = useCallback(
+    (iso: string) => resolveScheduleStatus(iso, liveCalendar),
+    [liveCalendar],
+  );
   const selectedDateStatus = useMemo(
-    () => (form.eventDate ? resolveScheduleStatus(form.eventDate) : null),
-    [form.eventDate],
+    () => (form.eventDate ? resolveScheduleStatus(form.eventDate, liveCalendar) : null),
+    [form.eventDate, liveCalendar],
   );
   const activeBudgetRanges = useMemo(
     () => getBudgetRangesForEvent(form.eventType),
@@ -477,9 +490,12 @@ export default function BookingJourneyClient() {
     }
     if (step === 3) {
       if (!form.eventDate) return 'Please pick an available celebration date.';
-      const status = resolveScheduleStatus(form.eventDate);
-      if (status === 'booked' || status === 'unavailable') {
-        return 'That date is no longer open. Please choose an available date.';
+      const status = resolveScheduleStatus(form.eventDate, liveCalendar);
+      if (status === 'booked' || status === 'holiday' || status === 'unavailable') {
+        const holidayName = status === 'holiday' ? getHolidayNameForIso(form.eventDate) : null;
+        return holidayName
+          ? `${formatReadableDate(form.eventDate)} is unavailable (${holidayName}). Please choose an available date.`
+          : 'That date is no longer open. Please choose an available date.';
       }
       if (!isVenueOnlySelected && !form.budgetRange) {
         return 'Please select a budget range to proceed to Step 4.';
@@ -773,7 +789,7 @@ export default function BookingJourneyClient() {
 
   const validateOcularStep = (stepToCheck: 1 | 2 | 3): string => {
     if (stepToCheck === 1) {
-      const evalDate = evaluateOcularVisitDate(ocularForm.visitDate);
+      const evalDate = evaluateOcularVisitDate(ocularForm.visitDate, undefined, liveCalendar);
       if (!evalDate.ok) return evalDate.error ?? 'Please select a valid ocular visit date.';
       if (!ocularForm.timeSlot) return 'Please choose your preferred viewing time slot.';
       return '';
@@ -944,9 +960,13 @@ export default function BookingJourneyClient() {
     if (!inquiryFlowForm.eventDate) {
       return 'Please pick your target event date to complete your inquiry.';
     }
-    const status = resolveScheduleStatus(inquiryFlowForm.eventDate);
-    if (status === 'booked' || status === 'unavailable') {
-      return 'That date is currently unavailable. Please select an open date.';
+    const status = resolveScheduleStatus(inquiryFlowForm.eventDate, liveCalendar);
+    if (status === 'booked' || status === 'holiday' || status === 'unavailable') {
+      const holidayName =
+        status === 'holiday' ? getHolidayNameForIso(inquiryFlowForm.eventDate) : null;
+      return holidayName
+        ? `${formatReadableDate(inquiryFlowForm.eventDate)} is unavailable (${holidayName}). Please select an open date.`
+        : 'That date is currently unavailable. Please select an open date.';
     }
     return '';
   };
@@ -1044,6 +1064,7 @@ export default function BookingJourneyClient() {
           emailQueued: Boolean(data?.emailQueued),
           emailRecipient: data?.emailRecipient || inquiryFlowForm.email.trim(),
         });
+        notifyLiveZionCalendarUpdated();
         setInquiryPhase('summary');
         scrollToTopOfJourney();
       }
@@ -1229,6 +1250,7 @@ export default function BookingJourneyClient() {
       } else {
         const emailSent = Boolean(payload?.emailSent);
         const emailQueued = Boolean(payload?.emailQueued);
+        notifyLiveZionCalendarUpdated();
         setBookingEmailDelivery({ emailSent, emailQueued });
         setInquiryFeedback({
           type: 'success',
@@ -1287,7 +1309,7 @@ export default function BookingJourneyClient() {
       >
         <div className="flex items-center justify-between border-b border-[var(--palette-gold)]/20 pb-4">
           <div>
-            <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+            <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
               Live Overview
             </p>
             <h3 className="mt-0.5 font-serif text-xl text-ink">
@@ -1541,7 +1563,7 @@ export default function BookingJourneyClient() {
         aria-label="Switch between Event Booking, Ocular Visit, and Inquiries"
         className="rounded-[2rem] border border-[var(--palette-gold)]/25 bg-[var(--palette-paper)]/90 p-5 shadow-sm"
       >
-        <p className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+        <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
           {journeyMode === 'booking' ? 'Other Ways to Begin' : 'Switch Journey'}
         </p>
 
@@ -1625,7 +1647,7 @@ export default function BookingJourneyClient() {
     >
       {/* Editorial Header */}
       <header data-booking-no-print="true" className="mb-8 text-center md:mb-10">
-        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)]/90 px-4 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.22em] text-[var(--palette-gold-ink)] shadow-xs">
+        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--palette-gold)]/30 bg-[var(--palette-paper)]/90 px-4 py-1.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)] shadow-xs">
           <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
           {headerCopy.kicker}
         </span>
@@ -1696,6 +1718,7 @@ export default function BookingJourneyClient() {
             <OcularVisitStepPanel
               step={ocularStep}
               form={ocularForm}
+              liveCalendar={liveCalendar}
               stepError={ocularError}
               isSubmitting={isSubmittingOcular}
               onChangeForm={(patch) => {
@@ -1712,6 +1735,7 @@ export default function BookingJourneyClient() {
         ) : ocularResult ? (
           <OcularVisitSummaryView
             form={ocularForm}
+            liveCalendar={liveCalendar}
             result={ocularResult}
             onProceedToBooking={() => handleSwitchJourneyMode('booking')}
             onSwitchToInquiry={() => handleSwitchJourneyMode('inquiry')}
@@ -1727,6 +1751,7 @@ export default function BookingJourneyClient() {
             <InquiryStepPanel
               step={inquiryStep}
               form={inquiryFlowForm}
+              liveCalendar={liveCalendar}
               stepError={inquiryFlowError}
               isSubmitting={isSubmittingInquiryFlow}
               onChangeForm={(patch) => {
@@ -1765,7 +1790,7 @@ export default function BookingJourneyClient() {
                   aria-hidden="true"
                   className="block h-px w-8 bg-[var(--palette-booklet-cover)]"
                 />
-                <p className="font-sans text-xs font-bold uppercase tracking-[0.22em] text-[var(--palette-gold-ink)]">
+                <p className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                   {currentMeta.code}
                 </p>
               </div>
@@ -1843,7 +1868,7 @@ export default function BookingJourneyClient() {
                         </span>
 
                         {selected ? (
-                          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-sm">
+                          <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm">
                             <Check className="h-3.5 w-3.5" strokeWidth={2.8} aria-hidden="true" />
                             Selected
                           </span>
@@ -1871,7 +1896,7 @@ export default function BookingJourneyClient() {
               <div className="space-y-8">
                 {!isVenueOnlySelected ? (
                   <div>
-                    <h3 className="mb-3.5 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                    <h3 className="mb-3.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                       Select Event Theme
                     </h3>
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -1905,7 +1930,7 @@ export default function BookingJourneyClient() {
                                 className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/45 via-transparent to-transparent"
                               />
                               {selected ? (
-                                <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-bold uppercase tracking-[0.12em] text-ink shadow-sm">
+                                <span className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-[var(--palette-booklet-cover)] px-3 py-1 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm">
                                   <Check className="h-3.5 w-3.5" strokeWidth={2.8} />
                                   Selected
                                 </span>
@@ -1939,7 +1964,7 @@ export default function BookingJourneyClient() {
                         </span>
                         <label
                           htmlFor="booking-guest-count-input"
-                          className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]"
+                          className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                         >
                           Estimated Guest Count
                         </label>
@@ -1996,9 +2021,9 @@ export default function BookingJourneyClient() {
                               setStepError('');
                             }
                           }}
-                          className={`${styles.guestCountInput} w-16 border-0 bg-transparent text-center font-serif text-3xl font-semibold text-ink`}
+                          className={`${styles.guestCountInput} w-16 border-0 bg-transparent text-center font-sans text-3xl font-semibold tabular-nums text-ink`}
                         />
-                        <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                        <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                           Guests
                         </span>
                       </div>
@@ -2078,7 +2103,7 @@ export default function BookingJourneyClient() {
                     <div>
                       <label
                         htmlFor="booking-event-date"
-                        className="block font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]"
+                        className="block font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                       >
                         Target Celebration Date
                       </label>
@@ -2092,6 +2117,7 @@ export default function BookingJourneyClient() {
                     id="booking-event-date"
                     value={form.eventDate}
                     minDate={todayIso}
+                    maxDate={maxBookableDateIso}
                     getDateStatus={getDateStatus}
                     placeholder="Select an available celebration date"
                     onChange={(dateIso) => {
@@ -2143,6 +2169,14 @@ export default function BookingJourneyClient() {
                             Already Booked — {formatReadableDate(form.eventDate)} is reserved.
                             Please pick another open date.
                           </p>
+                        ) : selectedDateStatus === 'holiday' ? (
+                          <p className="font-semibold">
+                            Holiday — {formatReadableDate(form.eventDate)}
+                            {getHolidayNameForIso(form.eventDate)
+                              ? ` (${getHolidayNameForIso(form.eventDate)})`
+                              : ''}{' '}
+                            is unavailable. Please select an open date.
+                          </p>
                         ) : (
                           <p className="font-semibold">
                             Not Available — {formatReadableDate(form.eventDate)} is currently
@@ -2178,7 +2212,7 @@ export default function BookingJourneyClient() {
                     {/* Dedicated Fixed Official Venue Only Pricing Card (₱99k Non-Peak / ₱115k Peak) */}
                     <div className="space-y-4 rounded-[1.5rem] border border-[var(--palette-gold)]/30 bg-[var(--palette-cream)]/45 p-5 sm:p-6">
                       <div>
-                        <h3 className="font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                        <h3 className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                           Fixed Venue Only Official Rate
                         </h3>
                         <p className="mt-1 font-sans text-xs text-ink/75 sm:text-sm">
@@ -2195,11 +2229,11 @@ export default function BookingJourneyClient() {
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                            <span className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                               Non-Peak Months
                             </span>
                             {form.eventDate && !isVenueOnlyPeakDate ? (
-                              <span className="rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold text-ink">
+                              <span className="rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-semibold text-ink">
                                 Applied
                               </span>
                             ) : null}
@@ -2220,11 +2254,11 @@ export default function BookingJourneyClient() {
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-sans text-xs font-bold uppercase tracking-[0.14em] text-[var(--palette-gold-ink)]">
+                            <span className="font-sans text-xs font-semibold uppercase tracking-[0.1em] text-[var(--palette-gold-ink)]">
                               Peak Season Months
                             </span>
                             {form.eventDate && isVenueOnlyPeakDate ? (
-                              <span className="rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-bold text-ink">
+                              <span className="rounded-full bg-[var(--palette-booklet-cover)] px-2.5 py-0.5 font-sans text-xs font-semibold text-ink">
                                 Applied
                               </span>
                             ) : null}
@@ -2276,13 +2310,13 @@ export default function BookingJourneyClient() {
                         ) : null}
                         <div className="flex justify-between gap-3 border-t border-[var(--palette-gold)]/15 pt-2">
                           <dt className="font-semibold text-ink">Fixed Total</dt>
-                          <dd className="font-serif text-base font-bold text-ink">
+                          <dd className="font-sans  font-semibold tabular-nums text-ink">
                             {formatPhp(venueOnlyQuote.estimatedTotal)}
                           </dd>
                         </div>
                         <div className="flex justify-between gap-3 text-xs text-[var(--palette-gold-ink)]">
                           <dt className="font-semibold">50% Downpayment to Reserve Date</dt>
-                          <dd className="font-bold">
+                          <dd className="font-semibold">
                             {formatPhp(venueOnlyQuote.downpaymentAmount)}
                           </dd>
                         </div>
@@ -2317,7 +2351,7 @@ export default function BookingJourneyClient() {
 
                     {/* PDF-Curated Venue Only Add-Ons & Exclusions */}
                     <div>
-                      <h3 className="mb-1.5 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                      <h3 className="mb-1.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         Optional Venue Only Add-Ons &amp; Setup Notes
                       </h3>
                       <p className="mb-3 font-sans text-xs text-ink/70">
@@ -2348,7 +2382,7 @@ export default function BookingJourneyClient() {
                       {form.addOns.includes(VENUE_ONLY_CART_ADDON) ? (
                         <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--palette-booklet-cover)]/65 bg-[var(--palette-cream)]/55 px-4 py-3">
                           <div>
-                            <p className="font-sans text-xs font-bold text-ink">
+                            <p className="font-sans text-xs font-semibold text-ink">
                               Number of Outside Food / Mobile Carts
                             </p>
                             <p className="font-sans text-xs text-ink/70">
@@ -2365,7 +2399,7 @@ export default function BookingJourneyClient() {
                             >
                               <Minus className="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <span className="min-w-16 text-center font-sans text-sm font-bold text-ink">
+                            <span className="min-w-16 text-center font-sans text-sm font-semibold text-ink">
                               {form.venueCartCount} {form.venueCartCount === 1 ? 'cart' : 'carts'}
                             </span>
                             <button
@@ -2385,7 +2419,7 @@ export default function BookingJourneyClient() {
                 ) : (
                   <>
                     <div>
-                      <h3 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                      <h3 className="mb-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         Select Budget Range
                       </h3>
                       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
@@ -2424,7 +2458,7 @@ export default function BookingJourneyClient() {
                     </div>
 
                     <div>
-                      <h3 className="mb-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-[var(--palette-gold-ink)]">
+                      <h3 className="mb-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         Optional Curated Add-Ons
                       </h3>
                       <div className="flex flex-wrap gap-2.5">
@@ -2462,7 +2496,7 @@ export default function BookingJourneyClient() {
                   <div>
                     <label
                       htmlFor="booking-full-name"
-                      className="mb-2 flex items-center justify-between font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+                      className="mb-2 flex items-center justify-between font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                     >
                       <span>
                         Client Full Name{' '}
@@ -2523,7 +2557,7 @@ export default function BookingJourneyClient() {
                   <div>
                     <label
                       htmlFor="booking-email"
-                      className="mb-2 flex items-center justify-between font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+                      className="mb-2 flex items-center justify-between font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                     >
                       <span>
                         Email Address{' '}
@@ -2584,7 +2618,7 @@ export default function BookingJourneyClient() {
                   <div>
                     <label
                       htmlFor="booking-phone"
-                      className="mb-2 flex items-center justify-between font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+                      className="mb-2 flex items-center justify-between font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                     >
                       <span>
                         Mobile Number{' '}
@@ -2670,7 +2704,7 @@ export default function BookingJourneyClient() {
                   <div>
                     <label
                       htmlFor="booking-facebook"
-                      className="mb-2 flex items-center justify-between font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+                      className="mb-2 flex items-center justify-between font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                     >
                       <span>
                         Facebook Account{' '}
@@ -2735,7 +2769,7 @@ export default function BookingJourneyClient() {
                 <div>
                   <label
                     htmlFor="booking-notes"
-                    className="mb-2 block font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]"
+                    className="mb-2 block font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]"
                   >
                     Special Requests <span className="font-normal text-ink/50">(Optional)</span>
                   </label>
@@ -2766,7 +2800,7 @@ export default function BookingJourneyClient() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                      <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         Step 1 · Celebration
                       </span>
                       <button
@@ -2836,7 +2870,7 @@ export default function BookingJourneyClient() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                      <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         {isVenueOnlySelected ? 'Step 2 · Guest Scale' : 'Step 2 · Theme & Guests'}
                       </span>
                       <button
@@ -2866,7 +2900,7 @@ export default function BookingJourneyClient() {
                       <div className="mt-4 space-y-4">
                         {!isVenueOnlySelected ? (
                           <div>
-                            <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
+                            <p className="mb-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/70">
                               Event Theme
                             </p>
                             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -2906,7 +2940,7 @@ export default function BookingJourneyClient() {
                             <div>
                               <label
                                 htmlFor="review-guest-count"
-                                className="block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70"
+                                className="block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/70"
                               >
                                 Estimated Guests
                               </label>
@@ -2945,7 +2979,7 @@ export default function BookingJourneyClient() {
                                     setForm((prev) => ({ ...prev, guestCount: 1 }));
                                   }
                                 }}
-                                className={`${styles.guestCountInput} w-16 bg-transparent text-center font-serif text-2xl font-bold text-ink`}
+                                className={`${styles.guestCountInput} w-16 bg-transparent text-center font-sans  font-semibold tabular-nums text-ink`}
                               />
                               <button
                                 type="button"
@@ -3007,7 +3041,7 @@ export default function BookingJourneyClient() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                      <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         {isVenueOnlySelected
                           ? 'Step 3 · Date & Fixed Rate'
                           : 'Step 3 · Date & Budget'}
@@ -3040,7 +3074,7 @@ export default function BookingJourneyClient() {
                         <div>
                           <label
                             htmlFor="review-event-date"
-                            className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70"
+                            className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/70"
                           >
                             Celebration Date
                           </label>
@@ -3048,6 +3082,7 @@ export default function BookingJourneyClient() {
                             id="review-event-date"
                             value={form.eventDate}
                             minDate={todayIso}
+                            maxDate={maxBookableDateIso}
                             getDateStatus={getDateStatus}
                             onChange={(nextDate) => {
                               setForm((prev) => ({ ...prev, eventDate: nextDate }));
@@ -3070,7 +3105,7 @@ export default function BookingJourneyClient() {
 
                         {isVenueOnlySelected ? (
                           <div className="rounded-xl border border-[var(--palette-gold)]/25 bg-[var(--palette-cream)]/45 px-3.5 py-3 font-sans text-xs text-ink">
-                            <p className="font-bold text-[var(--palette-gold-ink)]">
+                            <p className="font-semibold text-[var(--palette-gold-ink)]">
                               Fixed Venue Only Rate Applied
                             </p>
                             <p className="mt-0.5 font-semibold">
@@ -3081,7 +3116,7 @@ export default function BookingJourneyClient() {
                           </div>
                         ) : (
                           <div>
-                            <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
+                            <p className="mb-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/70">
                               Budget Range
                             </p>
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -3117,7 +3152,7 @@ export default function BookingJourneyClient() {
                         )}
 
                         <div>
-                          <p className="mb-2 font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/70">
+                          <p className="mb-2 font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/70">
                             {isVenueOnlySelected ? 'Venue Only Add-Ons' : 'Curated Add-Ons'}
                           </p>
                           <div className="flex flex-wrap gap-2">
@@ -3161,7 +3196,7 @@ export default function BookingJourneyClient() {
                                 >
                                   <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                                 </button>
-                                <span className="min-w-12 text-center font-bold text-ink">
+                                <span className="min-w-12 text-center font-semibold text-ink">
                                   {form.venueCartCount}
                                 </span>
                                 <button
@@ -3202,7 +3237,7 @@ export default function BookingJourneyClient() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-sans text-xs font-bold uppercase tracking-[0.16em] text-[var(--palette-gold-ink)]">
+                      <span className="font-sans text-xs font-semibold uppercase tracking-[0.12em] text-[var(--palette-gold-ink)]">
                         Step 4 · Client Details
                       </span>
                       <button
@@ -3233,7 +3268,7 @@ export default function BookingJourneyClient() {
                         <div>
                           <label
                             htmlFor="review-full-name"
-                            className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/75"
+                            className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/75"
                           >
                             Client Full Name <span className="text-[var(--palette-danger)]">*</span>
                           </label>
@@ -3266,7 +3301,7 @@ export default function BookingJourneyClient() {
                         <div>
                           <label
                             htmlFor="review-email"
-                            className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/75"
+                            className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/75"
                           >
                             Email Address <span className="text-[var(--palette-danger)]">*</span>
                           </label>
@@ -3299,7 +3334,7 @@ export default function BookingJourneyClient() {
                         <div>
                           <label
                             htmlFor="review-phone"
-                            className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/75"
+                            className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/75"
                           >
                             Mobile Number <span className="text-[var(--palette-danger)]">*</span>
                           </label>
@@ -3356,7 +3391,7 @@ export default function BookingJourneyClient() {
                         <div>
                           <label
                             htmlFor="review-facebook"
-                            className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/75"
+                            className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/75"
                           >
                             Facebook Account <span className="text-[var(--palette-danger)]">*</span>
                           </label>
@@ -3389,7 +3424,7 @@ export default function BookingJourneyClient() {
                         <div className="md:col-span-2">
                           <label
                             htmlFor="review-notes"
-                            className="mb-1.5 block font-sans text-xs font-bold uppercase tracking-[0.14em] text-ink/75"
+                            className="mb-1.5 block font-sans text-xs font-semibold uppercase tracking-[0.1em] text-ink/75"
                           >
                             Booking Requests &amp; Styling Notes (Optional)
                           </label>
@@ -3437,7 +3472,7 @@ export default function BookingJourneyClient() {
                 type="button"
                 onClick={handlePrevStep}
                 disabled={currentStep === 1}
-                className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-bold uppercase tracking-[0.16em] text-ink transition-colors ${
+                className={`inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-gold)]/35 px-5 py-2.5 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink transition-colors ${
                   currentStep === 1
                     ? 'cursor-not-allowed opacity-40'
                     : 'hover:bg-[var(--palette-cream)]'
@@ -3450,7 +3485,7 @@ export default function BookingJourneyClient() {
               <button
                 type="button"
                 onClick={handleNextStep}
-                className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-bold uppercase tracking-[0.18em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md"
+                className="inline-flex min-h-12 items-center gap-2 rounded-full border border-[var(--palette-booklet-cover)] bg-[var(--palette-booklet-cover)] px-8 py-3 font-sans text-xs font-semibold uppercase tracking-[0.12em] text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:bg-[var(--palette-client-button-hover)] hover:shadow-md"
               >
                 <span>
                   {currentStep === 5

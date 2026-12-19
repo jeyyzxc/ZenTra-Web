@@ -48,6 +48,7 @@ const eslintConfig = defineConfig([
     'build/**',
     'next-env.d.ts',
     '.codex-*/**',
+    '.vs/**',
     'outputs/**',
     'coverage/**',
   ]),
