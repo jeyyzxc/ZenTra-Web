@@ -40,6 +40,7 @@ yarn-error.log*
 # local tool/runtime artifacts
 .vs/
 .codex-logs/
+.codex-*/
 /.codex-spreadsheet-work/
 /.codex-spreadsheet-work-20261008/
 outputs/

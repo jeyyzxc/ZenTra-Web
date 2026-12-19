@@ -120,12 +120,10 @@ test(
         loginDeveloper({ email, password, code: '' }, headers),
         /Sign-in failed/,
       );
-      const login = await loginDeveloper(
-        { email, password, code: totpFor(secret).generate() },
-        headers,
-      );
+      const loginCode = totpFor(secret).generate();
+      const login = await loginDeveloper({ email, password, code: loginCode }, headers);
       assert.ok(login.token.length >= 43);
-      await assert.rejects(consumeTotp(id, totpFor(secret).generate()), /fresh|new authenticator/);
+      await assert.rejects(consumeTotp(id, loginCode), /fresh|new authenticator/);
       const actor = await developerFromToken(login.token, headers);
       assert.ok(actor);
       assert.equal(actor.email, email);
